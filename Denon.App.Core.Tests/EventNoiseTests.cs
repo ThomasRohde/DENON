@@ -223,6 +223,115 @@ public sealed class EventNoiseTests : IDisposable
     }
 
     [Fact]
+    public async Task A_recovered_receiver_input_is_covered_by_a_cast_that_a_plugin_closes_later()
+    {
+        var rig = await CreateRigAsync();
+        using var _ = rig.Cleanup;
+        var lastSeen = DateTimeOffset.UtcNow.AddHours(-1);
+
+        // A Chromecast on the receiver's MPLAY input played for an hour; the app saved the cast as open (as ended then).
+        File.WriteAllText(rig.Telemetry.OpenSessionsPath, JsonSerializer.Serialize(new
+        {
+            lastSeenUtc = lastSeen,
+            sessions = new[]
+            {
+                new
+                {
+                    device = "avr", origin = "external", startedUtc = lastSeen.AddHours(-1),
+                    data = new Dictionary<string, object?> { ["kind"] = "avr_input", ["title"] = "Media Player", ["input"] = "MPLAY" },
+                },
+            },
+            closed = new[]
+            {
+                new { label = "cast:Stue", kind = "cast", title = "Show", input = "MPLAY", start = lastSeen.AddHours(-1), end = (DateTimeOffset?)lastSeen },
+            },
+        }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+
+        rig.Monitor.CloseSessionsLeftOpen();
+
+        // Then the Chromecast plugin closes its own session, at the time it last saw it.
+        rig.Telemetry.Record(EventTelemetryLog.StreamMedia, "chromecast", "session.ended", "external", new Dictionary<string, object?>
+        {
+            ["kind"] = "cast", ["title"] = "Show", ["castDevice"] = "Stue", ["receiverInput"] = "MPLAY",
+            ["durationSec"] = 3600, ["watchedSec"] = 3600, ["reason"] = "app_crashed",
+        }, at: lastSeen);
+        await DeliveredAsync(rig);
+
+        List<RoomEvent> ended;
+        lock (rig.Seen)
+        {
+            ended = rig.Seen.Where(static e => e.Event == "session.ended").ToList();
+        }
+
+        Assert.Equal("0", Assert.Single(ended, static e => e.Device == "avr").GetText("exclusiveSec")); // the cast covered it
+        Assert.Equal("3600", Assert.Single(ended, static e => e.Device == "chromecast").GetText("exclusiveSec"));
+    }
+
+    [Fact]
+    public async Task The_checkpoint_keeps_a_plugins_open_session_as_ended_at_the_last_save()
+    {
+        var rig = await CreateRigAsync();
+        using var _ = rig.Cleanup;
+        var now = DateTimeOffset.UtcNow;
+        rig.Telemetry.Record(EventTelemetryLog.StreamMedia, "chromecast", "session.started", "external", new Dictionary<string, object?>
+        {
+            ["kind"] = "cast", ["title"] = "Show", ["castDevice"] = "Stue", ["receiverInput"] = "MPLAY", ["dwellConfirmedSec"] = 15,
+        }, at: now.AddMinutes(-10));
+
+        rig.Monitor.SaveOpenSessions(now);
+
+        using var file = JsonDocument.Parse(File.ReadAllText(rig.Telemetry.OpenSessionsPath));
+        var cast = Assert.Single(file.RootElement.GetProperty("closed").EnumerateArray());
+        Assert.Equal("cast:Stue", cast.GetProperty("label").GetString());
+        Assert.Equal("MPLAY", cast.GetProperty("input").GetString());
+        Assert.Equal(now, cast.GetProperty("end").GetDateTimeOffset());
+        Assert.Empty(file.RootElement.GetProperty("sessions").EnumerateArray()); // the plugin closes it itself
+    }
+
+    [Fact]
+    public async Task A_cast_a_plugin_closes_after_a_crash_sees_the_live_tv_the_app_closed_first()
+    {
+        var rig = await CreateRigAsync();
+        using var _ = rig.Cleanup;
+        var lastSeen = DateTimeOffset.UtcNow.AddHours(-1);
+
+        // Live TV for an hour while a cast played unseen in the background.
+        File.WriteAllText(rig.Telemetry.OpenSessionsPath, JsonSerializer.Serialize(new
+        {
+            lastSeenUtc = lastSeen,
+            sessions = new[]
+            {
+                new
+                {
+                    device = "lg-tv", origin = "external", startedUtc = lastSeen.AddHours(-1),
+                    data = new Dictionary<string, object?> { ["kind"] = "tv_channel", ["title"] = "DR1" },
+                },
+            },
+            closed = new[]
+            {
+                new { label = "cast:Stue", kind = "cast", title = "Show", input = "", start = lastSeen.AddHours(-1), end = (DateTimeOffset?)lastSeen },
+            },
+        }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+
+        rig.Monitor.CloseSessionsLeftOpen();
+        rig.Telemetry.Record(EventTelemetryLog.StreamMedia, "chromecast", "session.ended", "external", new Dictionary<string, object?>
+        {
+            ["kind"] = "cast", ["title"] = "Show", ["castDevice"] = "Stue",
+            ["durationSec"] = 3600, ["watchedSec"] = 3600, ["reason"] = "app_crashed",
+        }, at: lastSeen);
+        await DeliveredAsync(rig);
+
+        List<RoomEvent> ended;
+        lock (rig.Seen)
+        {
+            ended = rig.Seen.Where(static e => e.Event == "session.ended").ToList();
+        }
+
+        Assert.Equal("3600", Assert.Single(ended, static e => e.Device == "lg-tv").GetText("exclusiveSec"));
+        Assert.Equal("0", Assert.Single(ended, static e => e.Device == "chromecast").GetText("exclusiveSec")); // the TV showed DR1
+    }
+
+    [Fact]
     public async Task A_recovered_receiver_input_under_the_tv_is_not_counted_twice()
     {
         var rig = await CreateRigAsync();

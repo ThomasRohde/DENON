@@ -121,6 +121,19 @@ public sealed class MediaSessionOverlapTracker
     }
 
     /// <summary>
+    /// The sessions open now (the app's and the plugins'), as if they ended at <paramref name="end"/>: kept with the
+    /// open-sessions checkpoint, so after a crash the sessions closed again (by the app, then by each plugin) still
+    /// see each other.
+    /// </summary>
+    internal IReadOnlyList<SessionInterval> OpenUntil(DateTimeOffset end)
+    {
+        lock (_sync)
+        {
+            return _open.Values.Select(o => o with { End = end }).ToList();
+        }
+    }
+
+    /// <summary>
     /// Puts ended sessions of an earlier run back, so a session closed after a crash is not given time that those
     /// sessions already counted.
     /// </summary>

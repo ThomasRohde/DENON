@@ -920,7 +920,9 @@ public sealed partial class EventTelemetryMonitorService : BackgroundService
 
     /// <summary>
     /// <paramref name="Closed"/>: the sessions that ended while these were open (a programme that ended while the
-    /// receiver stayed on TV Audio), so recovery does not count their time again.
+    /// receiver stayed on TV Audio), so recovery does not count their time again. It also holds every media session
+    /// open at that time, the plugins' included, as ended then: a plugin closes its own after the app (a cast that
+    /// covered TV Audio), and needs the app's TV session to see it covered in turn.
     /// </summary>
     private sealed record OpenSessionsFile(
         DateTimeOffset LastSeenUtc,
@@ -933,7 +935,7 @@ public sealed partial class EventTelemetryMonitorService : BackgroundService
     /// Every minute: the sessions that are open now, and the time. The file is deleted on a clean stop, so finding it at
     /// start means the app did not stop cleanly (a crash or a kill).
     /// </summary>
-    private void SaveOpenSessions(DateTimeOffset nowUtc)
+    internal void SaveOpenSessions(DateTimeOffset nowUtc)
     {
         List<OpenSessionRecord> open;
         lock (_sync)
@@ -958,7 +960,10 @@ public sealed partial class EventTelemetryMonitorService : BackgroundService
         {
             var path = _telemetry.OpenSessionsPath;
             var temp = path + ".tmp";
-            var closed = open.Count == 0 ? [] : _telemetry.ClosedSessionsSince(open.Min(static o => o.StartedUtc)).ToList();
+            var openNow = _telemetry.OpenSessionsUntil(nowUtc);
+            var closed = openNow.Count == 0
+                ? []
+                : _telemetry.ClosedSessionsSince(openNow.Min(static o => o.Start)).Concat(openNow).ToList();
             File.WriteAllText(temp, System.Text.Json.JsonSerializer.Serialize(new OpenSessionsFile(nowUtc, open, closed), OpenSessionsJson));
             File.Move(temp, path, overwrite: true);
         }
@@ -970,9 +975,11 @@ public sealed partial class EventTelemetryMonitorService : BackgroundService
 
     /// <summary>
     /// At start: the app did not stop cleanly last time when the file is still there. Its open sessions get their
-    /// session.ended, at the last time the app saw them, with reason "app_crashed".
+    /// session.ended, at the last time the app saw them, with reason "app_crashed". Call it before the plugins start
+    /// (the app does): a plugin then closes its own sessions left open against the app's. Once only; a later call
+    /// (from <see cref="StartAsync"/>) finds no file.
     /// </summary>
-    internal void CloseSessionsLeftOpen()
+    public void CloseSessionsLeftOpen()
     {
         var path = _telemetry.OpenSessionsPath;
         OpenSessionsFile? left;

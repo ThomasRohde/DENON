@@ -208,6 +208,13 @@ public partial class App : System.Windows.Application
                                  !e.Args.Contains("--show", StringComparer.OrdinalIgnoreCase);
             var splash = isScreenshotMode || startMinimized ? null : await ShowSplashIfNewAsync(settingsStore, e.Args);
 
+            if (!isScreenshotMode)
+            {
+                // Before the plugins start: they close the sessions a crash left open after the app has closed its
+                // own, so each side's overlap math sees the other (a cast behind live TV is not counted twice).
+                _host.Services.GetRequiredService<EventTelemetryMonitorService>().CloseSessionsLeftOpen();
+            }
+
             splash?.SetStatus("Starting plugins…");
             var pluginHost = _host.Services.GetRequiredService<PluginHostService>();
             await pluginHost.InitializeAndStartAsync();

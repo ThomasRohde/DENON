@@ -167,6 +167,10 @@ public sealed class EventTelemetryLog : IAsyncDisposable
     internal IReadOnlyList<MediaSessionOverlapTracker.SessionInterval> ClosedSessionsSince(DateTimeOffset since) =>
         _sessionOverlap.ClosedSince(since);
 
+    /// <summary>The media sessions open now, as if they ended at <paramref name="end"/> (for the open-sessions checkpoint).</summary>
+    internal IReadOnlyList<MediaSessionOverlapTracker.SessionInterval> OpenSessionsUntil(DateTimeOffset end) =>
+        _sessionOverlap.OpenUntil(end);
+
     /// <summary>Gives the overlap tracker the ended sessions of an earlier run (crash recovery).</summary>
     internal void RestoreClosedSessions(IEnumerable<MediaSessionOverlapTracker.SessionInterval> intervals) =>
         _sessionOverlap.RestoreClosed(intervals);

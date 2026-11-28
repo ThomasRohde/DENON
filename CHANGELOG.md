@@ -18,7 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   releases). Each plugin saves its open sessions to `open-sessions.json` in its data folder every minute, and at
   once after a session starts or ends, and deletes the file on a clean stop. After a crash or a kill, the next
   start closes them with `reason: "app_crashed"` at the time they were last seen, as the app does for its own
-  sessions. Nothing is saved while event logging is off.
+  sessions. Nothing is saved while event logging is off. The app now closes its own crashed sessions before the
+  plugins start, and its checkpoint also keeps the plugins' open sessions, so neither side counts time twice (a
+  cast behind live TV, a Chromecast on the receiver's input).
 - **The HomePod plugin follows a stereo pair's new leader within seconds** (next HomePod release). It listens to
   the HomePods' mDNS announcements: when the `igl` key says the other HomePod leads now, discovery runs at once
   instead of at the next pass (10 minutes).
