@@ -18,7 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   a list (No change, Main zone source and the inputs the Control deck shows); the HEOS group is a chip per other
   HEOS player, lit when the scene groups it. A saved code or player name the lists do not have stays (an unknown
   player shows as a lit chip that says so), and a player saved by id stays saved by id. Two players with the same
-  name are saved by id, so the scene groups the one picked.
+  name (or a player named like this receiver) are saved by id, so the scene groups the one picked.
 - **A status read no longer waits for a query the receiver never answers.** A model that does not know ECO?, SLP?,
   Z2? (no Zone 2), Z2MU? or MS? made every status read 550 ms slower for each of them. The app now remembers such a
   query for the open port 23 link after two misses in a row and skips it. A miss counts only while the receiver and

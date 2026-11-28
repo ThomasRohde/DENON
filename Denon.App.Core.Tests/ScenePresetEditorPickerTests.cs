@@ -146,6 +146,18 @@ public sealed class ScenePresetEditorPickerTests
     }
 
     [Fact]
+    public void A_player_named_like_this_receiver_is_saved_by_id()
+    {
+        var editor = Editor();
+        editor.SetPickerSources([], Players((11, "Living Room"), (13, "Patio")), ownPlayerName: "living room");
+
+        editor.HeosPlayerChoices[0].IsSelected = true;
+        editor.HeosPlayerChoices[1].IsSelected = true;
+
+        Assert.Equal(["11", "Patio"], editor.ToModel().HeosGroupMembers);
+    }
+
+    [Fact]
     public void A_chip_saved_by_id_and_picked_again_keeps_an_id_when_names_are_shared()
     {
         var editor = Editor(null, "12");

@@ -64,6 +64,7 @@ public sealed partial class MainViewModel
     private string _heosGroupVolumeText = "—";
     private int? _heosGroupVolume;
     private int? _heosGroupId;
+    private string? _ownHeosPlayerName;
 
     public IReadOnlyList<InputSourceItem> Zone2Sources { get; } =
         DenonCatalog.Zone2Sources.Select(static s => new InputSourceItem(s.Code, s.DisplayName, s.ShortLabel)).ToList();
@@ -256,6 +257,7 @@ public sealed partial class MainViewModel
 
         // The chips: every other player, in the speaker's order. Kept in place, so a tap never moves the list.
         var others = state.Players.Where(p => p.PlayerId != own).ToList();
+        _ownHeosPlayerName = state.Players.FirstOrDefault(p => p.PlayerId == own)?.Name;
         for (var i = HeosPlayerChips.Count - 1; i >= 0; i--)
         {
             if (others.All(p => p.PlayerId != HeosPlayerChips[i].PlayerId || p.Name != HeosPlayerChips[i].Name))
@@ -279,7 +281,7 @@ public sealed partial class MainViewModel
         }
 
         // The scene editor's group chips follow the players (a no-op while they stay the same).
-        SelectedScene?.SetPickerSources(Zone2Sources, HeosPlayerChips);
+        SelectedScene?.SetPickerSources(Zone2Sources, HeosPlayerChips, _ownHeosPlayerName);
 
         NotifyZone2GroupCommands();
     }

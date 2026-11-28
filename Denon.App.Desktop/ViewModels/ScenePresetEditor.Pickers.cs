@@ -80,6 +80,7 @@ public sealed partial class ScenePresetEditor
     private IReadOnlyList<ScenePickerOption> _zone2SourceOptions = [new(string.Empty, NoChange)];
     private IReadOnlyList<(string Code, string Name)> _zone2Sources = [];
     private IReadOnlyList<(int PlayerId, string Name)> _heosPlayers = [];
+    private string? _ownPlayerName;
     private bool _isRebuildingChoices;
 
     /// <summary>"No change", the receiver's Zone 2 sources, and a saved code the list does not have.</summary>
@@ -101,7 +102,11 @@ public sealed partial class ScenePresetEditor
     /// Gives the pickers their lists: the Zone 2 sources the Control deck shows and the other HEOS players. Nothing
     /// changes when the lists are the same as last time, so a status read never rebuilds the chips under the mouse.
     /// </summary>
-    public void SetPickerSources(IEnumerable<InputSourceItem> zone2Sources, IEnumerable<HeosPlayerChip> heosPlayers)
+    /// <param name="ownPlayerName">
+    /// This receiver's HEOS name. It has no chip, but a player with the same name is saved by id: the scene resolves a
+    /// name over every player, so the name would find this receiver.
+    /// </param>
+    public void SetPickerSources(IEnumerable<InputSourceItem> zone2Sources, IEnumerable<HeosPlayerChip> heosPlayers, string? ownPlayerName = null)
     {
         ArgumentNullException.ThrowIfNull(zone2Sources);
         ArgumentNullException.ThrowIfNull(heosPlayers);
@@ -114,9 +119,11 @@ public sealed partial class ScenePresetEditor
             RebuildZone2SourceOptions();
         }
 
-        if (!players.SequenceEqual(_heosPlayers))
+        var own = string.IsNullOrWhiteSpace(ownPlayerName) ? null : ownPlayerName.Trim();
+        if (!players.SequenceEqual(_heosPlayers) || !string.Equals(own, _ownPlayerName, StringComparison.OrdinalIgnoreCase))
         {
             _heosPlayers = players;
+            _ownPlayerName = own;
             RebuildHeosPlayerChoices();
         }
     }
@@ -168,7 +175,9 @@ public sealed partial class ScenePresetEditor
             HeosPlayerChoices.Clear();
             var unmatched = new List<string>(_heosGroupMembers);
             var sharedNames = _heosPlayers
-                .GroupBy(static p => p.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Select(static p => p.Name.Trim())
+                .Concat(_ownPlayerName is null ? [] : [_ownPlayerName])
+                .GroupBy(static name => name, StringComparer.OrdinalIgnoreCase)
                 .Where(static g => g.Count() > 1)
                 .Select(static g => g.Key)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
