@@ -425,14 +425,23 @@ internal static class ProbeStore
             return [];
         }
 
-        var text = File.ReadAllText(FilePath);
-        if (text.StartsWith(Prefix, StringComparison.Ordinal))
+        try
         {
-            var plain = System.Security.Cryptography.ProtectedData.Unprotect(
-                Convert.FromBase64String(text[Prefix.Length..]), Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser);
-            text = System.Text.Encoding.UTF8.GetString(plain);
-        }
+            var text = File.ReadAllText(FilePath);
+            if (text.StartsWith(Prefix, StringComparison.Ordinal))
+            {
+                var plain = System.Security.Cryptography.ProtectedData.Unprotect(
+                    Convert.FromBase64String(text[Prefix.Length..]), Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+                text = System.Text.Encoding.UTF8.GetString(plain);
+            }
 
-        return JsonSerializer.Deserialize<Dictionary<string, Entry>>(text) ?? [];
+            return JsonSerializer.Deserialize<Dictionary<string, Entry>>(text) ?? [];
+        }
+        catch (Exception ex) when (ex is FormatException or System.Security.Cryptography.CryptographicException or JsonException)
+        {
+            // Damaged, or encrypted by another Windows user or PC: start with no pairings (pair again).
+            Console.Error.WriteLine($"Could not read {FilePath} ({ex.GetType().Name}); starting with no pairings. Pair again.");
+            return [];
+        }
     }
 }
