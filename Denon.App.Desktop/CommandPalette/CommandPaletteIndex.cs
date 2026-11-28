@@ -77,6 +77,8 @@ public static class CommandPaletteIndex
                 mode));
         }
 
+        entries.AddRange(CommandPaletteRoomCommands.Entries(main.PaletteRoomState));
+
         foreach (var plugin in main.InstalledPlugins)
         {
             entries.Add(new CommandPaletteEntry(

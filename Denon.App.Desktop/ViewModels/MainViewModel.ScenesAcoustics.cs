@@ -113,6 +113,7 @@ public sealed partial class MainViewModel
         {
             if (SetProperty(ref _selectedScene, value))
             {
+                value?.SetPickerSources(Zone2Sources, HeosPlayerChips);
                 DuplicateSceneCommand?.NotifyCanExecuteChanged();
             }
         }

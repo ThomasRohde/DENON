@@ -359,7 +359,7 @@ public sealed partial class MainViewModel
         HelpShortcutsReference.Clear();
         HelpShortcutsReference.Add(new("F1", "Main window", "Open Help for the page or plugin you are on"));
         HelpShortcutsReference.Add(new(CommandPalette.PageShortcuts.KeyRange(), "Main window", $"Go to a page, in nav rail order: {CommandPalette.PageShortcuts.Summary()}"));
-        HelpShortcutsReference.Add(new("Ctrl + K", "Main window", "Open the command palette: type to find a page, Smart Scene, station, input, sound mode or plugin action"));
+        HelpShortcutsReference.Add(new("Ctrl + K", "Main window", "Open the command palette: type to find a page, Smart Scene, station, input, sound mode, Zone 2 or HEOS group command, or plugin action. \"zone 2 40\" or \"group volume 30\" sets that volume"));
         HelpShortcutsReference.Add(new("Ctrl + R", "Main window", "Refresh the receiver state (fixed key)"));
         HelpShortcutsReference.Add(new("F5", "Main window", "Refresh the receiver state (you can change this key)"));
         HelpShortcutsReference.Add(new("Space", "Main window", "Play / pause (not while a text box, button or list has focus)"));

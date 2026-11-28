@@ -9,7 +9,7 @@ using ColorConverter = System.Windows.Media.ColorConverter;
 
 namespace Denon.App.Desktop.ViewModels;
 
-public sealed class ScenePresetEditor : ObservableObject
+public sealed partial class ScenePresetEditor : ObservableObject
 {
     private string _id = string.Empty;
     private string _name = "Custom Scene";
@@ -36,7 +36,6 @@ public sealed class ScenePresetEditor : ObservableObject
     private string _zone2Source = string.Empty;
     private string _zone2VolumeText = string.Empty;
     private string _zone2MuteChoice = string.Empty; // "", "ON", "OFF"
-    private string _heosGroupMembersText = string.Empty;
     private bool _heosUngroup;
     private bool _isActivating;
 
@@ -264,11 +263,22 @@ public sealed class ScenePresetEditor : ObservableObject
         set => SetProperty(ref _zone2PowerChoice, value);
     }
 
-    /// <summary>Zone 2 source code (TV, NET, SOURCE), or empty for no change.</summary>
+    /// <summary>
+    /// Zone 2 source code (TV, NET, SOURCE), or empty for no change. The picker sets it. Null is ignored: a ComboBox
+    /// sends it while its list is replaced, and "No change" is the empty code.
+    /// </summary>
     public string Zone2Source
     {
         get => _zone2Source;
-        set => SetProperty(ref _zone2Source, value);
+        set
+        {
+            if (value is not null
+                && SetProperty(ref _zone2Source, value)
+                && !Zone2SourceOptions.Any(o => string.Equals(o.Code, _zone2Source, StringComparison.Ordinal)))
+            {
+                RebuildZone2SourceOptions();
+            }
+        }
     }
 
     /// <summary>Zone 2 volume 0–98, or empty for no change.</summary>
@@ -283,13 +293,6 @@ public sealed class ScenePresetEditor : ObservableObject
     {
         get => _zone2MuteChoice;
         set => SetProperty(ref _zone2MuteChoice, value);
-    }
-
-    /// <summary>HEOS players to group with this receiver, comma-separated.</summary>
-    public string HeosGroupMembersText
-    {
-        get => _heosGroupMembersText;
-        set => SetProperty(ref _heosGroupMembersText, value);
     }
 
     public bool HeosUngroup
@@ -404,12 +407,13 @@ public sealed class ScenePresetEditor : ObservableObject
             DialogTrimText = model.DialogTrimDb?.ToString() ?? string.Empty,
             StreamUrl = model.StreamUrl ?? string.Empty,
             Zone2PowerChoice = OnOffChoice(model.Zone2On),
-            Zone2Source = model.Zone2Source ?? string.Empty,
+            Zone2Source = model.Zone2Source?.Trim() ?? string.Empty,
             Zone2VolumeText = model.Zone2Volume?.ToString() ?? string.Empty,
             Zone2MuteChoice = OnOffChoice(model.Zone2Muted),
-            HeosGroupMembersText = string.Join(", ", model.HeosGroupMembers),
             HeosUngroup = model.HeosUngroup,
         };
+
+        editor.SetHeosGroupMembers(model.HeosGroupMembers ?? []);
 
         if (model.PluginActions is { Count: > 0 })
         {
@@ -456,9 +460,7 @@ public sealed class ScenePresetEditor : ObservableObject
             Zone2Source = NullIfEmpty(Zone2Source)?.ToUpperInvariant(),
             Zone2Volume = TryParseNullableInt(Zone2VolumeText),
             Zone2Muted = ParseOnOff(Zone2MuteChoice),
-            HeosGroupMembers = HeosGroupMembersText
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .ToList(),
+            HeosGroupMembers = [.. _heosGroupMembers],
             HeosUngroup = HeosUngroup,
             PluginActions = PluginActions.Select(static s => s.ToModel()).ToList(),
         };

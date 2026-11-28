@@ -8,6 +8,8 @@ public enum CommandPaletteCategory
     Station,
     Input,
     SoundMode,
+    Zone2,
+    HeosGroup,
     Plugin,
     PluginAction,
     Tool,

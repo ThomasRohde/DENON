@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Zone 2 and HEOS groups in the command palette (Ctrl+K).** Zone 2: on/off, volume up and down, mute, and a row
+  per source ("Zone 2: TV Audio"). Typing "zone 2 40" (or "z2 vol 40") adds a row that sets the Zone 2 volume to
+  that number on the receiver's 0–98 scale. HEOS groups: "Group with …" or "Ungroup …" for each other HEOS player,
+  and, while this receiver is in a group, leave the group, group volume up and down, and group mute. "group volume
+  30" sets the group's 0–100 volume. The current Zone 2 source shows "Active" and a grouped player "In group".
+
+### Changed
+- **The scene editor picks the Zone 2 source and the HEOS group** instead of taking typed text. The Zone 2 source is
+  a list (No change, Main zone source and the inputs the Control deck shows); the HEOS group is a chip per other
+  HEOS player, lit when the scene groups it. A saved code or player name the lists do not have stays (an unknown
+  player shows as a lit chip that says so), and a player saved by id stays saved by id.
+
 ## [2.10.41] - 2026-11-28
 
 ### Added
