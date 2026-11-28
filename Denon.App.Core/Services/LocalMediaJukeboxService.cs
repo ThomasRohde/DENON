@@ -100,7 +100,7 @@ public sealed class LocalMediaJukeboxService : IDisposable
         _relayServer.LocalTrackStreamCompleted += OnLocalTrackCompleted;
         _relayServer.LocalTrackPlaybackStarted += OnLocalTrackPlaybackStarted;
         _receiverController.NonRelaySourceActivated += OnExternalSourceActivated;
-        _receiverController.RelayStreamStarting += _restartResume.Cancel;
+        _receiverController.RelayStreamStarting += _restartResume.CancelPending;
         _stateStore.StateChanged += OnReceiverStateChanged;
     }
 
@@ -491,10 +491,15 @@ public sealed class LocalMediaJukeboxService : IDisposable
     public static bool IsSupportedAudioFile(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path));
 
-    private async Task PlayAtIndexAsync(int index, bool useLowVolume, bool unmute, CancellationToken cancellationToken)
+    /// <param name="restartResume">The cast of the last run's track (<see cref="TryResumeAfterRestart"/>).</param>
+    private async Task PlayAtIndexAsync(
+        int index, bool useLowVolume, bool unmute, CancellationToken cancellationToken, bool restartResume = false)
     {
         CancelPendingAutoAdvance();
-        _restartResume.Cancel(); // a track started in this run replaces the one from the last run
+        if (!restartResume)
+        {
+            _restartResume.Cancel(); // a track started in this run replaces the one from the last run
+        }
 
         LocalAudioTrackItem track;
         int prevIndex;
@@ -527,6 +532,8 @@ public sealed class LocalMediaJukeboxService : IDisposable
 
         try
         {
+            // Registering stops the relay's other streams: a resume that another cast replaced stops here.
+            cancellationToken.ThrowIfCancellationRequested();
             var (relayUrl, token) = await _relayServer.RegisterLocalTrackAsync(track, cancellationToken);
             lock (_sync)
             {
@@ -1055,10 +1062,12 @@ public sealed class LocalMediaJukeboxService : IDisposable
     /// </summary>
     private void TryResumeAfterRestart(ReceiverStateSnapshot snapshot)
     {
-        if (_restartResume.TryTake(snapshot, _receiverController, Environment.TickCount64) is not { } trackId)
+        if (_restartResume.TryTake(snapshot, _receiverController, Environment.TickCount64) is not { } taken)
         {
             return;
         }
+
+        var (trackId, resumeToken) = taken;
 
         int index;
         LocalAudioTrackItem track;
@@ -1067,6 +1076,7 @@ public sealed class LocalMediaJukeboxService : IDisposable
             index = _tracks.FindIndex(t => string.Equals(t.TrackId, trackId, StringComparison.Ordinal));
             if (index < 0)
             {
+                _restartResume.Finish(resumeToken);
                 return;
             }
 
@@ -1079,11 +1089,19 @@ public sealed class LocalMediaJukeboxService : IDisposable
         {
             try
             {
-                await PlayAtIndexAsync(index, useLowVolume: false, unmute, CancellationToken.None);
+                await PlayAtIndexAsync(index, useLowVolume: false, unmute, resumeToken, restartResume: true);
+            }
+            catch (OperationCanceledException) when (resumeToken.IsCancellationRequested)
+            {
+                _logStore.Info($"'{track.Title}' is not cast again: another cast, station or source started first.");
             }
             catch (Exception ex)
             {
                 _logStore.Warning($"Could not cast '{track.Title}' again after the restart: {ex.Message}");
+            }
+            finally
+            {
+                _restartResume.Finish(resumeToken);
             }
         });
     }
@@ -1181,7 +1199,7 @@ public sealed class LocalMediaJukeboxService : IDisposable
         _relayServer.LocalTrackStreamCompleted -= OnLocalTrackCompleted;
         _relayServer.LocalTrackPlaybackStarted -= OnLocalTrackPlaybackStarted;
         _receiverController.NonRelaySourceActivated -= OnExternalSourceActivated;
-        _receiverController.RelayStreamStarting -= _restartResume.Cancel;
+        _receiverController.RelayStreamStarting -= _restartResume.CancelPending;
         _stateStore.StateChanged -= OnReceiverStateChanged;
     }
 }

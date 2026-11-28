@@ -8,7 +8,8 @@ namespace Denon.App.Core.Services;
 /// music goes on with its title, cover and synced meters. The rule is the same for both queues: once per run, only
 /// within <see cref="WindowMs"/> of the start, only while the receiver still reports the relay's placeholder stream,
 /// and only for one queue (<see cref="ReceiverController.TryClaimRestartResume"/>). Anything cast or started in this
-/// run first cancels it (<see cref="Cancel"/>).
+/// run first cancels it (<see cref="Cancel"/>), also while the resume's own cast is on its way (the token from
+/// <see cref="TryTake"/>).
 /// </summary>
 internal sealed class RelayRestartResume
 {
@@ -18,6 +19,7 @@ internal sealed class RelayRestartResume
     private readonly object _sync = new();
     private string? _entryId;
     private long _deadlineMs;
+    private CancellationTokenSource? _inFlight;
 
     /// <summary>The entry that waits for the receiver's state, or null.</summary>
     public string? PendingEntryId
@@ -41,7 +43,29 @@ internal sealed class RelayRestartResume
         }
     }
 
+    /// <summary>
+    /// Another cast, a station or another source started (the other queue's StopSession, NonRelaySourceActivated, a
+    /// play on this queue): the waiting entry is dropped, and a resume cast on its way is cancelled.
+    /// </summary>
     public void Cancel()
+    {
+        CancellationTokenSource? inFlight;
+        lock (_sync)
+        {
+            _entryId = null;
+            inFlight = _inFlight;
+            _inFlight = null;
+        }
+
+        // Outside the lock: a cancel can run the cast's continuations on this thread.
+        inFlight?.Cancel();
+    }
+
+    /// <summary>
+    /// A relay stream is about to be cast (RelayStreamStarting): the waiting entry is dropped. A resume cast on its way
+    /// is not cancelled, because its own cast raises this too; the other casts stop this queue first (StopSession).
+    /// </summary>
+    public void CancelPending()
     {
         lock (_sync)
         {
@@ -49,11 +73,24 @@ internal sealed class RelayRestartResume
         }
     }
 
+    /// <summary>The resume cast is done (cast, failed or cancelled).</summary>
+    public void Finish(CancellationToken token)
+    {
+        lock (_sync)
+        {
+            if (_inFlight is { } inFlight && inFlight.Token == token)
+            {
+                _inFlight = null;
+            }
+        }
+    }
+
     /// <summary>
-    /// The entry to cast again now, or null. A partial read (the first states after the start) leaves the entry
-    /// waiting; a closed window, or the other queue resuming first, drops it.
+    /// The entry to cast again now, with the token that <see cref="Cancel"/> cancels until <see cref="Finish"/>, or
+    /// null. A partial read (the first states after the start) leaves the entry waiting; a closed window, or the other
+    /// queue resuming first, drops it.
     /// </summary>
-    public string? TryTake(ReceiverStateSnapshot snapshot, ReceiverController controller, long nowMs)
+    public (string EntryId, CancellationToken Token)? TryTake(ReceiverStateSnapshot snapshot, ReceiverController controller, long nowMs)
     {
         lock (_sync)
         {
@@ -74,7 +111,13 @@ internal sealed class RelayRestartResume
             }
 
             _entryId = null;
-            return controller.TryClaimRestartResume() ? entryId : null;
+            if (!controller.TryClaimRestartResume())
+            {
+                return null;
+            }
+
+            _inFlight = new CancellationTokenSource();
+            return (entryId, _inFlight.Token);
         }
     }
 

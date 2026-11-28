@@ -85,12 +85,69 @@ public sealed class RelayResumeAfterRestartTests : IDisposable
         jukebox.Arm("t1", 0);
         youTube.Arm("e1", 0);
 
-        Assert.Equal("t1", jukebox.TryTake(Snapshot(), controller, 10));
+        Assert.Equal("t1", jukebox.TryTake(Snapshot(), controller, 10)?.EntryId);
         Assert.Null(youTube.TryTake(Snapshot(), controller, 10));
         Assert.Null(youTube.PendingEntryId);
 
         jukebox.Arm("t2", 20); // even a second entry in the same run never resumes
         Assert.Null(jukebox.TryTake(Snapshot(), controller, 30));
+    }
+
+    [Fact]
+    public void Another_cast_station_or_source_cancels_a_resume_cast_on_its_way()
+    {
+        var controller = CreateController(out _, out _);
+        var resume = new RelayRestartResume();
+        resume.Arm("t1", 0);
+        var (_, token) = resume.TryTake(Snapshot(), controller, 10)!.Value;
+
+        // The resume's own cast raises RelayStreamStarting: that must not stop it.
+        resume.CancelPending();
+        Assert.False(token.IsCancellationRequested);
+
+        // The other queue's StopSession, a station (NonRelaySourceActivated) or a play on this queue.
+        resume.Cancel();
+        Assert.True(token.IsCancellationRequested);
+    }
+
+    [Fact]
+    public void A_finished_resume_cast_is_not_cancelled_later()
+    {
+        var controller = CreateController(out _, out _);
+        var resume = new RelayRestartResume();
+        resume.Arm("t1", 0);
+        var (_, token) = resume.TryTake(Snapshot(), controller, 10)!.Value;
+
+        resume.Finish(token);
+        resume.Cancel();
+
+        Assert.False(token.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task Stopping_the_Jukebox_as_its_resume_starts_casts_nothing()
+    {
+        SaveJukebox(PlayingTrackId: "t1");
+        var controller = CreateController(out var stateStore, out var log);
+        var done = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        log.EntryAdded += e =>
+        {
+            if (e.Message.StartsWith("'One' is not cast again", StringComparison.Ordinal) ||
+                e.Message.StartsWith("Could not cast 'One' again", StringComparison.Ordinal))
+            {
+                done.TrySetResult(e.Message);
+            }
+        };
+        var jukebox = CreateJukebox(controller, stateStore, log);
+
+        // The state change takes the resume and starts its cast in the background; YouTube or PC Cast then stops the
+        // Jukebox (here at once, in the same state change) before the cast registers its relay stream.
+        stateStore.StateChanged += _ => jukebox.StopSession();
+        stateStore.UpdateStatus(Status());
+
+        var message = await done.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.StartsWith("'One' is not cast again: another cast, station or source started first.", message);
+        Assert.False(jukebox.IsLocalPlaybackActive);
     }
 
     // ---- YouTube ----

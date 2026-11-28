@@ -94,7 +94,7 @@ public sealed class YouTubeQueueService : IDisposable
         _relayServer.TrackPlaybackStarted += OnRelayTrackPlaybackStarted;
         _relayServer.TrackStreamCompleted += OnRelayTrackStreamCompleted;
         _receiverController.NonRelaySourceActivated += OnNonRelaySourceActivated;
-        _receiverController.RelayStreamStarting += CancelPendingResume;
+        _receiverController.RelayStreamStarting += _restartResume.CancelPending;
         _stateStore.StateChanged += OnReceiverStateChanged;
     }
 
@@ -471,14 +471,19 @@ public sealed class YouTubeQueueService : IDisposable
         NotifyChanged();
     }
 
+    /// <param name="restartResume">The cast of the last run's track (<see cref="TryResumeAfterRestart"/>).</param>
     private async Task PlayAtIndexAsync(
         int index,
         bool useLowVolume,
         bool unmute,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool restartResume = false)
     {
         CancelPendingAutoAdvance();
-        _restartResume.Cancel(); // a track started in this run replaces the one from the last run
+        if (!restartResume)
+        {
+            _restartResume.Cancel(); // a track started in this run replaces the one from the last run
+        }
 
         YouTubeTrackItem track;
         int prevIndex;
@@ -501,6 +506,8 @@ public sealed class YouTubeQueueService : IDisposable
         string token;
         try
         {
+            // Registering stops the relay's other streams: a resume that another cast replaced stops here.
+            cancellationToken.ThrowIfCancellationRequested();
             relayUrl = await _relayServer.RegisterTrackAsync(track, cancellationToken);
             token = ExtractTokenFromUrl(relayUrl) ?? string.Empty;
 
@@ -765,10 +772,12 @@ public sealed class YouTubeQueueService : IDisposable
     /// </summary>
     private void TryResumeAfterRestart(ReceiverStateSnapshot snapshot)
     {
-        if (_restartResume.TryTake(snapshot, _receiverController, Environment.TickCount64) is not { } entryId)
+        if (_restartResume.TryTake(snapshot, _receiverController, Environment.TickCount64) is not { } taken)
         {
             return;
         }
+
+        var (entryId, resumeToken) = taken;
 
         int index;
         YouTubeTrackItem track;
@@ -777,6 +786,7 @@ public sealed class YouTubeQueueService : IDisposable
             index = _queue.FindIndex(t => string.Equals(t.EntryId, entryId, StringComparison.Ordinal));
             if (index < 0)
             {
+                _restartResume.Finish(resumeToken);
                 return;
             }
 
@@ -789,21 +799,26 @@ public sealed class YouTubeQueueService : IDisposable
         {
             try
             {
-                await PlayAtIndexAsync(index, useLowVolume: false, unmute, CancellationToken.None);
+                await PlayAtIndexAsync(index, useLowVolume: false, unmute, resumeToken, restartResume: true);
+            }
+            catch (OperationCanceledException) when (resumeToken.IsCancellationRequested)
+            {
+                _logStore.Info($"'{track.Title}' is not cast again: another cast, station or source started first.");
             }
             catch (Exception ex)
             {
                 _logStore.Warning($"Could not cast '{track.Title}' again after the restart: {ex.Message}");
             }
+            finally
+            {
+                _restartResume.Finish(resumeToken);
+            }
         });
     }
 
-    /// <summary>Anything cast or started in this run replaces the track from the last run.</summary>
-    private void CancelPendingResume() => _restartResume.Cancel();
-
     private void OnNonRelaySourceActivated()
     {
-        CancelPendingResume(); // a station or another source started: the last run's track stays stopped
+        _restartResume.Cancel(); // a station or another source started: the last run's track stays stopped
 
         var wasActive = false;
         string? activeToken = null;
@@ -998,7 +1013,7 @@ public sealed class YouTubeQueueService : IDisposable
         _relayServer.TrackPlaybackStarted -= OnRelayTrackPlaybackStarted;
         _relayServer.TrackStreamCompleted -= OnRelayTrackStreamCompleted;
         _receiverController.NonRelaySourceActivated -= OnNonRelaySourceActivated;
-        _receiverController.RelayStreamStarting -= CancelPendingResume;
+        _receiverController.RelayStreamStarting -= _restartResume.CancelPending;
         _stateStore.StateChanged -= OnReceiverStateChanged;
     }
 }
