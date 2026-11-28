@@ -214,7 +214,7 @@
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="Logo" VerticalAlignment="Center" Margin="{skin:Space 0,0,8,0}"
                                                            Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSize05}" />
-                                                <TextBox Grid.Column="1" Text="{Binding LogoUrl, UpdateSourceTrigger=PropertyChanged}"
+                                                <TextBox Grid.Column="1" Text="{Binding LogoUrl, UpdateSourceTrigger=PropertyChanged, Delay=400}"
                                                          ToolTip="The station's own logo: an https address or the full path of an image file on this PC. Empty uses the TuneIn logo."
                                                          AutomationProperties.Name="Station logo address"
                                                          Padding="{skin:Space 8,4}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize05}" />

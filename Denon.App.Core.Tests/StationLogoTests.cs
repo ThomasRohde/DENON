@@ -302,6 +302,48 @@ public sealed class StationLogoTests : IDisposable
         Assert.Null(await large.GetDataUriAsync("https://example.com/large.png"));
     }
 
+    /// <summary>Sends the headers and then never the body.</summary>
+    private sealed class StalledBodyServer : HttpMessageHandler
+    {
+        private sealed class Stalled : HttpContent
+        {
+            protected override Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context) => Task.CompletedTask;
+
+            protected override Task<Stream> CreateContentReadStreamAsync() => Task.FromResult<Stream>(new StalledStream());
+
+            protected override bool TryComputeLength(out long length)
+            {
+                length = 0;
+                return false;
+            }
+        }
+
+        private sealed class StalledStream : MemoryStream
+        {
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return 0;
+            }
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new Stalled() });
+    }
+
+    [Fact]
+    public async Task A_logo_server_that_stalls_in_the_body_gives_up_at_the_deadline()
+    {
+        var service = new StationLogoService(new AppLogStore(Path.Combine(_folder, "app.log")), new StalledBodyServer(), Path.Combine(_folder, "station-logos.json"))
+        {
+            DownloadTimeout = TimeSpan.FromMilliseconds(200),
+        };
+
+        var download = service.GetDataUriAsync("https://example.com/stalled.png");
+        Assert.Same(download, await Task.WhenAny(download, Task.Delay(TimeSpan.FromSeconds(10))));
+        Assert.Null(await download);
+    }
+
     [Fact]
     public async Task The_phone_remote_gets_an_own_logo_file_by_its_own_request_and_never_its_path()
     {

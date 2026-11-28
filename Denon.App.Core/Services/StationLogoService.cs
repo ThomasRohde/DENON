@@ -48,6 +48,9 @@ public sealed class StationLogoService
         _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("DenonDesktop/2.0");
     }
 
+    /// <summary>The deadline for a logo download (the headers and the body).</summary>
+    internal TimeSpan DownloadTimeout { get; init; } = TimeSpan.FromSeconds(8);
+
     /// <summary>A lookup found a logo for this station name. Raised on a thread-pool thread.</summary>
     public event Action<string>? LogoFound;
 
@@ -175,14 +178,17 @@ public sealed class StationLogoService
             }
             else
             {
-                using var response = await _httpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                // One deadline for the headers and the body: a server that stalls in the body cannot hold the card.
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                deadline.CancelAfter(DownloadTimeout);
+                using var response = await _httpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode && response.Content.Headers.ContentLength is null or <= MaxLogoBytes)
                 {
-                    bytes = await ReadAtMostAsync(response.Content, cancellationToken).ConfigureAwait(false);
+                    bytes = await ReadAtMostAsync(response.Content, deadline.Token).ConfigureAwait(false);
                 }
             }
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException)
         {
             _logStore.Warning($"Station logo: could not load {uri.AbsoluteUri}: {exception.Message}");
             return null;
