@@ -4,6 +4,19 @@ Released separately from Denon Desktop with tags `chromecast-vX.Y.Z`.
 
 ## [Unreleased]
 
+Needs Denon Desktop **2.10.39** or later (Plugin SDK 2.3). An older Denon Desktop does not load it and says why.
+
+### Added
+- **Discovery asks saved devices directly too** (#78). Each discovery pass also sends the mDNS query straight to the
+  IP address of each saved device (unicast, port 5353), as the Apple TV plugin does. A device on a network that
+  drops multicast (some Wi-Fi access points and firewalls) still answers.
+
+### Changed
+- **Shared plugin code** (#78): mDNS discovery and the watch sessions now use the code the external plugins share
+  (`external-plugins/Shared`), and the page uses the SDK's theme and skin helpers (`Denon.App.PluginSdk.Wpf`)
+  instead of its own copies. Discovery, sessions and the page work as before. A subtitle that arrives after the
+  title is added to the open session.
+
 ### Fixed
 - **A wake-tv and a session's automation follow a device to its new id** (#70). When discovery gives a device a new
   id (for example a device added by IP that mDNS then finds), a wake-tv launch in progress and its session stay

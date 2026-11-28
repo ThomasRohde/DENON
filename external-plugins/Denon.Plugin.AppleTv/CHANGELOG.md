@@ -4,7 +4,20 @@ Released separately from Denon Desktop with tags `appletv-vX.Y.Z`.
 
 ## [Unreleased]
 
+Needs Denon Desktop **2.10.39** or later (Plugin SDK 2.3). An older Denon Desktop does not load it and says why.
+
+### Security
+- **The pairing keys are saved encrypted** (#63). The HAP credentials (with the Ed25519 private key `ltsk`) in
+  `config.json` are marked `[PluginSecret]`, so Denon Desktop saves them with Windows DPAPI for your Windows user.
+  The first start encrypts the keys saved before: you do not pair again.
+- The developer probe (`atvprobe`) saves its pairings file encrypted the same way.
+
 ### Changed
+- **Shared plugin code** (#78): DNS-SD discovery and the watch sessions now use the code the external plugins share
+  (`external-plugins/Shared`), and the page uses the SDK's theme and skin helpers (`Denon.App.PluginSdk.Wpf`)
+  instead of its own copies. Discovery, sessions and the page work as before. A malformed discovery reply now keeps
+  the records read before the bad part, and a service that answers with SRV and TXT only (no PTR) is found too. An `appletv.app_ended` summary gets the receiver input filled in at the
+  dwell when the receiver was not known at the start.
 - **BouncyCastle 2.7.0** (#72), the same version as the Hue plugin in Denon Desktop (it was 2.5.1). The package
   versions now come from the repository's `Directory.Packages.props`.
 

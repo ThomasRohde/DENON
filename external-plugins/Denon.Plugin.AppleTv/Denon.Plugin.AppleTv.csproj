@@ -4,7 +4,8 @@
     Standalone external plugin for Apple TV. Released separately with appletv-vX.Y.Z tags (release-appletv-plugin.yml).
     It is NOT part of DenonDesktop.slnx and is NOT shipped with the app. Build with Denon.Plugin.AppleTv.slnx.
     Protocol logic is ported from pyatv (MIT, https://github.com/postlund/pyatv); see THIRD-PARTY-NOTICES.md.
-    The SDK reference is compile-only: the host shares its own Denon.App.PluginSdk.dll at run time.
+    The SDK references are compile-only: the host shares its own Denon.App.PluginSdk.dll and
+    Denon.App.PluginSdk.Wpf.dll at run time. DNS-SD and the session log come from external-plugins/Shared.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -20,6 +21,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Denon.App.PluginSdk\Denon.App.PluginSdk.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Denon.App.PluginSdk.Wpf\Denon.App.PluginSdk.Wpf.csproj">
       <Private>false</Private>
       <ExcludeAssets>runtime</ExcludeAssets>
     </ProjectReference>
@@ -39,5 +44,8 @@
     <InternalsVisibleTo Include="Denon.Plugin.AppleTv.Tests" />
     <InternalsVisibleTo Include="atvprobe" />
   </ItemGroup>
+
+  <!-- DNS-SD discovery and the watch/listen session log, shared with the other external plugins. -->
+  <Import Project="..\Shared\Denon.Plugin.Shared.props" />
 
 </Project>

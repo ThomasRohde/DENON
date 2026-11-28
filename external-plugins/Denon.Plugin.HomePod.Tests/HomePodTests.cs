@@ -1,6 +1,7 @@
 using System.Net;
 using Denon.Plugin.AppleTv.Discovery;
 using Denon.Plugin.AppleTv.Protocol.Mrp;
+using Denon.Plugin.Shared.Discovery;
 using Xunit;
 
 namespace Denon.Plugin.HomePod.Tests;
@@ -13,7 +14,7 @@ public sealed class HomePodGroupTests
     {
         var records = txt.ToDictionary(t => t.Key, t => t.Value);
         records["model"] = "AudioAccessory5,1";
-        var airplay = new MdnsService(AppleServiceTypes.AirPlay, $"{name}.{AppleServiceTypes.AirPlay}", null, 7000, records, IPAddress.Parse(ip));
+        var airplay = new DnsSdService(AppleServiceTypes.AirPlay, $"{name}.{AppleServiceTypes.AirPlay}", null, 7000, records, IPAddress.Parse(ip));
         return new AppleDevice(name, IPAddress.Parse(ip), "AudioAccessory5,1", "HomePod mini", AppleDeviceKind.HomePod, "27.2.1", deviceId, [airplay]);
     }
 

@@ -1,6 +1,7 @@
 using System.Net;
 using Denon.Plugin.AppleTv.Discovery;
 using Denon.Plugin.AppleTv.Protocol.Mrp;
+using Denon.Plugin.Shared.Discovery;
 using Xunit;
 
 namespace Denon.Plugin.AppleTv.Tests;
@@ -13,12 +14,12 @@ public sealed class DiscoveryMergeTests
     private static AppleDevice AppleTv(string ip, string? deviceId, bool withAirPlay, int companionPort = 49153)
     {
         var address = IPAddress.Parse(ip);
-        var companion = new MdnsService(AppleServiceTypes.Companion, $"Stue.{AppleServiceTypes.Companion}", null, companionPort,
+        var companion = new DnsSdService(AppleServiceTypes.Companion, $"Stue.{AppleServiceTypes.Companion}", null, companionPort,
             new Dictionary<string, string> { ["rpMd"] = "AppleTV11,1" }, address);
-        List<MdnsService> services = [companion];
+        List<DnsSdService> services = [companion];
         if (withAirPlay)
         {
-            services.Add(new MdnsService(AppleServiceTypes.AirPlay, $"Stue.{AppleServiceTypes.AirPlay}", null, 7000,
+            services.Add(new DnsSdService(AppleServiceTypes.AirPlay, $"Stue.{AppleServiceTypes.AirPlay}", null, 7000,
                 new Dictionary<string, string> { ["model"] = "AppleTV11,1", ["deviceid"] = deviceId ?? string.Empty }, address));
         }
 

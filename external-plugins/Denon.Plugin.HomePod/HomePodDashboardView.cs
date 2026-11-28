@@ -4,6 +4,7 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Denon.Plugin.AppleTv;
+using Denon.App.PluginSdk.Wpf;
 
 namespace Denon.Plugin.HomePod;
 

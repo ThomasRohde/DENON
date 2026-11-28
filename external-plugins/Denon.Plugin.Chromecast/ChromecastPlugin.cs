@@ -427,7 +427,18 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
 
     internal async Task<int> DiscoverNowAsync(CancellationToken cancellationToken = default)
     {
-        var found = await MdnsCastDiscovery.DiscoverAsync(TimeSpan.FromSeconds(4), cancellationToken);
+        // Saved devices also get the query straight to their address (unicast), for a network that drops multicast.
+        List<System.Net.IPAddress> known;
+        lock (_gate)
+        {
+            known = _config.Devices
+                .Select(static d => System.Net.IPAddress.TryParse(d.Host, out var ip) ? ip : null)
+                .OfType<System.Net.IPAddress>()
+                .Where(CastChannel.IsPrivateLanAddress)
+                .ToList();
+        }
+
+        var found = await MdnsCastDiscovery.DiscoverAsync(TimeSpan.FromSeconds(4), cancellationToken, known);
         int added;
         var restart = new List<DiscoveryRestart>();
         await _configGate.WaitAsync(cancellationToken);

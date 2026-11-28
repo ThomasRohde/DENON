@@ -4,7 +4,8 @@
     Standalone external plugin. It is NOT part of DenonDesktop.slnx and is NOT shipped with the app.
     Build with Denon.Plugin.Chromecast.slnx (it has the tests too).
     Build it, then copy the output folder to %LocalAppData%\DenonDesktop\plugins\external\Chromecast\.
-    The SDK reference is compile-only: the host shares its own Denon.App.PluginSdk.dll at run time.
+    The SDK references are compile-only: the host shares its own Denon.App.PluginSdk.dll and
+    Denon.App.PluginSdk.Wpf.dll at run time. DNS-SD and the session log come from external-plugins/Shared.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -23,10 +24,17 @@
       <Private>false</Private>
       <ExcludeAssets>runtime</ExcludeAssets>
     </ProjectReference>
+    <ProjectReference Include="..\..\Denon.App.PluginSdk.Wpf\Denon.App.PluginSdk.Wpf.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Denon.Plugin.Chromecast.Tests" />
   </ItemGroup>
+
+  <!-- DNS-SD discovery and the watch/listen session log, shared with the other external plugins. -->
+  <Import Project="..\Shared\Denon.Plugin.Shared.props" />
 
 </Project>

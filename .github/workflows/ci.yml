@@ -45,6 +45,12 @@ jobs:
           dotnet test external-plugins/Denon.Plugin.HomePod.Tests/Denon.Plugin.HomePod.Tests.csproj -c Release --nologo
           if ($LASTEXITCODE -ne 0) { throw "HomePod plugin tests failed." }
 
+      - name: Test the code the external plugins share
+        shell: pwsh
+        run: |
+          dotnet test external-plugins/Denon.Plugin.Shared.Tests/Denon.Plugin.Shared.Tests.csproj -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { throw "Shared plugin code tests failed." }
+
       - name: Test the Chromecast plugin
         shell: pwsh
         run: |

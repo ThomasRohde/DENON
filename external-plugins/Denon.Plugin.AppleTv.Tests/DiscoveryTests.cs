@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Denon.Plugin.AppleTv.Discovery;
+using Denon.Plugin.Shared.Discovery;
 using Xunit;
 
 namespace Denon.Plugin.AppleTv.Tests;
@@ -17,7 +18,7 @@ public sealed class DiscoveryTests
     [Fact]
     public void Query_asks_for_every_service_type_as_ptr()
     {
-        var query = MdnsBrowser.BuildPtrQuery(AppleServiceTypes.All);
+        var query = DnsSdBrowser.BuildPtrQuery(AppleServiceTypes.All);
         Assert.Equal(AppleServiceTypes.All.Count, (query[4] << 8) | query[5]);
         Assert.Contains("_companion-link", Encoding.UTF8.GetString(query));
         Assert.Equal(12, query[^3]); // last question: type PTR
@@ -33,8 +34,8 @@ public sealed class DiscoveryTests
             .A("Living-Room.local", AppleTvIp)
             .Build();
 
-        var records = new MdnsBrowser.RecordSet(AppleServiceTypes.All);
-        MdnsBrowser.ParsePacket(packet, IPAddress.Parse("192.168.50.99"), records);
+        var records = new DnsSdBrowser.RecordSet(AppleServiceTypes.All);
+        DnsSdBrowser.ParsePacket(packet, IPAddress.Parse("192.168.50.99"), records);
         var service = Assert.Single(records.Build());
 
         Assert.Equal(AppleServiceTypes.Companion, service.Type);
@@ -54,8 +55,8 @@ public sealed class DiscoveryTests
             .A("far.local", IPAddress.Parse("8.8.8.8"))
             .Build();
 
-        var records = new MdnsBrowser.RecordSet(AppleServiceTypes.All);
-        MdnsBrowser.ParsePacket(packet, IPAddress.Parse("192.168.50.99"), records);
+        var records = new DnsSdBrowser.RecordSet(AppleServiceTypes.All);
+        DnsSdBrowser.ParsePacket(packet, IPAddress.Parse("192.168.50.99"), records);
         Assert.Empty(records.Build());
     }
 
@@ -63,7 +64,7 @@ public sealed class DiscoveryTests
     public void Txt_flag_keys_without_value_are_kept()
     {
         var data = new DnsPacketBuilder().TxtRdata("da=true", "flag", "osvers=26.6.1");
-        var txt = MdnsBrowser.ParseTxt(data, 0, data.Length);
+        var txt = DnsSdBrowser.ParseTxt(data, 0, data.Length);
         Assert.Equal("true", txt["da"]);
         Assert.Equal(string.Empty, txt["flag"]);
         Assert.Equal("26.6.1", txt["osvers"]);
@@ -74,7 +75,7 @@ public sealed class DiscoveryTests
     {
         // RFC 6763: a zero-length string is valid; parsing must go on past it.
         var data = new DnsPacketBuilder().TxtRdata("da=true", "", "osvers=26.6.1");
-        var txt = MdnsBrowser.ParseTxt(data, 0, data.Length);
+        var txt = DnsSdBrowser.ParseTxt(data, 0, data.Length);
         Assert.Equal("true", txt["da"]);
         Assert.Equal("26.6.1", txt["osvers"]);
     }
@@ -83,15 +84,15 @@ public sealed class DiscoveryTests
     [InlineData(0x40)]
     [InlineData(0x80)]
     [InlineData(0x7F)]
-    public void Reserved_label_types_fail_the_packet_instead_of_drifting(byte label)
+    public void Reserved_label_types_end_the_packet_instead_of_drifting(byte label)
     {
         var packet = new DnsPacketBuilder()
             .Ptr(AppleServiceTypes.Companion, "Living Room." + AppleServiceTypes.Companion)
             .Build();
         packet[12] = label; // the first answer's name now starts with a reserved label type
 
-        var records = new MdnsBrowser.RecordSet(AppleServiceTypes.All);
-        Assert.Throws<FormatException>(() => MdnsBrowser.ParsePacket(packet, IPAddress.Parse("192.168.50.99"), records));
+        var records = new DnsSdBrowser.RecordSet(AppleServiceTypes.All);
+        DnsSdBrowser.ParsePacket(packet, IPAddress.Parse("192.168.50.99"), records);
         Assert.Empty(records.Build());
     }
 
@@ -113,9 +114,9 @@ public sealed class DiscoveryTests
     [Fact]
     public void HomePods_and_other_airplay_receivers_are_not_apple_tvs()
     {
-        var homePod = new MdnsService(AppleServiceTypes.AirPlay, "Kitchen." + AppleServiceTypes.AirPlay, "k.local", 7000,
+        var homePod = new DnsSdService(AppleServiceTypes.AirPlay, "Kitchen." + AppleServiceTypes.AirPlay, "k.local", 7000,
             new Dictionary<string, string> { ["model"] = "AudioAccessory5,1" }, HomePodIp);
-        var receiver = new MdnsService(AppleServiceTypes.AirPlay, "AVR." + AppleServiceTypes.AirPlay, "avr.local", 7000,
+        var receiver = new DnsSdService(AppleServiceTypes.AirPlay, "AVR." + AppleServiceTypes.AirPlay, "avr.local", 7000,
             new Dictionary<string, string> { ["model"] = "Denon AVR-X2400H", ["manufacturer"] = "Denon" }, IPAddress.Parse("192.168.50.3"));
 
         var devices = AppleDeviceDiscovery.Group([.. AppleTvServices(), homePod, receiver]);
@@ -128,7 +129,7 @@ public sealed class DiscoveryTests
     [Fact]
     public void Raop_only_device_takes_its_name_after_the_at_sign()
     {
-        var raop = new MdnsService(AppleServiceTypes.Raop, "AABBCC001122@Den." + AppleServiceTypes.Raop, "den.local", 7000,
+        var raop = new DnsSdService(AppleServiceTypes.Raop, "AABBCC001122@Den." + AppleServiceTypes.Raop, "den.local", 7000,
             new Dictionary<string, string> { ["am"] = "AppleTV14,1" }, AppleTvIp);
         var device = Assert.Single(AppleDeviceDiscovery.Group([raop]));
         Assert.Equal("Den", device.Name);
@@ -145,7 +146,7 @@ public sealed class DiscoveryTests
         Assert.Equal(kind, AppleModels.KindOf(modelId).ToString());
     }
 
-    private static IReadOnlyList<MdnsService> AppleTvServices() =>
+    private static IReadOnlyList<DnsSdService> AppleTvServices() =>
     [
         new(AppleServiceTypes.Companion, "Living Room." + AppleServiceTypes.Companion, "Living-Room.local", 49153,
             new Dictionary<string, string> { ["rpMd"] = "AppleTV6,2", ["rpVr"] = "715.2" }, AppleTvIp),

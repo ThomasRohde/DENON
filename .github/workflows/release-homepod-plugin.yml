@@ -46,6 +46,8 @@ jobs:
         run: |
           dotnet test external-plugins/Denon.Plugin.HomePod.Tests/Denon.Plugin.HomePod.Tests.csproj -c Release --nologo
           if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
+          dotnet test external-plugins/Denon.Plugin.Shared.Tests/Denon.Plugin.Shared.Tests.csproj -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { throw "Shared plugin code tests failed." }
           # The protocol code is shared with the Apple TV plugin (compiled in): its tests cover it.
           dotnet test external-plugins/Denon.Plugin.AppleTv.Tests/Denon.Plugin.AppleTv.Tests.csproj -c Release --nologo
           if ($LASTEXITCODE -ne 0) { throw "Shared protocol tests failed." }
@@ -57,6 +59,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Publish failed." }
           if (Test-Path .\plugin-out\HomePod\Denon.App.PluginSdk.dll) {
             throw "The SDK must not ship with the plugin (the host provides it)."
+          }
+          if (Test-Path .\plugin-out\HomePod\Denon.App.PluginSdk.Wpf.dll) {
+            throw "The SDK WPF helpers must not ship with the plugin (the host provides them)."
           }
           if (-not (Test-Path .\plugin-out\HomePod\BouncyCastle.Cryptography.dll)) {
             throw "BouncyCastle.Cryptography.dll is missing (Ed25519, X25519 and the SRP group for the transient pairing)."

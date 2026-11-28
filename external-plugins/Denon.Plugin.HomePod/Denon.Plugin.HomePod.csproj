@@ -5,10 +5,12 @@
     (release-homepod-plugin.yml). It is NOT part of DenonDesktop.slnx and is NOT shipped with the app.
     Build with Denon.Plugin.HomePod.slnx.
 
-    The Apple protocol code (HAP crypto, AirPlay 2 remote-control session, MRP now playing, DNS-SD discovery) is
-    compiled in from the Apple TV plugin's sources, so it exists once in the repository. Protocol logic is ported
-    from pyatv (MIT, https://github.com/postlund/pyatv); see THIRD-PARTY-NOTICES.md.
-    The SDK reference is compile-only: the host shares its own Denon.App.PluginSdk.dll at run time.
+    The Apple protocol code (HAP crypto, AirPlay 2 remote-control session, MRP now playing, Apple device grouping)
+    is compiled in from the Apple TV plugin's sources, and the DNS-SD browser and session log from
+    external-plugins/Shared, so each exists once in the repository. Protocol logic is ported from pyatv
+    (MIT, https://github.com/postlund/pyatv); see THIRD-PARTY-NOTICES.md.
+    The SDK references are compile-only: the host shares its own Denon.App.PluginSdk.dll and
+    Denon.App.PluginSdk.Wpf.dll at run time.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -27,6 +29,10 @@
       <Private>false</Private>
       <ExcludeAssets>runtime</ExcludeAssets>
     </ProjectReference>
+    <ProjectReference Include="..\..\Denon.App.PluginSdk.Wpf\Denon.App.PluginSdk.Wpf.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
   </ItemGroup>
 
   <ItemGroup>
@@ -36,10 +42,8 @@
 
   <ItemGroup>
     <!-- Shared with the Apple TV plugin: one copy of the protocol code in the repository. -->
-    <Compile Include="..\Denon.Plugin.AppleTv\Protocol\**\*.cs" Link="Shared\Protocol\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\Denon.Plugin.AppleTv\Discovery\**\*.cs" Link="Shared\Discovery\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\Denon.Plugin.AppleTv\HostTheme.cs" Link="Shared\HostTheme.cs" />
-    <Compile Include="..\Denon.Plugin.AppleTv\HostSkin.cs" Link="Shared\HostSkin.cs" />
+    <Compile Include="..\Denon.Plugin.AppleTv\Protocol\**\*.cs" Link="AppleTv\Protocol\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\Denon.Plugin.AppleTv\Discovery\**\*.cs" Link="AppleTv\Discovery\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -50,5 +54,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Denon.Plugin.HomePod.Tests" />
   </ItemGroup>
+
+  <!-- DNS-SD discovery and the watch/listen session log, shared with the other external plugins. -->
+  <Import Project="..\Shared\Denon.Plugin.Shared.props" />
 
 </Project>

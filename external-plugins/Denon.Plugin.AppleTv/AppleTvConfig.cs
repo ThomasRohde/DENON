@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Denon.App.PluginSdk;
 using Denon.Plugin.AppleTv.Protocol.Companion;
 
 namespace Denon.Plugin.AppleTv;
@@ -35,7 +36,11 @@ internal sealed class AppleTvDeviceConfig
 
     public bool Enabled { get; set; } = true;
 
-    /// <summary>pyatv-compatible HAP credentials "ltpk:ltsk:atvId:clientId" (holds a private key). Empty = not paired.</summary>
+    /// <summary>
+    /// pyatv-compatible HAP credentials "ltpk:ltsk:atvId:clientId" (holds the Ed25519 private key). Empty = not paired.
+    /// Saved encrypted by the host (Windows DPAPI).
+    /// </summary>
+    [PluginSecret]
     public string Credentials { get; set; } = string.Empty;
 
     /// <summary>How Denon Desktop presents itself to this Apple TV (stable per pairing).</summary>

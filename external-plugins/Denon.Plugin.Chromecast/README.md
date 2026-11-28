@@ -103,9 +103,10 @@ the plugin, because the loaded DLL is in use.
 
 **Release a new version:** set `<Version>` in `Denon.Plugin.Chromecast.csproj`, then push a tag
 `chromecast-v<same version>`. The `release-chromecast-plugin.yml` workflow builds the zip and publishes the release.
-The SDK reference is compile-only (`Private=false`, `ExcludeAssets=runtime`), so the plugin uses the host's
-`Denon.App.PluginSdk.dll`. Build and test with `external-plugins/Denon.Plugin.Chromecast.slnx`; the tests are in
-`Denon.Plugin.Chromecast.Tests`.
+The SDK references are compile-only (`Private=false`, `ExcludeAssets=runtime`), so the plugin uses the host's
+`Denon.App.PluginSdk.dll` and `Denon.App.PluginSdk.Wpf.dll`. Build and test with
+`external-plugins/Denon.Plugin.Chromecast.slnx`; the tests are in `Denon.Plugin.Chromecast.Tests` and
+`Denon.Plugin.Shared.Tests` (the shared code).
 
 ## Security
 
@@ -129,10 +130,10 @@ The SDK reference is compile-only (`Private=false`, `ExcludeAssets=runtime`), so
 | `Cast/CastMessage.cs` | Cast v2 protobuf frame codec (no protobuf dependency) |
 | `Cast/CastChannel.cs` | TLS connection, framing, heartbeat, request/response |
 | `Cast/CastDeviceClient.cs` | One device: reconnect, receiver and media status, commands |
-| `Cast/MdnsCastDiscovery.cs` | Minimal mDNS browser (PTR, SRV, TXT, A) |
+| `Cast/MdnsCastDiscovery.cs` | Cast devices from the shared DNS-SD browser (`../Shared/Discovery`), with unicast queries to saved devices |
 | `Cast/CastAppNames.cs` | Clean app names by Cast app id (for example DR TV) |
 | `Cast/CastArtwork.cs` | Checked, size-limited artwork fetch for `now-playing` |
-| `CastWatchLog.cs` | Habit watch sessions (`session.started` / `session.ended`, `cast.app_ended`) |
+| `CastWatchLog.cs` | Habit watch sessions (`session.started` / `session.ended`, `cast.app_ended`) on the shared session log (`../Shared/Sessions`) |
 | `ChromecastConfig.cs` | Per-device settings and automation config |
 | `ChromecastPlugin.cs` | `IDenonPlugin`: actions, events, automations, config |
 | `ChromecastDashboardView.cs` | Dashboard UI, built in code (no XAML) |

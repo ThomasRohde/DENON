@@ -4,6 +4,16 @@ All notable changes to **Denon Desktop** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **The external plugins share their discovery and session code** (#78). The Apple TV, HomePod and Chromecast
+  plugins now build on `external-plugins/Shared`: one DNS-SD browser (with unicast queries to known devices when
+  multicast is dropped) and one watch/listen session log, with their own tests in `Denon.Plugin.Shared.Tests` (run
+  by CI). They also use the SDK WPF helpers instead of copies, and the Apple TV keys are marked `[PluginSecret]`
+  (#63). This takes effect with the next plugin releases, which need Denon Desktop 2.10.39 or later.
+- The plugin release workflows and `install.ps1` refuse a build that bundles `Denon.App.PluginSdk.Wpf.dll`.
+
 ## [2.10.39] - 2026-11-28
 
 ### Added
