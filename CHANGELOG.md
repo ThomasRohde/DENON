@@ -17,7 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The scene editor picks the Zone 2 source and the HEOS group** instead of taking typed text. The Zone 2 source is
   a list (No change, Main zone source and the inputs the Control deck shows); the HEOS group is a chip per other
   HEOS player, lit when the scene groups it. A saved code or player name the lists do not have stays (an unknown
-  player shows as a lit chip that says so), and a player saved by id stays saved by id.
+  player shows as a lit chip that says so), and a player saved by id stays saved by id. Two players with the same
+  name are saved by id, so the scene groups the one picked.
 
 ## [2.10.41] - 2026-11-28
 

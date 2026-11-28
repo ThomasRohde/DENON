@@ -13,11 +13,18 @@ public sealed class SceneHeosPlayerChoice : ObservableObject
     private readonly Action<SceneHeosPlayerChoice, bool> _onToggled;
     private bool _isSelected;
 
-    internal SceneHeosPlayerChoice(string name, int? playerId, string value, bool isSelected, Action<SceneHeosPlayerChoice, bool> onToggled)
+    internal SceneHeosPlayerChoice(
+        string name,
+        int? playerId,
+        string defaultValue,
+        string? savedValue,
+        Action<SceneHeosPlayerChoice, bool> onToggled)
     {
         Name = name;
         PlayerId = playerId;
-        Value = value;
+        DefaultValue = defaultValue;
+        Value = savedValue ?? defaultValue;
+        var isSelected = savedValue is not null;
         _isSelected = isSelected;
         _onToggled = onToggled;
         ToggleCommand = new RelayCommand(_ => IsSelected = !IsSelected);
@@ -31,8 +38,11 @@ public sealed class SceneHeosPlayerChoice : ObservableObject
     /// <summary>False for a saved name that no player on the network has now. The scene still asks for it.</summary>
     public bool IsKnown => PlayerId is not null;
 
-    /// <summary>What the scene saves for this player: the saved text (a name or an id), or the name when picked here.</summary>
+    /// <summary>What the scene saves for this player: the saved text (a name or an id), or <see cref="DefaultValue"/> when picked here.</summary>
     internal string Value { get; set; }
+
+    /// <summary>The name, or the player id when another player has the same name (a name would group the first one).</summary>
+    internal string DefaultValue { get; }
 
     public RelayCommand ToggleCommand { get; }
 
@@ -157,6 +167,11 @@ public sealed partial class ScenePresetEditor
         {
             HeosPlayerChoices.Clear();
             var unmatched = new List<string>(_heosGroupMembers);
+            var sharedNames = _heosPlayers
+                .GroupBy(static p => p.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Where(static g => g.Count() > 1)
+                .Select(static g => g.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var (playerId, name) in _heosPlayers)
             {
                 var id = playerId.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -167,12 +182,13 @@ public sealed partial class ScenePresetEditor
                     unmatched.Remove(saved);
                 }
 
-                HeosPlayerChoices.Add(new SceneHeosPlayerChoice(name, playerId, saved ?? name, saved is not null, OnHeosPlayerToggled));
+                var defaultValue = sharedNames.Contains(name.Trim()) ? id : name;
+                HeosPlayerChoices.Add(new SceneHeosPlayerChoice(name, playerId, defaultValue, saved, OnHeosPlayerToggled));
             }
 
             foreach (var name in unmatched)
             {
-                HeosPlayerChoices.Add(new SceneHeosPlayerChoice(name, null, name, isSelected: true, OnHeosPlayerToggled));
+                HeosPlayerChoices.Add(new SceneHeosPlayerChoice(name, null, name, name, OnHeosPlayerToggled));
             }
         }
         finally
@@ -200,7 +216,7 @@ public sealed partial class ScenePresetEditor
         else
         {
             _heosGroupMembers.RemoveAll(m => string.Equals(m, choice.Value, StringComparison.OrdinalIgnoreCase));
-            choice.Value = choice.Name; // picked again later, the scene saves the name
+            choice.Value = choice.DefaultValue; // picked again later, the scene saves the name (or the id)
         }
 
         OnPropertyChanged(nameof(HeosGroupMembers));

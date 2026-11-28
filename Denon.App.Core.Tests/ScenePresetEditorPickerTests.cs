@@ -133,6 +133,33 @@ public sealed class ScenePresetEditorPickerTests
     }
 
     [Fact]
+    public void Players_with_the_same_name_are_saved_by_id()
+    {
+        var editor = Editor();
+        editor.SetPickerSources([], Players((11, "Speaker"), (12, "speaker"), (13, "Patio")));
+
+        editor.HeosPlayerChoices[1].IsSelected = true;
+        editor.HeosPlayerChoices[0].IsSelected = true;
+        editor.HeosPlayerChoices[2].IsSelected = true;
+
+        Assert.Equal(["12", "11", "Patio"], editor.ToModel().HeosGroupMembers);
+    }
+
+    [Fact]
+    public void A_chip_saved_by_id_and_picked_again_keeps_an_id_when_names_are_shared()
+    {
+        var editor = Editor(null, "12");
+        editor.SetPickerSources([], Players((11, "Speaker"), (12, "Speaker")));
+        var second = editor.HeosPlayerChoices[1];
+        Assert.True(second.IsSelected);
+
+        second.IsSelected = false;
+        second.IsSelected = true;
+
+        Assert.Equal(["12"], editor.ToModel().HeosGroupMembers);
+    }
+
+    [Fact]
     public void A_saved_name_no_player_has_now_stays_as_a_lit_chip()
     {
         var editor = Editor(null, "Garage");
