@@ -133,10 +133,6 @@ Each one needs the real devices, and most change them or play media, so they wai
 **Receiver**
 - [ ] Input names from the receiver: read its own source names and hidden inputs (renamed inputs) and use them on the
       Control deck, in the Zone 2 pickers and in Ctrl+K. The lists come from `DenonCatalog` now.
-- [ ] Remember optional queries (ECO?, SLP?, Z2?) that a model never answers, so a status read does not wait 550 ms
-      for each. Some models do not answer in standby.
-- [ ] The Brain reads the acoustics every 90 s (`RoomIntelligenceService`). It could read the PS/DIM pushes from
-      `ReceiverStateSnapshot.Acoustics` and only check now and then.
 - [ ] HEOS radio is one Volume Memory source ("HEOS Music"); stations differ in loudness. Idea: a key per station.
 - [ ] Receiver setup check: profiles for other families (2018+ X-series, Marantz) from their protocol files; the
       bundled profile is checked against the X2400H manual and the protocol file only. Its per-model overrides are
