@@ -82,6 +82,8 @@ internal sealed class PluginStorage : IPluginStorage
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // Only the exception type: a JSON error message can quote the file (and so a key).
+            _logger?.Warning($"Could not read {ConfigFileName} ({ex.GetType().Name}). The plugin starts with its default settings; the file is not changed until the plugin saves.");
             return defaultFactory();
         }
         finally

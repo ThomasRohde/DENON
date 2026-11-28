@@ -306,6 +306,20 @@ public sealed class SecretProtectionTests : IDisposable
         Assert.Contains(logger.Lines, static l => l.StartsWith("warning: 1 saved key(s) could not be decrypted", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task A_config_that_cannot_be_read_logs_a_warning_without_its_text()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_tempDir, "config.json"), $$"""{ "token": "{{Bearer}}", """);
+        var logger = new ListLogger();
+
+        var loaded = await new PluginStorage(_tempDir, _protector, logger).LoadConfigAsync(static () => new FakeConfig { Host = "default" });
+
+        Assert.Equal("default", loaded.Host);
+        var line = Assert.Single(logger.Lines);
+        Assert.StartsWith("warning: Could not read config.json (JsonException)", line);
+        Assert.DoesNotContain(Bearer, line);
+    }
+
     [Theory]
     [InlineData(typeof(HomeAssistantConfig), nameof(HomeAssistantConfig.AccessToken))]
     [InlineData(typeof(HomeAssistantConfig), nameof(HomeAssistantConfig.WebhookId))]
