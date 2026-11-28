@@ -17,6 +17,7 @@ public sealed class ReceiverController
     private readonly AppLogStore _logStore;
     private readonly LastStationFile? _lastStationFile;
     private string? _lastPlayedStationAlias;
+    private int _restartResumeClaimed; // see TryClaimRestartResume
     private bool _avrProtocolAvailable = true;
     private bool _hasConfirmedAvrOnce;
     private int _consecutiveAvrFailures;
@@ -104,6 +105,12 @@ public sealed class ReceiverController
         _lastPlayedStationAlias is { } alias
             ? _settingsStore.Current.Receiver.Stations.FirstOrDefault(s => string.Equals(s.Alias, alias, StringComparison.OrdinalIgnoreCase))
             : null;
+
+    /// <summary>
+    /// True for the first caller only, once per run: the one relay queue (YouTube or the Jukebox) that may cast the
+    /// last run's entry again after a restart. The other queue never resumes too.
+    /// </summary>
+    internal bool TryClaimRestartResume() => Interlocked.Exchange(ref _restartResumeClaimed, 1) == 0;
 
     public IReadOnlyList<ScenePreset> GetScenes() => _settingsStore.Current.Receiver.Scenes;
 

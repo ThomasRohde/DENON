@@ -84,6 +84,12 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] Station logos: the Deck and the phone remote show the TuneIn logo for a saved station (DR P6 Beat).
 - [ ] Update the app while a YouTube track casts: after the restart the log says "was casting when the app closed",
       and the Deck shows the track's title and cover again.
+- [ ] Update the app while a Jukebox track casts: after the restart the log says "was casting when the app closed",
+      the Deck shows the track's title and cover again, and the next track follows. Only the Jukebox resumes (not the
+      YouTube track that played before it).
+- [ ] Seek inside a Jukebox FLAC or MP3 from the HEOS app, if it offers a scrub bar for the app's stream: the music
+      jumps there. Then let the track end: today the Jukebox does not move on after a seek (a read from the middle to
+      the end looks like a tag probe to the relay). If HEOS seeks, make the relay tell the two apart.
 - [ ] Skins and windows: the first start on a small screen (1366 × 768, or 1920 × 1080 at 150 %) picks Compact; a
       second monitor with another scale opens at the right size; the tray flyout, Cinema window and the Chromecast
       and Apple TV pages in Light and in each skin; the plugin grid with six or more plugins in a narrow window.
@@ -145,12 +151,9 @@ Each one needs the real devices, and most change them or play media, so they wai
       (read-only). Not built: the check holds the command gate for a few seconds, and a scene already holds it.
 
 **Meters and radio**
-- [ ] The Jukebox does not cast its track again after an app restart (the YouTube queue does). Same idea:
-      save the playing entry and cast it again when the receiver still reports the relay stream.
 - [ ] Radio meters: check the beat timing against the speakers; if needed, a radio delay setting
       (`RadioPlaybackClock.AssumedStartDelay`). A HEOS favorite, or a station another app started, has no URL for the
       app, so it stays simulated.
-- [ ] A seek inside a jukebox track is not tested (the app has no seek bar).
 - [ ] ROOM mode limit: a perfectly steady sound (a test tone, a hum) for more than ~8 s becomes the noise floor and
       closes the gate.
 

@@ -62,6 +62,9 @@ public sealed class LocalMediaJukeboxService : IDisposable
     // Media-time clock for synced meters (same model as the YouTube queue clock).
     private readonly PlaybackClock _clock = new();
 
+    // The track that was casting when the last run closed (see RelayRestartResume).
+    private readonly RelayRestartResume _restartResume = new();
+
     // Tags and cover art are read off the caller's thread, one file at a time (see EnqueueTagReads).
     private readonly MediaQueueStore? _queueStore;
     private readonly LocalCoverArtCache? _coverArtCache;
@@ -97,8 +100,12 @@ public sealed class LocalMediaJukeboxService : IDisposable
         _relayServer.LocalTrackStreamCompleted += OnLocalTrackCompleted;
         _relayServer.LocalTrackPlaybackStarted += OnLocalTrackPlaybackStarted;
         _receiverController.NonRelaySourceActivated += OnExternalSourceActivated;
+        _receiverController.RelayStreamStarting += _restartResume.Cancel;
         _stateStore.StateChanged += OnReceiverStateChanged;
     }
+
+    /// <summary>The track a restart may cast again, while the app waits for the receiver's state. For tests.</summary>
+    internal string? PendingResumeTrackId => _restartResume.PendingEntryId;
 
     /// <summary>Reads the tags of one track now, on this thread (for tests).</summary>
     internal bool ReadTagsNowForTest(string trackId) => ReadTagsInto(trackId);
@@ -439,6 +446,7 @@ public sealed class LocalMediaJukeboxService : IDisposable
     public void StopSession()
     {
         CancelPendingAutoAdvance();
+        _restartResume.Cancel(); // another cast takes over: the last run's track stays stopped
         string? activeToken;
         lock (_sync)
         {
@@ -486,6 +494,7 @@ public sealed class LocalMediaJukeboxService : IDisposable
     private async Task PlayAtIndexAsync(int index, bool useLowVolume, bool unmute, CancellationToken cancellationToken)
     {
         CancelPendingAutoAdvance();
+        _restartResume.Cancel(); // a track started in this run replaces the one from the last run
 
         LocalAudioTrackItem track;
         int prevIndex;
@@ -690,6 +699,8 @@ public sealed class LocalMediaJukeboxService : IDisposable
 
     private void OnExternalSourceActivated()
     {
+        _restartResume.Cancel(); // a station or another source started: the last run's track stays stopped
+
         var wasActive = false;
         string? token = null;
         lock (_sync)
@@ -973,6 +984,15 @@ public sealed class LocalMediaJukeboxService : IDisposable
             _tracks.AddRange(restored);
             _isShuffleEnabled = saved.IsShuffleEnabled;
             _repeatMode = Enum.IsDefined(saved.RepeatMode) ? saved.RepeatMode : YouTubeRepeatMode.Off;
+
+            var playingIndex = saved.PlayingTrackId is { Length: > 0 } playing
+                ? _tracks.FindIndex(t => string.Equals(t.TrackId, playing, StringComparison.Ordinal))
+                : -1;
+            if (playingIndex >= 0)
+            {
+                _currentIndex = playingIndex;
+                _restartResume.Arm(_tracks[playingIndex].TrackId, Environment.TickCount64);
+            }
         }
 
         if (restored.Count > 0)
@@ -1003,7 +1023,9 @@ public sealed class LocalMediaJukeboxService : IDisposable
                 t.TagsRead,
                 t.FileModifiedUtc))],
             snapshot.IsShuffleEnabled,
-            snapshot.RepeatMode));
+            snapshot.RepeatMode,
+            // A track that still waits to resume stays saved: a second restart in the window may still cast it.
+            snapshot.CurrentTrack?.TrackId ?? _restartResume.PendingEntryId));
     }
 
     private static (string Artist, string Title) ParseMetadataFromPath(string filePath)
@@ -1026,12 +1048,54 @@ public sealed class LocalMediaJukeboxService : IDisposable
         return (string.IsNullOrWhiteSpace(parentFolder) ? "Local Audio" : parentFolder, name);
     }
 
+    /// <summary>
+    /// After an app restart (an update, a crash) the relay stream of the Jukebox track that was casting is gone, but
+    /// HEOS may still report it as playing. Cast that track again from the start, so the music goes on with its title,
+    /// cover, synced meters and the next track (the rule: <see cref="RelayRestartResume"/>).
+    /// </summary>
+    private void TryResumeAfterRestart(ReceiverStateSnapshot snapshot)
+    {
+        if (_restartResume.TryTake(snapshot, _receiverController, Environment.TickCount64) is not { } trackId)
+        {
+            return;
+        }
+
+        int index;
+        LocalAudioTrackItem track;
+        lock (_sync)
+        {
+            index = _tracks.FindIndex(t => string.Equals(t.TrackId, trackId, StringComparison.Ordinal));
+            if (index < 0)
+            {
+                return;
+            }
+
+            track = _tracks[index];
+        }
+
+        var unmute = snapshot.Status?.IsMuted != true;
+        _logStore.Info($"'{track.Title}' was casting when the app closed and the receiver still plays its stream: it is cast again from the start.");
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await PlayAtIndexAsync(index, useLowVolume: false, unmute, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _logStore.Warning($"Could not cast '{track.Title}' again after the restart: {ex.Message}");
+            }
+        });
+    }
+
     private void OnReceiverStateChanged(ReceiverStateSnapshot snapshot)
     {
         if (!snapshot.IsConnected || snapshot.Status is not { } status)
         {
             return;
         }
+
+        TryResumeAfterRestart(snapshot);
 
         string? externalTakeoverReason = null;
         lock (_sync)
@@ -1117,6 +1181,7 @@ public sealed class LocalMediaJukeboxService : IDisposable
         _relayServer.LocalTrackStreamCompleted -= OnLocalTrackCompleted;
         _relayServer.LocalTrackPlaybackStarted -= OnLocalTrackPlaybackStarted;
         _receiverController.NonRelaySourceActivated -= OnExternalSourceActivated;
+        _receiverController.RelayStreamStarting -= _restartResume.Cancel;
         _stateStore.StateChanged -= OnReceiverStateChanged;
     }
 }
