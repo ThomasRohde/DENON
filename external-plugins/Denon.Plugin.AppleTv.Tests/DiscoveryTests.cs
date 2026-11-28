@@ -165,7 +165,7 @@ public sealed class DiscoveryTests
     ];
 
     /// <summary>Builds DNS response packets (uncompressed names) for parser tests.</summary>
-    private sealed class DnsPacketBuilder
+    internal sealed class DnsPacketBuilder
     {
         private readonly List<byte[]> _records = [];
 

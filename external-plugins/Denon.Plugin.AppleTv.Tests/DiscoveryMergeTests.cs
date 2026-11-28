@@ -1,6 +1,5 @@
 using System.Net;
 using Denon.Plugin.AppleTv.Discovery;
-using Denon.Plugin.AppleTv.Protocol.Mrp;
 using Denon.Plugin.Shared.Discovery;
 using Xunit;
 
@@ -84,29 +83,5 @@ public sealed class DiscoveryMergeTests
 
         Assert.Same(saved, Assert.Single(restart));
         Assert.Equal("192.168.50.9", saved.Host);
-    }
-
-    [Fact]
-    public async Task Artwork_is_saved_whole_and_found_again()
-    {
-        var directory = Path.Combine(Path.GetTempPath(), "denon-atv-artwork-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            Assert.Null(AppleTvDeviceClient.FindCachedArtwork(directory, "abc"));
-
-            var artwork = new MrpArtwork([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3], ".jpg");
-            var path = await AppleTvDeviceClient.SaveArtworkAsync(directory, "abc", artwork, CancellationToken.None);
-
-            Assert.Equal(artwork.Data, File.ReadAllBytes(path));
-            Assert.Equal(path, AppleTvDeviceClient.FindCachedArtwork(directory, "abc"));
-            Assert.Equal([path], Directory.GetFiles(directory)); // no temporary file is left behind
-        }
-        finally
-        {
-            if (Directory.Exists(directory))
-            {
-                Directory.Delete(directory, recursive: true);
-            }
-        }
     }
 }

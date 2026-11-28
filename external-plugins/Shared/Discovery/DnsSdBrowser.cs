@@ -111,6 +111,62 @@ internal static class DnsSdBrowser
         }
     }
 
+    /// <summary>
+    /// Asks the given hosts only ("Add by IP"): the query goes straight to each IPv4 host on <paramref name="port"/>
+    /// (5353, the unicast fallback), three times, and only answers from those hosts count. Nothing is sent to the
+    /// multicast group, so other devices do not answer.
+    /// </summary>
+    public static async Task<IReadOnlyList<DnsSdService>> QueryHostsAsync(
+        IReadOnlyList<IPAddress> hosts,
+        IReadOnlyList<string> serviceTypes,
+        TimeSpan duration,
+        CancellationToken cancellationToken,
+        Func<IPAddress, bool>? isLanAddress = null,
+        int port = 5353)
+    {
+        var targets = hosts.Where(h => h.AddressFamily == AddressFamily.InterNetwork).Distinct().ToList();
+        var records = new RecordSet(serviceTypes, isLanAddress);
+        if (targets.Count == 0)
+        {
+            return [];
+        }
+
+        var query = BuildPtrQuery(serviceTypes);
+        using var client = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
+        if (OperatingSystem.IsWindows())
+        {
+            // Windows ends the next receive with "connection reset" after an ICMP port-unreachable for one send;
+            // another host may still answer, so that error is turned off (SIO_UDP_CONNRESET = false).
+            client.Client.IOControl(unchecked((int)0x9800000C), [0, 0, 0, 0], null);
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(duration);
+        var receiver = ReceiveLoopAsync(client, records, timeout.Token, targets.Contains);
+        for (var i = 0; i < 3 && !timeout.IsCancellationRequested; i++)
+        {
+            foreach (var host in targets)
+            {
+                await TrySendAsync(client, query, new IPEndPoint(host, port), timeout.Token);
+            }
+
+            try
+            {
+                await Task.Delay(ResendInterval, timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        await receiver;
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (records)
+        {
+            return records.Build();
+        }
+    }
+
     internal static byte[] BuildPtrQuery(IReadOnlyList<string> names)
     {
         using var ms = new MemoryStream();
@@ -330,13 +386,18 @@ internal static class DnsSdBrowser
         }
     }
 
-    private static async Task ReceiveLoopAsync(UdpClient client, RecordSet records, CancellationToken ct)
+    private static async Task ReceiveLoopAsync(UdpClient client, RecordSet records, CancellationToken ct, Func<IPAddress, bool>? acceptSender = null)
     {
         while (!ct.IsCancellationRequested)
         {
             try
             {
                 var result = await client.ReceiveAsync(ct);
+                if (acceptSender is not null && !acceptSender(result.RemoteEndPoint.Address))
+                {
+                    continue;
+                }
+
                 lock (records)
                 {
                     ParsePacket(result.Buffer, result.RemoteEndPoint.Address, records);

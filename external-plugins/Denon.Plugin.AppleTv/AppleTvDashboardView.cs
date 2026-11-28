@@ -17,6 +17,7 @@ internal sealed class AppleTvDashboardView : UserControl
 {
     // Read at each use, never cached: on a theme switch the host points existing elements to the new brushes.
     private static Brush CardBrush => HostTheme.Brush("CardElevated");
+    private static Brush InsetBrush => HostTheme.Brush("Ink05");
     private static Brush BorderLineBrush => HostTheme.Brush("Ink12");
     private static Brush TextBrush => HostTheme.Brush("TextStrong");
     private static Brush TitleBrush => HostTheme.Brush("TextPrimary");
@@ -71,6 +72,17 @@ internal sealed class AppleTvDashboardView : UserControl
             return $"Discovery finished. {added} new Apple TV(s).";
         });
         toolbar.Children.Add(discover);
+
+        var hostBox = MakeTextBox(140, "The Apple TV's IP address, for a network that blocks discovery. For example 192.168.1.20.");
+        toolbar.Children.Add(hostBox);
+        var add = MakeButton("Add by IP");
+        add.Click += async (_, _) => await RunAsync("Asking the address…", async () =>
+        {
+            var (_, message) = await _plugin.AddByIpAsync(hostBox.Text);
+            hostBox.Text = string.Empty;
+            return message;
+        });
+        toolbar.Children.Add(add);
 
         var automations = new CheckBox
         {
@@ -183,6 +195,31 @@ internal sealed class AppleTvDashboardView : UserControl
         return combo;
     }
 
+    /// <summary>The 96 px artwork square of a card, with "No artwork" behind the image.</summary>
+    private static Border ArtFrame(Image art) => new Border
+    {
+        Width = 96,
+        Height = 96,
+        Background = InsetBrush,
+        ClipToBounds = true,
+        Margin = new Thickness(0, 0, 14, 0),
+        VerticalAlignment = VerticalAlignment.Top,
+        Child = new Grid
+        {
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "No artwork",
+                    Foreground = DimBrush,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                }.Token(TextElement.FontSizeProperty, "FontSize03"),
+                art,
+            },
+        },
+    }.Token(Border.CornerRadiusProperty, "Radius03");
+
     private static T Freeze<T>(T freezable) where T : Freezable
     {
         freezable.Freeze();
@@ -198,14 +235,23 @@ internal sealed class AppleTvDashboardView : UserControl
         private readonly TextBlock _app = new() { Foreground = AccentBrush, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) };
         private readonly TextBlock _title = new TextBlock { Foreground = TextBrush, TextTrimming = TextTrimming.CharacterEllipsis }.Token(TextElement.FontSizeProperty, "FontSize10");
         private readonly TextBlock _subtitle = new() { Foreground = MutedBrush, TextTrimming = TextTrimming.CharacterEllipsis };
+        private readonly Image _art = new() { Width = 96, Height = 96, Stretch = Stretch.UniformToFill };
         private readonly Button? _playPause;
+        private string? _artPath;
 
         public DeviceCard(AppleTvDashboardView owner, AppleTvDeviceConfig config, string[] scenes)
         {
             _owner = owner;
             _config = config;
 
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.Children.Add(ArtFrame(_art));
+
             var info = new StackPanel();
+            Grid.SetColumn(info, 1);
+            grid.Children.Add(info);
             var nameRow = new StackPanel { Orientation = Orientation.Horizontal };
             nameRow.Children.Add(_dot);
             nameRow.Children.Add(new TextBlock { Text = config.Name, FontWeight = FontWeights.SemiBold, Foreground = TitleBrush }.Token(TextElement.FontSizeProperty, "FontSize10"));
@@ -246,7 +292,7 @@ internal sealed class AppleTvDashboardView : UserControl
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(14),
                 Margin = new Thickness(0, 0, 0, 10),
-                Child = info,
+                Child = grid,
             }.Token(Border.CornerRadiusProperty, "Radius04");
         }
 
@@ -254,6 +300,7 @@ internal sealed class AppleTvDashboardView : UserControl
 
         public void Apply(AppleTvDeviceState state)
         {
+            ShowArtwork(state.ArtworkPath);
             if (!_config.IsPaired)
             {
                 _dot.Fill = DimBrush;
@@ -299,6 +346,35 @@ internal sealed class AppleTvDashboardView : UserControl
                 _playPause.Content = state.IsPlaying ? "Pause" : "Play";
                 _playPause.IsEnabled = !pauseBlocked;
                 _playPause.ToolTip = pauseBlocked ? "This program does not support pause." : null;
+            }
+        }
+
+        /// <summary>Shows the saved artwork of what plays. The file is read and decoded off the UI thread.</summary>
+        private async void ShowArtwork(string? path)
+        {
+            if (path == _artPath)
+            {
+                return;
+            }
+
+            _artPath = path;
+            if (path is null)
+            {
+                _art.Source = null;
+                return;
+            }
+
+            try
+            {
+                var image = await Task.Run(() => MrpArtworkCache.LoadImageAsync(path, 192));
+                if (_artPath == path)
+                {
+                    _art.Source = image;
+                }
+            }
+            catch (Exception)
+            {
+                _art.Source = null; // a card never crashes the dashboard over a picture
             }
         }
 

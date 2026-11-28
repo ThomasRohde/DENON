@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Denon.Plugin.AppleTv.Protocol.Companion;
 using Denon.Plugin.AppleTv.Protocol.Mrp;
 
@@ -26,6 +24,9 @@ internal sealed record HomePodState(string SpeakerId)
 
     /// <summary>The program the artwork belongs to (<see cref="NowPlayingSnapshot.ArtworkKey"/>).</summary>
     public string? ArtworkKey { get; init; }
+
+    /// <summary>The saved artwork of what plays now, or null (nothing plays, or the artwork is of an older program).</summary>
+    public string? CurrentArtworkPath => HasMedia && ArtworkPath is { } art && ArtworkKey == NowPlaying.ArtworkKey ? art : null;
 
     /// <summary>
     /// Music, a podcast or an AirPlay stream. System sounds (Siri, timers, alarms: <c>com.apple.SoundBoard</c>)
@@ -89,7 +90,7 @@ internal sealed class HomePodClient : IAsyncDisposable
     private readonly string _host;
     private readonly int _port;
     private readonly CompanionIdentity _identity;
-    private readonly string _artworkDirectory;
+    private readonly MrpArtworkCache _artwork;
     private readonly CancellationTokenSource _cts = new();
     private readonly object _sync = new();
     private MrpClient? _mrp;
@@ -102,7 +103,7 @@ internal sealed class HomePodClient : IAsyncDisposable
         _host = host;
         _port = port;
         _identity = identity;
-        _artworkDirectory = artworkDirectory;
+        _artwork = new MrpArtworkCache(artworkDirectory, ArtworkFilesKept);
         State = new HomePodState(speakerId);
     }
 
@@ -222,7 +223,7 @@ internal sealed class HomePodClient : IAsyncDisposable
 
     /// <summary>
     /// Gets the artwork of what plays when the HomePod has one: from the disk cache, else with a
-    /// PLAYBACK_QUEUE_REQUEST in the background (as the Apple TV plugin does). One request per program; a failed one
+    /// PLAYBACK_QUEUE_REQUEST, both in the background (as the Apple TV plugin does). One request per program; a failed one
     /// is retried after a minute.
     /// </summary>
     private void RequestArtwork(MrpClient mrp, NowPlayingSnapshot snapshot)
@@ -243,30 +244,28 @@ internal sealed class HomePodClient : IAsyncDisposable
             _artworkRetryAt = DateTimeOffset.UtcNow + ArtworkRetry;
         }
 
-        var name = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..24];
-        var cached = Directory.Exists(_artworkDirectory)
-            ? Directory.EnumerateFiles(_artworkDirectory, name + ".*").FirstOrDefault()
-            : null;
-        if (cached is not null)
-        {
-            SetState(s => s with { ArtworkKey = key, ArtworkPath = cached });
-            return;
-        }
-
         _ = Task.Run(async () =>
         {
             try
             {
+                if (_artwork.Find(key) is { } cached)
+                {
+                    SetState(s => s with { ArtworkKey = key, ArtworkPath = cached });
+                    return;
+                }
+
                 var artwork = await mrp.RequestPlaybackQueueAsync(snapshot.QueueLocation, _cts.Token);
                 if (artwork is null)
                 {
                     return;
                 }
 
-                Directory.CreateDirectory(_artworkDirectory);
-                var path = Path.Combine(_artworkDirectory, name + artwork.Extension);
-                await File.WriteAllBytesAsync(path, artwork.Data, _cts.Token);
-                PruneArtwork();
+                if (await _artwork.SaveAsync(key, artwork, _cts.Token) is not { } path)
+                {
+                    Diagnostic?.Invoke($"The artwork is larger than {MrpArtworkCache.MaxFileBytes / (1024 * 1024)} MB; not saved.");
+                    return;
+                }
+
                 SetState(s => s with { ArtworkKey = key, ArtworkPath = path });
             }
             catch (OperationCanceledException)
@@ -277,22 +276,6 @@ internal sealed class HomePodClient : IAsyncDisposable
                 Diagnostic?.Invoke($"Artwork not fetched (retry in {ArtworkRetry.TotalSeconds:0} s): {ex.Message}");
             }
         });
-    }
-
-    /// <summary>Keeps the newest artwork files only (the folder is shared by all speakers).</summary>
-    private void PruneArtwork()
-    {
-        try
-        {
-            foreach (var old in new DirectoryInfo(_artworkDirectory).EnumerateFiles()
-                         .OrderByDescending(f => f.LastWriteTimeUtc).Skip(ArtworkFilesKept))
-            {
-                old.Delete();
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
     }
 
     private void SetState(Func<HomePodState, HomePodState> change)

@@ -2,6 +2,24 @@
 
 Released separately from Denon Desktop with tags `homepod-vX.Y.Z`.
 
+## [Unreleased]
+
+### Added
+- **Artwork on the speaker cards** (#79). Each card shows the saved artwork of what plays (96 px, read and decoded
+  off the UI thread). Without artwork it says "No artwork".
+- **`includeImage` on `now-playing`** (#79), as in the Chromecast plugin: the action returns the saved artwork as an
+  image (JPEG or PNG, at most 2 MB). `includeImage=false` skips it.
+- **Add by IP** (#79): an address box and an **Add by IP** button on the page, and the `add-device` action. The
+  plugin sends a unicast DNS-SD query to that address (port 5353), for a network that blocks multicast. The saved
+  speakers are asked in the same query, so the second HomePod of a stereo pair joins the first as one speaker.
+  Only the leader of a saved pair is asked, so its other HomePod's silence never counts as a missed reply: Add by
+  IP never splits a saved pair.
+
+### Changed
+- **Artwork is written whole and off the read loop** (#79), as in the Apple TV plugin: to a temporary file first,
+  then moved into place, and the cache check no longer runs on the loop that reads the HomePod's messages.
+  Artwork larger than 4 MB is not saved.
+
 ## [0.4.0] - 2026-11-28
 
 Needs Denon Desktop **2.10.39** or later (Plugin SDK 2.3). An older Denon Desktop does not load it and says why.

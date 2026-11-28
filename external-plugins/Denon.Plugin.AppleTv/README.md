@@ -13,7 +13,8 @@ Native .NET plugin: no Python, no sidecar. It is built in milestones, each with 
 
 1. Unzip the release to `%LocalAppData%\DenonDesktop\plugins\external\AppleTv\`, or build and copy it with
    `pwsh ./external-plugins/Denon.Plugin.AppleTv/install.ps1`. Close Denon Desktop first when you update.
-2. Open **Plugins → Apple TV** and press **Discover now**.
+2. Open **Plugins → Apple TV** and press **Discover now**. If discovery finds nothing (a network that blocks
+   multicast), type the Apple TV's IP address and press **Add by IP**: the plugin asks that address alone.
 3. Press **Pair** on the Apple TV card. The TV shows a 4-digit PIN: type it and press **Send PIN**.
 4. Open **Settings and Denon automation** on the card to choose what the receiver does when the Apple TV wakes or sleeps.
 
@@ -24,9 +25,10 @@ To remove the pairing on the Apple TV too: Settings › Remotes and Devices › 
 | Action | Parameters | Notes |
 |---|---|---|
 | `list-devices` | — | Read-only. All Apple TVs with pairing, power and now-playing state. |
-| `now-playing` | `device` | Read-only. App, title, series/episode, play state. |
+| `now-playing` | `device`, `includeImage` | Read-only. App, title, series/episode, play state, and the saved artwork as an image (`includeImage=false` skips it). |
 | `list-apps` | `device` | Read-only. Bundle ids and names. |
 | `discover` | — | Runs discovery now. |
+| `add-device` | `host` | Asks one private LAN IPv4 address with a unicast DNS-SD query and adds the Apple TV there. Pair it after. |
 | `play`, `pause`, `play-pause` | `device` | |
 | `key` | `button`, `device` | up, down, left, right, select, menu, home, playpause, volumeup, volumedown, … |
 | `launch-app` | `app`, `device` | Bundle id (see `list-apps`) or URL. |
@@ -83,7 +85,10 @@ Pairings are stored in `%LocalAppData%\DenonDesktop\appletv-probe\pairings.json`
 - Binary plists are written and read by an own codec, cross-checked both ways with Python's plistlib.
 - Apps can have several MRP players: DRTV plays in an "avkit-…" player while "MediaRemote-DefaultPlayer" stays
   paused and empty. Follow SET_NOW_PLAYING_PLAYER; a newly named player without state counts as unknown.
-- DRTV sends no duration or elapsed time over MRP. Artwork needs a PLAYBACK_QUEUE_REQUEST (not built yet).
+- DRTV sends no duration or elapsed time over MRP.
+- Artwork comes with a PLAYBACK_QUEUE_REQUEST. It is saved in the plugin's `artwork` folder (JPEG or PNG, at most
+  4 MB a file, the newest 30 files). The card, the now-playing hero and `now-playing` read the file; the action
+  sends at most 2 MB. The plugin does not download an app's artwork URL.
 
 ## Protocol reference
 
