@@ -3,6 +3,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:skin="clr-namespace:Denon.App.Desktop.Infrastructure.Theming"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sdk="clr-namespace:Denon.App.PluginSdk.Wpf;assembly=Denon.App.PluginSdk.Wpf"
              xmlns:controls="clr-namespace:Denon.App.Desktop.Controls">
     <Grid>
         <Grid.RowDefinitions>
@@ -25,7 +26,7 @@
                         <Border Background="{DynamicResource Ink08Brush}" BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,1.5}" Margin="{skin:Space 9,0,0,0}" VerticalAlignment="Center">
                             <TextBlock Text="{Binding PluginSdkBadgeText}" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}" />
                         </Border>
-                        <TextBlock Text="{Binding PluginsStatusText}"
+                        <TextBlock sdk:LiveRegion.Polite="True" Text="{Binding PluginsStatusText}"
                                    FontSize="{DynamicResource FontSize04}"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    Margin="{skin:Space 12,0,0,0}"
@@ -69,7 +70,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Button Command="{Binding DataContext.SelectPluginCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            <Button AutomationProperties.Name="{Binding ShortName}" Command="{Binding DataContext.SelectPluginCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                     CommandParameter="{Binding}"
                                     HorizontalContentAlignment="Stretch"
                                     Cursor="Hand"
@@ -232,7 +233,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Button Command="{Binding DataContext.ExecutePluginActionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            <Button AutomationProperties.Name="{Binding DisplayName}" Command="{Binding DataContext.ExecutePluginActionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                     CommandParameter="{Binding}"
                                     Style="{StaticResource HardwareChipButton}"
                                     Padding="{skin:Space 10,5}"

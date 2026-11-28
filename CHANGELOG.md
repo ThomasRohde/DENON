@@ -14,11 +14,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   recolor a state (for example a color-blind theme) by changing the alias, and the pages look as before. A test
   checks that every theme and skin gives every alias a color and that no view or code uses a hue that has an alias
   for a state (brand and display colors such as YouTube's red are listed with a reason).
-- **Plugin SDK 2.5.0:** `HostBrushes` has the state aliases, for plugin pages that color a state. A plugin built
-  for SDK 2.5 needs this app version; the released plugins still load.
+- **Empty states on the YouTube, Stations and Cast pages.** An empty list now says what is missing and offers the
+  one action that fills it: YouTube shows "Nothing to play yet" with Paste & Go (and Up Next says how to queue a
+  track); the station presets offer Find a Station (the Radio Explorer), or Clear Filter when the filter hides every
+  station; the Radio Explorer offers the hi-res stations after a search that finds nothing; the Cast jukebox offers
+  + Add Folder. Each hides while a search runs.
+- **Screen-reader names on Settings, Scenes, Stations, Cast, Plugins and the Hue, Smart TV and Home Assistant
+  pages.** Every field, list, slider and symbol button has a name (a row's buttons say which station, track or light
+  they act on, for example "Move <station> up"), and each page's status line is a polite live region, so Narrator
+  reads it when it changes. A test scans these pages for any control without a name.
+- **Plugin SDK 2.5.0.** `LiveRegion.Polite="True"` (in `Denon.App.PluginSdk.Wpf`) on a status text makes Narrator
+  read it each time it changes: it sets the live setting and raises WPF's `LiveRegionChanged` event, which
+  `LiveSetting` alone never does. The app's own status lines and the unsaved-changes banner use it too. `HostBrushes`
+  has the state aliases (`Success`, `WarningText`, `DangerBg` …) for a plugin page that colors a state. A plugin
+  built for SDK 2.5 needs this app version; plugins built for 2.4 still load.
 
 ### Changed
 - `CyanAccentGradient` is now `AccentGradient`, built from the accent aliases like the volume track.
+- **Dark menus everywhere.** The right-click menus (text boxes included) have full templates in every theme and
+  skin: menu, items, check marks, shortcut text, separators, submenus and greyed-out disabled items, with the app's
+  colors, fonts and corners instead of the light Windows menu.
 
 ## [2.10.42] - 2026-11-29
 

@@ -275,6 +275,7 @@ public sealed partial class MainViewModel : ObservableObject
         PlayPresetLowCommand = new AsyncRelayCommand(PlayPresetLowAsync, CanPlayPreset);
         TestPresetCommand = new AsyncRelayCommand(TestPresetAsync);
         AddStationCommand = new RelayCommand(_ => AddStation());
+        ClearStationSearchCommand = new RelayCommand(_ => StationSearchText = string.Empty);
         RemoveStationCommand = new RelayCommand(RemoveStation);
         MoveStationUpCommand = new RelayCommand(MoveStationUp);
         MoveStationDownCommand = new RelayCommand(MoveStationDown);
@@ -429,6 +430,7 @@ public sealed partial class MainViewModel : ObservableObject
     public AsyncRelayCommand PlayPresetLowCommand { get; }
     public AsyncRelayCommand TestPresetCommand { get; }
     public RelayCommand AddStationCommand { get; }
+    public RelayCommand ClearStationSearchCommand { get; }
     public RelayCommand RemoveStationCommand { get; }
     public RelayCommand MoveStationUpCommand { get; }
     public RelayCommand MoveStationDownCommand { get; }
@@ -892,9 +894,13 @@ public sealed partial class MainViewModel : ObservableObject
             if (SetProperty(ref _stationSearchText, value))
             {
                 FilteredStationPresets.Refresh();
+                OnPropertyChanged(nameof(IsStationFilterActive));
             }
         }
     }
+
+    /// <summary>True while the station filter has text: the Stations empty state then offers Clear Filter.</summary>
+    public bool IsStationFilterActive => !string.IsNullOrWhiteSpace(StationSearchText);
 
     public StationPresetEditor? SelectedStationPreset
     {
