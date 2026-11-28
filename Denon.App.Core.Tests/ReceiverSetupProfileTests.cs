@@ -515,10 +515,11 @@ public sealed class ReceiverSetupProfileTests : IDisposable
         Assert.Equal(["PSREFLEV ?", "PSREFLEV 10", "PSREFLEV 5"], avr.Commands);
         // The client keeps 50 ms; the times are taken on the receiving side, so a late read of one command can shorten
         // the next gap a little. Without the spacing the gaps are about 1 ms, so 30 ms still proves it.
-        for (var i = 1; i < avr.Times.Count; i++)
+        var times = avr.Times;
+        for (var i = 1; i < times.Count; i++)
         {
-            var gap = (avr.Times[i] - avr.Times[i - 1]).TotalMilliseconds;
-            Assert.True(gap >= 30, $"Commands came {gap:0} ms apart; the client keeps 50 ms.");
+            var gap = (times[i] - times[i - 1]).TotalMilliseconds;
+            Assert.True(gap >= 30, $"Commands came {gap:0.0} ms apart; the client keeps 50 ms.");
         }
     }
 
