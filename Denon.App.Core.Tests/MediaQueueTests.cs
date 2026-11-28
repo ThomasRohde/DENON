@@ -96,7 +96,7 @@ public sealed class MediaQueueTests : IDisposable
     public void WithTags_uses_the_tag_fields_and_keeps_path_names_for_missing_ones()
     {
         var track = new LocalAudioTrackItem("t1", @"C:\Music\Band X\07 - Path Title.flac", "07 - Path Title.flac", "Path Title", "Band X", ".flac", 10);
-        var tags = new AudioTags(null, "Tag Artist", "Tag Album", 7, TimeSpan.FromSeconds(61), null);
+        var tags = new AudioTags(null, "Tag Artist", "Tag Album", 7, null, TimeSpan.FromSeconds(61), null);
 
         var updated = LocalMediaJukeboxService.WithTags(track, tags, coverArtCache: null);
 
@@ -147,6 +147,44 @@ public sealed class MediaQueueTests : IDisposable
         Assert.False(cache.IsInCacheFolder(@"\\server\share\abc.jpg"));
         Assert.False(cache.IsInCacheFolder("abc.jpg"));
         Assert.False(cache.IsInCacheFolder(null));
+    }
+
+    // ---------------------------------------------------------------- dropped folder order
+
+    [Fact]
+    public void A_dropped_folder_is_added_in_disc_and_track_order_from_the_tags()
+    {
+        var album = Path.Combine(_tempDir, "Album");
+        WriteFlac(Path.Combine("Album", "a.flac"), "Disc 2 Track 1", "Artist", "Album", 60, null, track: "1/9", disc: "2/2");
+        WriteFlac(Path.Combine("Album", "b.flac"), "Disc 1 Track 2", "Artist", "Album", 60, null, track: "2", disc: "1/2");
+        WriteFlac(Path.Combine("Album", "c.flac"), "Disc 1 Track 1", "Artist", "Album", 60, null, track: "01", disc: "1");
+        WriteFlac(Path.Combine("Album", "Bonus", "z.flac"), "Bonus 2", "Artist", "Album", 60, null, track: "2");
+        WriteFlac(Path.Combine("Album", "Bonus", "y.flac"), "Bonus 1", "Artist", "Album", 60, null, track: "1");
+        var (jukebox, _, _) = CreateJukebox();
+
+        jukebox.AddPaths([album]);
+
+        // The folder's own files first, then the sub-folder; each in tag order.
+        Assert.Equal(["c.flac", "b.flac", "a.flac", "y.flac", "z.flac"], jukebox.Snapshot.Tracks.Select(static t => t.FileName));
+    }
+
+    [Fact]
+    public void Folder_order_falls_back_to_the_paths_when_a_track_number_is_missing_or_repeated()
+    {
+        var tags = new Dictionary<string, AudioTags>
+        {
+            [@"C:\m\a\01 - One.flac"] = AudioTags.Empty with { TrackNumber = 2 },
+            [@"C:\m\a\02 - Two.flac"] = AudioTags.Empty, // no number: the folder keeps the path order
+            [@"C:\m\a\03 - Three.flac"] = AudioTags.Empty with { TrackNumber = 1 },
+            [@"C:\m\b\x.flac"] = AudioTags.Empty with { TrackNumber = 1 }, // two albums in one folder: both have a track 1
+            [@"C:\m\b\y.flac"] = AudioTags.Empty with { TrackNumber = 1 },
+            [@"C:\m\b\z.flac"] = AudioTags.Empty with { TrackNumber = 2 },
+            [@"C:\m\c\only.flac"] = AudioTags.Empty,
+        };
+
+        var sorted = LocalMediaJukeboxService.SortFolderFiles(tags.Keys.Reverse(), f => tags[f]);
+
+        Assert.Equal(tags.Keys, sorted);
     }
 
     // ---------------------------------------------------------------- queue save and load
@@ -414,13 +452,25 @@ public sealed class MediaQueueTests : IDisposable
         return item;
     }
 
-    private string WriteFlac(string fileName, string title, string artist, string album, int seconds, byte[]? cover)
+    private string WriteFlac(
+        string fileName, string title, string artist, string album, int seconds, byte[]? cover, string? track = "1", string? disc = null)
     {
+        var comments = new List<string> { $"TITLE={title}", $"ARTIST={artist}", $"ALBUM={album}" };
+        if (track is not null)
+        {
+            comments.Add($"TRACKNUMBER={track}");
+        }
+
+        if (disc is not null)
+        {
+            comments.Add($"DISCNUMBER={disc}");
+        }
+
         var blocks = new List<byte[]>
         {
             Ascii("fLaC"),
             FlacBlock(0, last: false, StreamInfo(44100, 44100L * seconds)),
-            FlacBlock(4, last: cover is null, VorbisComments($"TITLE={title}", $"ARTIST={artist}", $"ALBUM={album}", "TRACKNUMBER=1")),
+            FlacBlock(4, last: cover is null, VorbisComments([.. comments])),
         };
         if (cover is not null)
         {
@@ -429,6 +479,7 @@ public sealed class MediaQueueTests : IDisposable
 
         blocks.Add(new byte[512]);
         var path = Path.Combine(_tempDir, fileName);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, Concat([.. blocks]));
         return path;
     }

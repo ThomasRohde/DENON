@@ -2,7 +2,10 @@ using System.Text;
 
 namespace Denon.App.Core.Media;
 
-/// <summary>MP3: ID3v2.2/2.3/2.4 tags, the ID3v1 tag, and the duration from the Xing/Info or VBRI header or the bitrate.</summary>
+/// <summary>
+/// MP3: ID3v2.2/2.3/2.4 tags, the ID3v1 tag, and the duration from the Xing/Info header (less the encoder delay and
+/// padding from a LAME tag), the VBRI header, or the bitrate.
+/// </summary>
 public static partial class AudioTagReader
 {
     /// <summary>The first MPEG frame must start within this many bytes after the ID3v2 tag.</summary>
@@ -135,7 +138,7 @@ public static partial class AudioTagReader
     /// <summary>The largest frame of this kind that is read. 0 means the frame is skipped.</summary>
     private static long Id3FrameLimit(string id, bool includeCoverArt) => id switch
     {
-        "TIT2" or "TT2" or "TPE1" or "TP1" or "TPE2" or "TP2" or "TALB" or "TAL" or "TRCK" or "TRK" => MaxTextBytes,
+        "TIT2" or "TT2" or "TPE1" or "TP1" or "TPE2" or "TP2" or "TALB" or "TAL" or "TRCK" or "TRK" or "TPOS" or "TPA" => MaxTextBytes,
         "APIC" or "PIC" when includeCoverArt => MaxCoverArtBytes + MaxTextBytes, // the image plus its MIME and description
         _ => 0,
     };
@@ -317,6 +320,9 @@ public static partial class AudioTagReader
                 break;
             case "TRCK" or "TRK":
                 tags.OfferTrackNumber(DecodeId3Text(payload));
+                break;
+            case "TPOS" or "TPA":
+                tags.OfferDiscNumber(DecodeId3Text(payload));
                 break;
             case "APIC" or "PIC" when tags.IncludeCoverArt:
                 ReadId3Picture(payload, isV22, tags);
@@ -535,9 +541,18 @@ public static partial class AudioTagReader
         if (xing + 12 <= buffer.Length
             && (buffer.Slice(xing, 4).SequenceEqual("Xing"u8) || buffer.Slice(xing, 4).SequenceEqual("Info"u8)))
         {
-            var hasFrameCount = (Be32(buffer, xing + 4) & 0x1) != 0;
-            var frames = hasFrameCount ? Be32(buffer, xing + 8) : 0;
-            return frames > 0 ? Seconds(frames * (double)frame.SamplesPerFrame / frame.SampleRate) : null;
+            var flags = Be32(buffer, xing + 4);
+            var frames = (flags & 0x1) != 0 ? Be32(buffer, xing + 8) : 0;
+            if (frames == 0)
+            {
+                return null;
+            }
+
+            var samples = frames * (long)frame.SamplesPerFrame;
+            var lame = xing + 8 + ((flags & 0x1) != 0 ? 4 : 0) + ((flags & 0x2) != 0 ? 4 : 0)
+                + ((flags & 0x4) != 0 ? 100 : 0) + ((flags & 0x8) != 0 ? 4 : 0);
+            samples -= LameEncoderDelayAndPadding(buffer, lame, samples);
+            return Seconds(samples / (double)frame.SampleRate);
         }
 
         var vbri = frameStart + 4 + 32;
@@ -548,6 +563,29 @@ public static partial class AudioTagReader
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The encoder delay plus the end padding (in samples) from the LAME tag that follows the Xing/Info fields, or 0
+    /// when there is no LAME tag. The tag starts with the encoder name: "LAME" (the LAME encoder) or "Lavc"/"Lavf"
+    /// (FFmpeg); 21 bytes later two 12-bit numbers give the delay and the padding.
+    /// </summary>
+    private static long LameEncoderDelayAndPadding(ReadOnlySpan<byte> buffer, int lame, long totalSamples)
+    {
+        if (lame < 0 || lame + 24 > buffer.Length)
+        {
+            return 0;
+        }
+
+        var encoder = buffer.Slice(lame, 4);
+        if (!encoder.SequenceEqual("LAME"u8) && !encoder.SequenceEqual("Lavc"u8) && !encoder.SequenceEqual("Lavf"u8))
+        {
+            return 0;
+        }
+
+        var delay = (buffer[lame + 21] << 4) | (buffer[lame + 22] >> 4);
+        var padding = ((buffer[lame + 22] & 0x0F) << 8) | buffer[lame + 23];
+        return delay + padding < totalSamples ? delay + padding : 0;
     }
 
     private static bool TryParseMpegHeader(ReadOnlySpan<byte> bytes, int offset, out MpegFrame frame)

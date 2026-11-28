@@ -23,9 +23,10 @@ public sealed record AudioTags(
     string? Artist,
     string? Album,
     int? TrackNumber,
+    int? DiscNumber,
     TimeSpan? Duration,
     AudioCoverArt? CoverArt)
 {
     /// <summary>No tags: the file is missing, unknown or unreadable.</summary>
-    public static AudioTags Empty { get; } = new(null, null, null, null, null, null);
+    public static AudioTags Empty { get; } = new(null, null, null, null, null, null, null);
 }

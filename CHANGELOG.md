@@ -4,6 +4,22 @@ All notable changes to **Denon Desktop** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **The jukebox reads tags from .ogg, .opus, .wav, .wma and .aac files.** Ogg Vorbis and Opus give the Vorbis
+  comments (with a `METADATA_BLOCK_PICTURE` cover) and the length from the last page (Opus: less the pre-skip). WAV
+  gives the `id3 ` chunk or LIST INFO and the length from the data chunk (RF64 too). WMA gives the ASF header tags,
+  the cover (WM/Picture) and the length less the preroll. Raw AAC gives an ID3 tag if it has one and the length from
+  its ADTS frames. Still no third-party package.
+- **A dropped folder plays in disc and track order** from the tags (TPOS/DISCNUMBER/disk/WM/PartOfSet and the track
+  number), folder by folder. A folder where a file has no track number, or where two files share a disc and track,
+  keeps the file-name order, so "01 - Title" names stay right.
+
+### Fixed
+- **MP3 lengths from a Xing/Info header no longer include the encoder delay and padding.** The LAME tag (LAME or
+  FFmpeg) gives both, so the length is the real track length, not about 50 ms longer.
+
 ## [2.10.40] - 2026-11-28
 
 ### Added

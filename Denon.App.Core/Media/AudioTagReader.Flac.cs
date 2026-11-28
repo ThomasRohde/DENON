@@ -101,8 +101,20 @@ public static partial class AudioTagReader
                 continue;
             }
 
+            var key = Encoding.ASCII.GetString(comment[..equals]).ToUpperInvariant();
+            if (key == "METADATA_BLOCK_PICTURE")
+            {
+                // Ogg Vorbis and Opus keep the cover as a FLAC PICTURE block in base64.
+                if (tags.IncludeCoverArt)
+                {
+                    ParseBase64Picture(comment[(equals + 1)..], tags);
+                }
+
+                continue;
+            }
+
             var value = Encoding.UTF8.GetString(comment[(equals + 1)..]);
-            switch (Encoding.ASCII.GetString(comment[..equals]).ToUpperInvariant())
+            switch (key)
             {
                 case "TITLE":
                     tags.OfferTitle(value);
@@ -119,7 +131,24 @@ public static partial class AudioTagReader
                 case "TRACKNUMBER":
                     tags.OfferTrackNumber(value);
                     break;
+                case "DISCNUMBER":
+                    tags.OfferDiscNumber(value);
+                    break;
             }
+        }
+    }
+
+    private static void ParseBase64Picture(ReadOnlySpan<byte> base64, TagBuilder tags)
+    {
+        if (base64.Length > (MaxCoverArtBytes + MaxTextBytes) / 3 * 4)
+        {
+            return;
+        }
+
+        var picture = new byte[base64.Length / 4 * 3 + 3];
+        if (System.Buffers.Text.Base64.DecodeFromUtf8(base64, picture, out _, out var written) == System.Buffers.OperationStatus.Done)
+        {
+            ParseFlacPicture(picture.AsSpan(0, written), tags);
         }
     }
 

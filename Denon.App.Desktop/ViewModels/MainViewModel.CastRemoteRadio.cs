@@ -458,7 +458,7 @@ public sealed partial class MainViewModel
                     {
                         LocalJukeboxStatusText = skipped > 0
                             ? $"No supported audio files found ({skipped} item(s) skipped)."
-                            : "No supported audio files (.flac, .wav, .mp3, .m4a, .aac, .ogg, .opus) found.";
+                            : "No supported audio files (.flac, .wav, .mp3, .m4a, .aac, .ogg, .opus, .wma) found.";
                     }
                 });
             }, TaskScheduler.Default);
@@ -639,7 +639,7 @@ public sealed partial class MainViewModel
         {
             Title = "Add Local Audio Files to Hi-Res Jukebox",
             Multiselect = true,
-            Filter = "Audio Files (*.flac;*.wav;*.mp3;*.m4a;*.aac;*.ogg;*.opus)|*.flac;*.wav;*.mp3;*.m4a;*.aac;*.ogg;*.opus|All Files (*.*)|*.*",
+            Filter = "Audio Files (*.flac;*.wav;*.mp3;*.m4a;*.aac;*.ogg;*.opus;*.wma)|*.flac;*.wav;*.mp3;*.m4a;*.aac;*.ogg;*.opus;*.wma|All Files (*.*)|*.*",
         };
 
         if (dialog.ShowDialog() == true && dialog.FileNames.Length > 0)
