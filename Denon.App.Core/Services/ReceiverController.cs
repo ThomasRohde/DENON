@@ -787,7 +787,7 @@ public sealed class ReceiverController
         try
         {
             var settings = _settingsStore.Current.Receiver;
-            // No log line: the Brain reads this every 90 s while the receiver is on.
+            // No log line: the Brain reads this now and then while the receiver is on (see AcousticsCheckSchedule).
             var status = await _avrClient.GetAcousticStatusAsync(settings, cancellationToken);
             status = _stateStore.UpdateAcoustics(status, read => _avrClient.GetLiveState(settings.Host).ApplyAcousticsTo(read));
             return status;

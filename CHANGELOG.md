@@ -10,9 +10,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The Jukebox casts its track again after an app restart**, as the YouTube queue does. The queue file keeps the
   track that was casting; when the receiver still reports the app's dead relay stream ("Url Stream") within 30 s of
   the start, the track is cast again from the start, with its title, cover, meters and the next track. Any other
-  cast, station or source started first cancels it, also while the resume cast is still on its way (YouTube too). Both queues share one rule, and only one of them resumes per
-  run, so YouTube and the Jukebox never both start. An entry that still waits stays saved, so a second restart in
-  the window can still resume it.
+  cast, station or source started first cancels it, also while the resume cast is still on its way (YouTube too).
+  Both queues share one rule, and only one of them resumes per run, so YouTube and the Jukebox never both start. An
+  entry that still waits stays saved, so a second restart in the window can still resume it.
+
+### Changed
+- **A status read no longer waits for a query the receiver never answers.** A model that does not know ECO?, SLP?,
+  Z2? (no Zone 2), Z2MU? or MS? made every status read 550 ms slower for each of them. The app now remembers such a
+  query for the open port 23 link after two misses in a row and skips it. A miss counts only while the receiver and
+  its main zone are on (some models do not answer in standby). A skipped query is tried again every 10 minutes, an
+  answer or a pushed line with its prefix brings it back at once, and a new link (another receiver, a restart)
+  starts with an empty memory. An AVR-X2400H answers all of them, so its read stays at about 1.1 s.
+- **The Brain takes the receiver's acoustic pushes instead of reading every 90 s.** It uses the acoustics in the
+  kept state, which the PS and DIM pushes keep current, and reads all ten settings only when none are kept, after a
+  new port 23 link (or with no link held), after an input change, and every 15 minutes as a safety net; never more
+  often than every 90 s. That is 4 reads an hour instead of 40, each holding the command gate for about 0.8 s.
 
 ### Tests
 - **A seek inside a Jukebox track** (an HTTP range read on the relay URL, the only seek path: the app has no seek

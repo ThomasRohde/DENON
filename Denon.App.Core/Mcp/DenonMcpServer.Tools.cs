@@ -471,7 +471,6 @@ public sealed partial class DenonMcpServer
             case "avr_get_acoustics":
             {
                 var acoustics = await _receiverController.GetAcousticStatusAsync(ct);
-                _intelligence.UpdateCachedAcoustics(acoustics);
                 return BuildToolJson(new
                 {
                     multEq = acoustics.MultEq,
