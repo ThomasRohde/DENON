@@ -6,6 +6,49 @@ namespace Denon.Plugin.Chromecast.Tests;
 public sealed class DiscoveryMergeTests
 {
     [Fact]
+    public void A_speaker_group_is_its_own_device_and_never_takes_a_manual_speaker()
+    {
+        var manual = new CastDeviceConfig { Id = "ip-192.168.1.20", Name = "Cast 192.168.1.20", Host = "192.168.1.20", Source = "manual" };
+        var devices = new List<CastDeviceConfig> { manual };
+        var restart = new List<ChromecastPlugin.DiscoveryRestart>();
+
+        var added = ChromecastPlugin.MergeDiscovered(
+            devices, [new DiscoveredCastDevice("grp", "Hele huset", "Google Cast Group", "192.168.1.20", 32187)], restart);
+
+        Assert.Equal(1, added);
+        Assert.Equal("ip-192.168.1.20", manual.Id); // the speaker keeps its own entry
+        var group = devices.Single(d => d.Id == "grp");
+        Assert.True(group.IsGroup);
+        Assert.False(manual.IsGroup);
+        Assert.Equal(32187, group.Port);
+        Assert.Same(group, Assert.Single(restart).Config);
+    }
+
+    [Fact]
+    public void A_speaker_group_that_moves_to_another_leader_restarts_there()
+    {
+        var group = new CastDeviceConfig { Id = "grp", Name = "Hele huset", Model = "Google Cast Group", Host = "192.168.1.20", Port = 32187 };
+        var devices = new List<CastDeviceConfig> { group };
+        var restart = new List<ChromecastPlugin.DiscoveryRestart>();
+
+        ChromecastPlugin.MergeDiscovered(
+            devices, [new DiscoveredCastDevice("grp", "Hele huset", "Google Cast Group", "192.168.1.21", 42001)], restart);
+
+        Assert.Equal("192.168.1.21", group.Host);
+        Assert.Equal(42001, group.Port);
+        Assert.Equal("grp", Assert.Single(restart).OldId);
+    }
+
+    [Fact]
+    public void Is_group_comes_from_the_model_and_is_not_saved()
+    {
+        var group = new CastDeviceConfig { Id = "grp", Model = "google cast group" };
+
+        Assert.True(group.IsGroup);
+        Assert.DoesNotContain("IsGroup", System.Text.Json.JsonSerializer.Serialize(group));
+    }
+
+    [Fact]
     public void A_manual_device_found_by_mdns_gets_the_mdns_id_and_restarts_under_its_old_id()
     {
         var manual = new CastDeviceConfig

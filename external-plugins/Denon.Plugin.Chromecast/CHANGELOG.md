@@ -2,6 +2,20 @@
 
 Released separately from Denon Desktop with tags `chromecast-vX.Y.Z`.
 
+## [Unreleased]
+
+### Added
+- **Speaker groups** (#79). Discovery now keeps a group (`md=Google Cast Group`) as a Cast target of its own: the
+  card shows status and has the media buttons, and the actions (`now-playing`, `play`, `pause`, `set-volume`, …)
+  work on it. A group answers at its leader speaker's address on its own port, so it is kept only with its SRV
+  port; a new leader moves it like a moved device. The card says "Speaker group", groups come after the devices,
+  and `list-devices` has `isGroup`.
+
+### Changed
+- **Device choice with groups** (#79): without `device`, a group that plays comes before its speakers (it holds the
+  media session), also for the status line. An IP address names the speaker, not a group on it. A group never
+  takes over a speaker added by IP at the same address, and "Add by IP" is not blocked by a group there.
+
 ## [0.8.0] - 2026-11-28
 
 Needs Denon Desktop **2.10.39** or later (Plugin SDK 2.3). An older Denon Desktop does not load it and says why.

@@ -6,6 +6,9 @@ with the app. It is the reference example of an external drop-in plugin.
 ## What it does
 
 - **Finds Cast devices** with mDNS (`_googlecast._tcp`) at start and every 10 minutes. You can also add a device by IP.
+- **Speaker groups** (made in the Google Home app) are Cast targets too: status, play, pause, stop, volume and the
+  other media commands go to the group, which plays on all its speakers. A group runs on one of its speakers (the
+  leader) on its own port, so it is found by mDNS only (not by IP). Its card says "Speaker group".
 - **Shows the live state** of each device: app, title, artist, artwork, player state, volume.
 - **Controls the device** over Cast v2 (TLS on port 8009): play, pause, stop, quit app, volume, mute.
 - **Drives the Denon receiver** (per device, all off by default):
@@ -54,7 +57,8 @@ Example:
 ## Actions
 
 Use these in Smart Scenes, hotkeys, the phone remote or MCP. The `device` parameter is optional:
-the plugin picks the device that plays, then the device with an active app, then the only device.
+the plugin picks the device that plays, then the device with an active app, then the only device. When a speaker
+group plays, it comes before its speakers. An IP address names the speaker, not a group that runs on it.
 
 **MCP:** each action is the tool `plugin_chromecast_<action>` (for example `plugin_chromecast_now_playing`).
 The tools show their real parameters and safety hints: `now-playing` and `list-devices`
@@ -118,7 +122,6 @@ The SDK references are compile-only (`Private=false`, `ExcludeAssets=runtime`), 
 
 ## Limits (version 0.1)
 
-- Speaker groups (`Google Cast Group`) are skipped.
 - Netflix shares only its own name as the media title, so a Netflix session is per app run, not per episode
   (`hasTitle: false`). Its play state is reported, so `watchedSec` is correct.
 - A program counts as a session only after it has played for 15 s; a program that stays paused is not logged.
