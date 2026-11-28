@@ -1,3 +1,5 @@
+using Denon.App.PluginSdk;
+
 namespace Denon.Plugin.SmartTv;
 
 public sealed class SmartTvConfig
@@ -30,6 +32,8 @@ public sealed class SmartTvConfig
 
     public string MacAddress { get; set; } = string.Empty;
 
+    /// <summary>The webOS client key from pairing. Saved encrypted.</summary>
+    [PluginSecret]
     public string ClientKey { get; set; } = string.Empty;
 
     public bool DemoMode { get; set; }

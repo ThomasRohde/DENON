@@ -14,9 +14,13 @@ public sealed class AppSettingsStore
         WriteIndented = true,
     };
 
+    /// <summary>The JSON keys of the tokens that are saved encrypted (settings.json, .bak and .corrupt-* copies).</summary>
+    internal static readonly IReadOnlyCollection<string> SecretKeys = ["bearerToken", "ownerToken", "guestToken", "webhookToken"];
+
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly AppLogStore _logStore;
     private readonly string _settingsFilePath;
+    private readonly ISecretProtector _protector;
     private AppSettings _current = AppSettings.CreateDefault();
 
     public AppSettingsStore(AppLogStore logStore)
@@ -25,9 +29,15 @@ public sealed class AppSettingsStore
     }
 
     public AppSettingsStore(AppLogStore logStore, string settingsFilePath)
+        : this(logStore, settingsFilePath, DpapiSecretProtector.Instance)
+    {
+    }
+
+    public AppSettingsStore(AppLogStore logStore, string settingsFilePath, ISecretProtector protector)
     {
         _logStore = logStore;
         _settingsFilePath = settingsFilePath;
+        _protector = protector;
         var dir = Path.GetDirectoryName(_settingsFilePath);
         if (!string.IsNullOrWhiteSpace(dir))
         {
@@ -53,6 +63,7 @@ public sealed class AppSettingsStore
         try
         {
             LastLoadWarning = null;
+            EncryptTokensInCopies();
             if (!File.Exists(_settingsFilePath))
             {
                 _current = Normalize(AppSettings.CreateDefault(), seedDefaultsIfEmpty: true);
@@ -239,6 +250,14 @@ public sealed class AppSettingsStore
         var parsed = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions)
             ?? throw new InvalidOperationException("Imported JSON did not contain valid settings.");
 
+        // A settings.json file (not an export) holds encrypted tokens: decrypt them. A token this user cannot decrypt
+        // becomes empty, so the current one is kept below.
+        var (_, unreadableTokens) = DecryptTokens(parsed);
+        if (unreadableTokens > 0)
+        {
+            _logStore.Warning($"{unreadableTokens} imported token(s) could not be decrypted (saved by another Windows user or PC). The current tokens are kept.");
+        }
+
         // Preserve existing local secrets if the imported export redacted them.
         var existing = _current;
         parsed.Mcp ??= new McpServerSettings();
@@ -281,9 +300,17 @@ public sealed class AppSettingsStore
                 throw new JsonException("Settings file deserialized to null.");
             }
 
+            // Tokens saved as plain text (before encryption) are saved again encrypted, once.
+            var (plainTokens, unreadableTokens) = DecryptTokens(settings);
+            if (unreadableTokens > 0)
+            {
+                _logStore.Warning($"{unreadableTokens} token(s) in settings.json could not be decrypted (saved by another Windows user or PC). New tokens were made: pair the phone remote and MCP clients again.");
+            }
+
             // A missing, empty or redacted token gets a new one: save it, or it changes on every start. A missing key
             // is not seen on the object (deserialization fills in a generated default), so look at the text too.
-            var tokensToSave = !rawJson.Contains("\"bearerToken\"", StringComparison.OrdinalIgnoreCase) ||
+            var tokensToSave = plainTokens > 0 ||
+                               !rawJson.Contains("\"bearerToken\"", StringComparison.OrdinalIgnoreCase) ||
                                !rawJson.Contains("\"ownerToken\"", StringComparison.OrdinalIgnoreCase) ||
                                !rawJson.Contains("\"guestToken\"", StringComparison.OrdinalIgnoreCase) ||
                                !rawJson.Contains("\"webhookToken\"", StringComparison.OrdinalIgnoreCase) ||
@@ -308,6 +335,7 @@ public sealed class AppSettingsStore
                     var recovered = JsonSerializer.Deserialize<AppSettings>(backupJson, JsonOptions);
                     if (recovered is not null)
                     {
+                        DecryptTokens(recovered);
                         LastLoadWarning = $"Could not read settings.json ({exception.Message}). Recovered last-good backup.";
                         _logStore.Warning(LastLoadWarning);
                         return (Normalize(recovered, seedDefaultsIfEmpty: false), false);
@@ -335,7 +363,7 @@ public sealed class AppSettingsStore
                 var corruptCopy = $"{_settingsFilePath}.corrupt-{stamp}";
                 if (!File.Exists(corruptCopy))
                 {
-                    File.Copy(_settingsFilePath, corruptCopy, overwrite: false);
+                    CopyWithEncryptedTokens(_settingsFilePath, corruptCopy, overwrite: false);
                 }
             }
         }
@@ -360,7 +388,7 @@ public sealed class AppSettingsStore
         {
             await using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, useAsync: true))
             {
-                await JsonSerializer.SerializeAsync(stream, settings, JsonOptions, cancellationToken);
+                await JsonSerializer.SerializeAsync(stream, EncryptTokens(settings), JsonOptions, cancellationToken);
                 await stream.FlushAsync(cancellationToken);
             }
 
@@ -370,7 +398,8 @@ public sealed class AppSettingsStore
             {
                 try
                 {
-                    File.Copy(_settingsFilePath, backupPath, overwrite: true);
+                    // The old primary can hold plain tokens (the first save after an update): the copy never does.
+                    CopyWithEncryptedTokens(_settingsFilePath, backupPath, overwrite: true);
                 }
                 catch
                 {
@@ -383,7 +412,7 @@ public sealed class AppSettingsStore
             // If no valid backup exists yet, seed .bak from the newly written valid primary.
             if (!File.Exists(backupPath))
             {
-                try { File.Copy(_settingsFilePath, backupPath, overwrite: true); } catch { }
+                try { CopyWithEncryptedTokens(_settingsFilePath, backupPath, overwrite: true); } catch { }
             }
         }
         catch
@@ -400,6 +429,129 @@ public sealed class AppSettingsStore
             }
 
             throw;
+        }
+    }
+
+    /// <summary>A copy of <paramref name="settings"/> with the tokens encrypted, for the file.</summary>
+    private AppSettings EncryptTokens(AppSettings settings)
+    {
+        var copy = settings.Clone();
+        copy.Mcp.BearerToken = _protector.Protect(copy.Mcp.BearerToken ?? string.Empty);
+        copy.Remote.OwnerToken = _protector.Protect(copy.Remote.OwnerToken ?? string.Empty);
+        copy.Remote.GuestToken = _protector.Protect(copy.Remote.GuestToken ?? string.Empty);
+        copy.Remote.WebhookToken = _protector.Protect(copy.Remote.WebhookToken ?? string.Empty);
+        return copy;
+    }
+
+    /// <summary>
+    /// Decrypts the tokens read from a file, in place. Counts the tokens that were still plain text (saved before
+    /// encryption) and the ones this Windows user cannot decrypt (they become empty, so new ones are made).
+    /// </summary>
+    private (int Plain, int Unreadable) DecryptTokens(AppSettings settings)
+    {
+        var plain = 0;
+        var unreadable = 0;
+        if (settings.Mcp is { } mcp)
+        {
+            mcp.BearerToken = Read(mcp.BearerToken);
+        }
+
+        if (settings.Remote is { } remote)
+        {
+            remote.OwnerToken = Read(remote.OwnerToken);
+            remote.GuestToken = Read(remote.GuestToken);
+            remote.WebhookToken = Read(remote.WebhookToken);
+        }
+
+        return (plain, unreadable);
+
+        string Read(string? stored)
+        {
+            if (IsRedactedOrEmpty(stored))
+            {
+                return stored ?? string.Empty;
+            }
+
+            if (!_protector.IsProtected(stored))
+            {
+                plain++;
+                return stored!;
+            }
+
+            if (_protector.TryUnprotect(stored!, out var value))
+            {
+                return value;
+            }
+
+            unreadable++;
+            return string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Copies a settings file with any plain token encrypted. A file without plain tokens is copied byte for byte
+    /// (a damaged file stays as it was, for a look at it later).
+    /// </summary>
+    private void CopyWithEncryptedTokens(string sourcePath, string destinationPath, bool overwrite)
+    {
+        var (text, changed) = SecretJsonText.ProtectValues(
+            File.ReadAllText(sourcePath), SecretKeys, _protector, RedactedSecretPlaceholder);
+        if (changed == 0)
+        {
+            File.Copy(sourcePath, destinationPath, overwrite);
+            return;
+        }
+
+        using var stream = new FileStream(destinationPath, overwrite ? FileMode.Create : FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        using var writer = new StreamWriter(stream);
+        writer.Write(text);
+    }
+
+    /// <summary>
+    /// Encrypts plain tokens left in the .bak and .corrupt-* copies by a version before encryption. Each start
+    /// checks; a copy that has none is not touched.
+    /// </summary>
+    private void EncryptTokensInCopies()
+    {
+        var directory = Path.GetDirectoryName(_settingsFilePath);
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+        {
+            return;
+        }
+
+        var name = Path.GetFileName(_settingsFilePath);
+        var copies = Directory.EnumerateFiles(directory, name + ".corrupt-*").Append(_settingsFilePath + ".bak");
+        var encrypted = 0;
+        foreach (var path in copies)
+        {
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                var (text, changed) = SecretJsonText.ProtectValues(
+                    File.ReadAllText(path), SecretKeys, _protector, RedactedSecretPlaceholder);
+                if (changed == 0)
+                {
+                    continue;
+                }
+
+                var tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
+                File.WriteAllText(tempPath, text);
+                File.Move(tempPath, path, overwrite: true);
+                encrypted++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logStore.Warning($"Could not encrypt the tokens in {Path.GetFileName(path)}: {ex.Message}");
+            }
+        }
+
+        if (encrypted > 0)
+        {
+            _logStore.Info($"Encrypted the tokens in {encrypted} older copy(ies) of settings.json.");
         }
     }
 

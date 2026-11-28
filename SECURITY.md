@@ -100,10 +100,24 @@ The app connects to devices on the LAN: the receiver (Telnet TCP 23, HEOS TCP 12
 Plugins get an `HttpClient` from the host. It accepts a self-signed certificate only from a LAN address or a
 `.local` name when the plugin asks for it.
 
-### Secrets in settings
+### Secrets on disk
 
-The MCP token, the Phone Remote tokens and the webhook token are in `%LocalAppData%\DenonDesktop\settings.json`. A
-settings export replaces them with a placeholder.
+Tokens and keys are saved encrypted with Windows DPAPI for the current Windows user. Only the same Windows user on
+the same PC can read them. An encrypted value starts with `dpapi:v1:`.
+
+- `%LocalAppData%\DenonDesktop\settings.json`: the MCP token, the Phone Remote owner and guest tokens and the
+  webhook token. The `.bak` copy and each `.corrupt-*` copy get the same encryption.
+- `plugins\data\<id>\config.json`: the plugin keys. Home Assistant: the access token and the webhook id. Philips
+  Hue: the application key and the Entertainment client key. LG TV: the client key. A plugin marks a key with
+  `[PluginSecret]`, and the host encrypts it.
+- A token or key saved as plain text by an older version is encrypted the first time the app loads it. Nobody has
+  to pair again.
+- A value that cannot be decrypted (the file came from another PC or user) is dropped. The app makes new MCP and
+  Phone Remote tokens, and the plugin asks you to pair again.
+- A settings export replaces the tokens with a placeholder. It holds no encrypted values either.
+
+DPAPI protects the files from other users, backups and copies. It does not protect them from a program that runs as
+you.
 
 ## Update verification
 

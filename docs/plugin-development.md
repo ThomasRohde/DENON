@@ -9,9 +9,10 @@ See also: [CONTRIBUTING.md](../CONTRIBUTING.md) and [SECURITY.md](../SECURITY.md
 ## The Plugin SDK
 
 - The SDK is the project `Denon.App.PluginSdk`. Its version is `<Version>` in
-  [`Denon.App.PluginSdk.csproj`](../Denon.App.PluginSdk/Denon.App.PluginSdk.csproj) (now 2.2.0).
-- The SDK has no attributes. A plugin is a public, non-abstract class that implements `IDenonPlugin` and has a
-  constructor with no parameters. The host creates it with `Activator.CreateInstance`.
+  [`Denon.App.PluginSdk.csproj`](../Denon.App.PluginSdk/Denon.App.PluginSdk.csproj) (now 2.3.0).
+- A plugin is a public, non-abstract class that implements `IDenonPlugin` and has a constructor with no
+  parameters. The host creates it with `Activator.CreateInstance`. The only SDK attribute is `[PluginSecret]`
+  (see [Secrets](#secrets)).
 - One DLL can hold more than one plugin class.
 
 ### How the host decides to load a plugin
@@ -132,7 +133,7 @@ plugin (see `ReceiverControl` below). Declare the others so that they agree with
 | `PluginId` | The manifest id. |
 | `Logger` | `Info`, `Warning`, `Error(message, exception)`. Lines go to the app log with `[Plugin:<id>]`. |
 | `Events` | `RecordEvent(eventName, data, stream, origin)` writes a structured event to the habit event log. Without `stream`, the event goes to `plugin:<id>`. The Apple TV, HomePod and Chromecast plugins write to `media`. |
-| `Storage` | `PluginDataDirectory`, `LoadConfigAsync<T>(defaultFactory)`, `SaveConfigAsync<T>(config)`. |
+| `Storage` | `PluginDataDirectory`, `LoadConfigAsync<T>(defaultFactory)`, `SaveConfigAsync<T>(config)`, `Secrets`. |
 | `Receiver` | `CurrentSnapshot`: the current receiver state as a `PluginReceiverSnapshot`. |
 | `ReceiverControl` | Receiver commands. Null when the manifest does not declare `ReceiverControl`. |
 | `IsAppShuttingDown` | True while the app exits. |
@@ -158,6 +159,30 @@ public async Task InitializeAsync(IPluginContext context, CancellationToken canc
 ```
 
 `PluginHealthState` has `Disabled`, `Idle`, `Connected`, `Warning` and `Error`.
+
+### Secrets
+
+Never save a token, a pairing key or a private key as plain text. Mark the property with `[PluginSecret]`:
+
+```csharp
+internal sealed class MyDeviceConfig
+{
+    public string Host { get; set; } = string.Empty;
+
+    [PluginSecret]
+    public string Credentials { get; set; } = string.Empty;
+}
+```
+
+- `SaveConfigAsync` writes the value encrypted with Windows DPAPI for the current Windows user
+  (`"dpapi:v1:<base64>"`). `LoadConfigAsync` gives it back as plain text.
+- It works in nested objects and in lists of objects. The property must be a `string` with a public setter
+  (`{ get; set; }`). A value set through a constructor (a positional record) is not decrypted.
+- A plain value in an older `config.json` is encrypted on the first load: the host saves the file again at once.
+- A value that this Windows user cannot decrypt (a file from another PC) loads as an empty string, and the log says
+  so. Treat it as "not paired".
+- For other files of your own, use `Storage.Secrets`: `Protect(text)`, `Unprotect(text)` and `IsProtected(text)`.
+  `Unprotect` returns plain text without the prefix as it is.
 
 ### Receiver snapshot and events
 

@@ -188,8 +188,10 @@ public sealed class LeastPrivilegeTests : IDisposable
         await reopened.InitializeAsync();
         Assert.Equal(hook, reopened.Current.Remote.WebhookToken);
 
-        var json = File.ReadAllText(Path.Combine(_tempDir, "settings.json")).Replace(hook, string.Empty, StringComparison.Ordinal);
-        File.WriteAllText(Path.Combine(_tempDir, "settings.json"), json);
+        // The token is saved encrypted: empty it in the JSON.
+        var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(_tempDir, "settings.json")))!;
+        node["remote"]!["webhookToken"] = string.Empty;
+        File.WriteAllText(Path.Combine(_tempDir, "settings.json"), node.ToJsonString());
         var fresh = new AppSettingsStore(log, Path.Combine(_tempDir, "settings.json"));
         await fresh.InitializeAsync();
         Assert.StartsWith("hook_", fresh.Current.Remote.WebhookToken);

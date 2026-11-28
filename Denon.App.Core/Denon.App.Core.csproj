@@ -27,6 +27,8 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" />
     <PackageReference Include="ModelContextProtocol.Extensions.Apps" />
+    <!-- Windows DPAPI for the tokens and keys saved on disk (Infrastructure/SecretProtector.cs). -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
     <PackageReference Include="YoutubeExplode" />
   </ItemGroup>
 

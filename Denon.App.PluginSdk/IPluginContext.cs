@@ -26,9 +26,17 @@ public interface IPluginStorage
 {
     string PluginDataDirectory { get; }
 
+    /// <summary>Encrypts and decrypts keys and tokens that the plugin keeps in its own files.</summary>
+    IPluginSecrets Secrets { get; }
+
+    /// <summary>
+    /// Reads config.json. Properties marked with <see cref="PluginSecretAttribute"/> come back as plain text; when
+    /// one was still saved as plain text, the host saves the config again at once, encrypted.
+    /// </summary>
     Task<T> LoadConfigAsync<T>(Func<T> defaultFactory, CancellationToken cancellationToken = default)
         where T : class;
 
+    /// <summary>Writes config.json. Properties marked with <see cref="PluginSecretAttribute"/> are written encrypted.</summary>
     Task SaveConfigAsync<T>(T config, CancellationToken cancellationToken = default)
         where T : class;
 }

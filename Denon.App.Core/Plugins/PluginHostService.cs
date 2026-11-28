@@ -705,10 +705,11 @@ public sealed class PluginHostService : IAsyncDisposable
             StatusText = "Initializing...",
         };
 
+        var logger = new PluginLoggerImpl(manifest.Id, _logStore);
         var context = new PluginContextImpl(
             manifest.Id,
-            new PluginLoggerImpl(manifest.Id, _logStore),
-            new PluginStorageImpl(AppDataPaths.GetPluginDataDirectory(manifest.Id)),
+            logger,
+            new PluginStorage(AppDataPaths.GetPluginDataDirectory(manifest.Id), DpapiSecretProtector.Instance, logger),
             new PluginReceiverBridgeImpl(_stateStore),
             manifest.Capabilities.HasFlag(PluginCapabilities.ReceiverControl)
                 ? new PluginReceiverControlImpl(manifest.Id, _receiverController, _stateStore, _logStore)
@@ -1162,64 +1163,6 @@ public sealed class PluginHostService : IAsyncDisposable
             else
             {
                 logStore.Error($"[Plugin:{pluginId}] {message}", exception);
-            }
-        }
-    }
-
-    private sealed class PluginStorageImpl(string pluginDataDirectory) : IPluginStorage
-    {
-        private static readonly JsonSerializerOptions JsonOptions = new()
-        {
-            WriteIndented = true,
-            PropertyNameCaseInsensitive = true,
-        };
-
-        private readonly SemaphoreSlim _ioGate = new(1, 1);
-
-        public string PluginDataDirectory { get; } = pluginDataDirectory;
-
-        public async Task<T> LoadConfigAsync<T>(Func<T> defaultFactory, CancellationToken cancellationToken = default)
-            where T : class
-        {
-            await _ioGate.WaitAsync(cancellationToken);
-            try
-            {
-                Directory.CreateDirectory(PluginDataDirectory);
-                var configPath = Path.Combine(PluginDataDirectory, "config.json");
-                if (!File.Exists(configPath))
-                {
-                    return defaultFactory();
-                }
-
-                var json = await File.ReadAllTextAsync(configPath, cancellationToken);
-                return JsonSerializer.Deserialize<T>(json, JsonOptions) ?? defaultFactory();
-            }
-            catch
-            {
-                return defaultFactory();
-            }
-            finally
-            {
-                _ioGate.Release();
-            }
-        }
-
-        public async Task SaveConfigAsync<T>(T config, CancellationToken cancellationToken = default)
-            where T : class
-        {
-            await _ioGate.WaitAsync(cancellationToken);
-            try
-            {
-                Directory.CreateDirectory(PluginDataDirectory);
-                var configPath = Path.Combine(PluginDataDirectory, "config.json");
-                var tempPath = configPath + ".tmp";
-                var json = JsonSerializer.Serialize(config, JsonOptions);
-                await File.WriteAllTextAsync(tempPath, json, cancellationToken);
-                File.Move(tempPath, configPath, overwrite: true);
-            }
-            finally
-            {
-                _ioGate.Release();
             }
         }
     }
