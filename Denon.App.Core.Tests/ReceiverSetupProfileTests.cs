@@ -513,9 +513,13 @@ public sealed class ReceiverSetupProfileTests : IDisposable
 
         Assert.Contains("PSREFLEV 0", lines);
         Assert.Equal(["PSREFLEV ?", "PSREFLEV 10", "PSREFLEV 5"], avr.Commands);
-        for (var i = 1; i < avr.Times.Count; i++)
+        // The client keeps 50 ms; the times are taken on the receiving side, so a late read of one command can shorten
+        // the next gap a little. Without the spacing the gaps are about 1 ms, so 30 ms still proves it.
+        var times = avr.Times;
+        for (var i = 1; i < times.Count; i++)
         {
-            Assert.True((avr.Times[i] - avr.Times[i - 1]).TotalMilliseconds >= 45, "Commands came less than 50 ms apart.");
+            var gap = (times[i] - times[i - 1]).TotalMilliseconds;
+            Assert.True(gap >= 30, $"Commands came {gap:0.0} ms apart; the client keeps 50 ms.");
         }
     }
 
@@ -534,12 +538,17 @@ public sealed class ReceiverSetupProfileTests : IDisposable
         Assert.Empty(avr.Commands);
     }
 
-    /// <summary>A receiver on loopback that answers PSREFLEV ? and records every command with its time.</summary>
+    /// <summary>
+    /// A receiver on loopback that answers PSREFLEV ? and records every command with its time. Each connection is read
+    /// on a thread of its own with blocking reads, so a busy thread pool (tests run in parallel) cannot delay the time
+    /// a command is recorded.
+    /// </summary>
     private sealed class LoopbackAvr : IDisposable
     {
         private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
         private readonly CancellationTokenSource _stop = new();
         private readonly ConcurrentQueue<(string Command, DateTimeOffset At)> _log = new();
+        private readonly ConcurrentBag<TcpClient> _clients = [];
 
         public LoopbackAvr()
         {
@@ -560,7 +569,8 @@ public sealed class ReceiverSetupProfileTests : IDisposable
                 while (!_stop.IsCancellationRequested)
                 {
                     var client = await _listener.AcceptTcpClientAsync(_stop.Token);
-                    _ = Task.Run(() => ServeAsync(client));
+                    _clients.Add(client);
+                    new Thread(() => Serve(client)) { IsBackground = true, Name = "LoopbackAvr" }.Start();
                 }
             }
             catch
@@ -569,18 +579,20 @@ public sealed class ReceiverSetupProfileTests : IDisposable
             }
         }
 
-        private async Task ServeAsync(TcpClient client)
+        private void Serve(TcpClient client)
         {
             using (client)
             {
-                var stream = client.GetStream();
                 var buffer = new byte[1024];
                 var pending = new StringBuilder();
                 try
                 {
+                    // Inside the try: Dispose can close the client before this thread starts, and an exception on a
+                    // raw thread would end the test host.
+                    var stream = client.GetStream();
                     while (!_stop.IsCancellationRequested)
                     {
-                        var read = await stream.ReadAsync(buffer, _stop.Token);
+                        var read = stream.Read(buffer);
                         if (read <= 0)
                         {
                             return;
@@ -599,7 +611,7 @@ public sealed class ReceiverSetupProfileTests : IDisposable
                         {
                             _log.Enqueue((command, DateTimeOffset.UtcNow));
                             var reply = command == "PSREFLEV ?" ? "PSREFLEV 0\r" : command + "\r";
-                            await stream.WriteAsync(Encoding.ASCII.GetBytes(reply), _stop.Token);
+                            stream.Write(Encoding.ASCII.GetBytes(reply));
                         }
                     }
                 }
@@ -614,6 +626,10 @@ public sealed class ReceiverSetupProfileTests : IDisposable
         {
             _stop.Cancel();
             _listener.Stop();
+            foreach (var client in _clients)
+            {
+                client.Dispose(); // ends a blocking read
+            }
         }
     }
 }
