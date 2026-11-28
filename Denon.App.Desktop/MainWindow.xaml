@@ -611,13 +611,14 @@
                         <TextBlock DockPanel.Dock="Right"
                                    Text="{x:Static infra:AppInfo.VersionLabel}"
                                    FontSize="{DynamicResource FontSize03}"
-                                   Foreground="{DynamicResource TextFaintBrush}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    ToolTip="Denon Desktop version"
-                                   Margin="{skin:Space 16,0,0,0}" />
+                                   Margin="{skin:Space 16,0,0,0}"
+                                   VerticalAlignment="Center" />
                         <TextBlock DockPanel.Dock="Right"
                                    Text="{Binding LastUpdatedText}"
                                    FontSize="{DynamicResource FontSize03}"
-                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    Margin="{skin:Space 16,0,0,0}"
                                    VerticalAlignment="Center" />
                         <Button DockPanel.Dock="Right"

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
@@ -29,7 +30,7 @@ public sealed class HomeAssistantConfig
 
     /// <summary>
     /// Keep a WebSocket open to Home Assistant, so tiles change when an entity changes. REST stays the way to read
-    /// the full list (at start, on Refresh and when the socket connects again).
+    /// the full list (at start, on Refresh, when the socket connects again, and every minute while it is down).
     /// </summary>
     public bool LiveUpdates { get; set; } = true;
 }
@@ -68,6 +69,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider
     private int _liveGeneration;
     private string? _rejectedToken;
     private string? _lastLoggedLive = "off";
+    private CancellationTokenSource? _pollCts;
 
     public PluginManifest Manifest { get; } = new(
         Id: "home-assistant",
@@ -93,6 +95,9 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider
 
     internal HaLiveState LiveState => _live?.State ?? HaLiveState.Off;
 
+    /// <summary>How often the full list is read over REST while the live socket is down. Tests set a short time.</summary>
+    internal TimeSpan RestPollInterval { get; set; } = TimeSpan.FromSeconds(60);
+
     public async Task InitializeAsync(IPluginContext context, CancellationToken cancellationToken = default)
     {
         _context = context;
@@ -117,7 +122,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider
                 }
                 catch (Exception ex)
                 {
-                    _context?.ReportStatus($"HA unreachable: {ex.Message}", PluginHealthState.Warning);
+                    ReportReadFailure("HA unreachable", ex, PluginHealthState.Warning);
                 }
             });
         }
@@ -127,11 +132,13 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider
         }
 
         await RestartLiveSocketAsync();
+        StartRestPoll();
     }
 
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
         _isStarted = false;
+        StopRestPoll();
         await RestartLiveSocketAsync();
         _context?.ReportStatus("Stopped", PluginHealthState.Disabled);
     }
@@ -234,6 +241,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider
     public async ValueTask DisposeAsync()
     {
         _isStarted = false;
+        StopRestPoll();
         await RestartLiveSocketAsync();
         _http?.Dispose();
         _http = null;
@@ -425,8 +433,8 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider
             }
             catch (Exception ex)
             {
-                _context?.ReportStatus($"Connection failed: {ex.Message}", PluginHealthState.Error);
-                return ex.Message;
+                ReportReadFailure("Connection failed", ex, PluginHealthState.Error);
+                return IsUnauthorized(ex) ? RejectedStatus + "." : ex.Message;
             }
         }
         else
@@ -508,6 +516,8 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider
 
     private const string RejectedText = "Home Assistant rejected the token. Live updates stopped. Enter a new token.";
 
+    private const string RejectedStatus = "Home Assistant rejected the token";
+
     private async Task OnLiveSubscribedAsync(CancellationToken ct)
     {
         try
@@ -516,7 +526,79 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            _context?.ReportStatus($"HA unreachable: {ex.Message}", PluginHealthState.Warning);
+            ReportReadFailure("HA unreachable", ex, PluginHealthState.Warning);
+        }
+    }
+
+    /// <summary>
+    /// Shows why a REST read failed. A 401, or any failure while the saved token is the one the socket was refused
+    /// with, keeps "Home Assistant rejected the token": "HA unreachable" would hide the reason.
+    /// </summary>
+    private void ReportReadFailure(string prefix, Exception ex, PluginHealthState health)
+    {
+        if (IsUnauthorized(ex) || (_rejectedToken is not null && _rejectedToken == _config.AccessToken.Trim()))
+        {
+            _context?.ReportStatus(RejectedStatus, PluginHealthState.Error);
+            return;
+        }
+
+        _context?.ReportStatus($"{prefix}: {ex.Message}", health);
+    }
+
+    private static bool IsUnauthorized(Exception ex) =>
+        ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized };
+
+    /// <summary>
+    /// True while live updates should run but the socket is not live (connecting or waiting to try again). The REST
+    /// poll runs only then: a live socket sends every change, and a rejected token fails over REST too.
+    /// </summary>
+    internal bool IsLiveDown =>
+        _isStarted && !_config.DemoMode && _config.LiveUpdates && IsConfigured &&
+        LiveState is HaLiveState.Connecting or HaLiveState.Disconnected;
+
+    private void StartRestPoll()
+    {
+        StopRestPoll();
+        var cts = new CancellationTokenSource();
+        _pollCts = cts;
+        _ = Task.Run(() => PollWhileLiveDownAsync(cts.Token));
+    }
+
+    // Cancel only: the loop may still be reading the token, and a cancelled source holds no timer.
+    private void StopRestPoll()
+    {
+        _pollCts?.Cancel();
+        _pollCts = null;
+    }
+
+    /// <summary>Reads the full list every <see cref="RestPollInterval"/> while the socket is down, so tiles do not go stale.</summary>
+    private async Task PollWhileLiveDownAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(RestPollInterval);
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                if (!IsLiveDown)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    using var readCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    readCts.CancelAfter(TimeSpan.FromSeconds(10));
+                    await FetchEntitiesAsync(readCts.Token);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    ReportReadFailure("HA unreachable", ex, PluginHealthState.Warning);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped.
         }
     }
 
@@ -544,7 +626,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider
                 _rejectedToken = token;
                 LogLive("rejected", "Home Assistant live updates: token rejected");
                 _viewModel?.SetLiveStatus(RejectedText);
-                _context?.ReportStatus("Home Assistant rejected the token", PluginHealthState.Error);
+                _context?.ReportStatus(RejectedStatus, PluginHealthState.Error);
                 break;
             case HaLiveState.Off:
                 LogLive("off", "Home Assistant live updates: off");
