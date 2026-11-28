@@ -93,33 +93,67 @@ public static partial class AudioTagReader
                 return;
             }
 
-            var comment = block.Slice(position, (int)length);
+            ApplyVorbisComment(block.Slice(position, (int)length), tags);
             position += (int)length;
-            var equals = comment.IndexOf((byte)'=');
-            if (equals <= 0)
+        }
+    }
+
+    /// <summary>One "KEY=value" Vorbis comment. The key is ASCII in any case; the value is UTF-8.</summary>
+    private static void ApplyVorbisComment(ReadOnlySpan<byte> comment, TagBuilder tags)
+    {
+        var equals = comment.IndexOf((byte)'=');
+        if (equals <= 0)
+        {
+            return;
+        }
+
+        var key = Encoding.ASCII.GetString(comment[..equals]).ToUpperInvariant();
+        if (key == "METADATA_BLOCK_PICTURE")
+        {
+            // Ogg Vorbis and Opus keep the cover as a FLAC PICTURE block in base64.
+            if (tags.IncludeCoverArt)
             {
-                continue;
+                ParseBase64Picture(comment[(equals + 1)..], tags);
             }
 
-            var value = Encoding.UTF8.GetString(comment[(equals + 1)..]);
-            switch (Encoding.ASCII.GetString(comment[..equals]).ToUpperInvariant())
-            {
-                case "TITLE":
-                    tags.OfferTitle(value);
-                    break;
-                case "ARTIST":
-                    tags.OfferArtist(value);
-                    break;
-                case "ALBUMARTIST" or "ALBUM ARTIST":
-                    tags.OfferAlbumArtist(value);
-                    break;
-                case "ALBUM":
-                    tags.OfferAlbum(value);
-                    break;
-                case "TRACKNUMBER":
-                    tags.OfferTrackNumber(value);
-                    break;
-            }
+            return;
+        }
+
+        var value = Encoding.UTF8.GetString(comment[(equals + 1)..]);
+        switch (key)
+        {
+            case "TITLE":
+                tags.OfferTitle(value);
+                break;
+            case "ARTIST":
+                tags.OfferArtist(value);
+                break;
+            case "ALBUMARTIST" or "ALBUM ARTIST":
+                tags.OfferAlbumArtist(value);
+                break;
+            case "ALBUM":
+                tags.OfferAlbum(value);
+                break;
+            case "TRACKNUMBER":
+                tags.OfferTrackNumber(value);
+                break;
+            case "DISCNUMBER":
+                tags.OfferDiscNumber(value);
+                break;
+        }
+    }
+
+    private static void ParseBase64Picture(ReadOnlySpan<byte> base64, TagBuilder tags)
+    {
+        if (base64.Length > (MaxCoverArtBytes + MaxTextBytes) / 3 * 4)
+        {
+            return;
+        }
+
+        var picture = new byte[base64.Length / 4 * 3 + 3];
+        if (System.Buffers.Text.Base64.DecodeFromUtf8(base64, picture, out _, out var written) == System.Buffers.OperationStatus.Done)
+        {
+            ParseFlacPicture(picture.AsSpan(0, written), tags);
         }
     }
 

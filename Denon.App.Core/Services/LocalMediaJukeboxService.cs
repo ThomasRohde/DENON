@@ -192,10 +192,9 @@ public sealed class LocalMediaJukeboxService : IDisposable
             {
                 try
                 {
-                    var files = Directory.EnumerateFiles(rawPath, "*.*", enumOpts)
-                        .Where(IsSupportedAudioFile)
-                        .OrderBy(static f => f, StringComparer.OrdinalIgnoreCase);
-                    discoveredFiles.AddRange(files);
+                    // This reads the header of each file in the folder (no cover), so callers run it off the UI thread.
+                    var files = Directory.EnumerateFiles(rawPath, "*.*", enumOpts).Where(IsSupportedAudioFile);
+                    discoveredFiles.AddRange(SortFolderFiles(files, static f => AudioTagReader.Read(f, includeCoverArt: false)));
                 }
                 catch (Exception ex)
                 {
@@ -254,6 +253,48 @@ public sealed class LocalMediaJukeboxService : IDisposable
         }
 
         return (added, duplicates, skipped);
+    }
+
+    /// <summary>
+    /// The order of the files of a dropped folder: folder by folder (by path), and in each folder by disc and track
+    /// number from the tags. A folder where a file has no track number, or where two files have the same disc and
+    /// track (two albums in one folder), keeps the order of the file paths, which is right for "01 - Title" names.
+    /// </summary>
+    internal static IReadOnlyList<string> SortFolderFiles(IEnumerable<string> files, Func<string, AudioTags> readTags)
+    {
+        var sorted = new List<string>();
+        var folders = files
+            .GroupBy(static f => Path.GetDirectoryName(f) ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(static g => g.Key, StringComparer.OrdinalIgnoreCase);
+        foreach (var folder in folders)
+        {
+            var byPath = folder.Order(StringComparer.OrdinalIgnoreCase).ToList();
+            if (byPath.Count < 2)
+            {
+                sorted.AddRange(byPath);
+                continue;
+            }
+
+            var numbered = new List<(string File, int Disc, int Track)>(byPath.Count);
+            foreach (var file in byPath)
+            {
+                var tags = readTags(file);
+                if (tags.TrackNumber is not { } track)
+                {
+                    break;
+                }
+
+                numbered.Add((file, tags.DiscNumber ?? 1, track));
+            }
+
+            var useTags = numbered.Count == byPath.Count
+                && numbered.Select(static n => (n.Disc, n.Track)).Distinct().Count() == numbered.Count;
+            sorted.AddRange(useTags
+                ? numbered.OrderBy(static n => n.Disc).ThenBy(static n => n.Track).Select(static n => n.File)
+                : byPath);
+        }
+
+        return sorted;
     }
 
     public async Task PlayTrackAsync(string trackId, bool useLowVolume, bool unmute, CancellationToken cancellationToken = default)

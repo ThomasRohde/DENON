@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **The jukebox reads tags from .ogg, .opus, .wav, .wma and .aac files.** Ogg Vorbis and Opus give the Vorbis
+  comments (with a `METADATA_BLOCK_PICTURE` cover) and the length from the last page (Opus: less the pre-skip). WAV
+  gives the `id3 ` chunk or LIST INFO and the length from the data chunk (RF64 too). WMA gives the ASF header tags,
+  the cover (WM/Picture) and the length less the preroll. Raw AAC gives an ID3 tag if it has one and the length from
+  its ADTS frames. Still no third-party package.
+- **A dropped folder plays in disc and track order** from the tags (TPOS/DISCNUMBER/disk/WM/PartOfSet and the track
+  number), folder by folder. A folder where a file has no track number, or where two files share a disc and track,
+  keeps the file-name order, so "01 - Title" names stay right.
+
 ### Changed
 - **`get_watch_time` joins restart splits like Insights.** A session that the app's restart cut in two (ended with
   `app_shutdown` and started again within 5 minutes on the same device and player) counts as one session in the MCP
@@ -23,6 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The Brain habits said "Top input: MPLAY".** They now name the input ("Media Player").
 - **Home Assistant: after a rejected token a failing REST read replaced "Home Assistant rejected the token"** with
   "HA unreachable: …". The status keeps the reason, and a 401 over REST says the token was rejected too.
+- **MP3 lengths from a Xing/Info header no longer include the encoder delay and padding.** The LAME tag (LAME or
+  FFmpeg) gives both, so the length is the real track length, not about 50 ms longer.
 
 ## [2.10.40] - 2026-11-28
 

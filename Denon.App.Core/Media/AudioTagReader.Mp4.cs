@@ -116,7 +116,7 @@ public static partial class AudioTagReader
         foreach (var item in ReadMp4Boxes(stream, ilst.DataStart, ilst.End))
         {
             var isCover = item.Type == "covr";
-            if (item.Type is not ("©nam" or "©ART" or "aART" or "©alb" or "trkn" or "covr")
+            if (item.Type is not ("©nam" or "©ART" or "aART" or "©alb" or "trkn" or "disk" or "covr")
                 || (isCover && !tags.IncludeCoverArt))
             {
                 continue;
@@ -159,6 +159,9 @@ public static partial class AudioTagReader
                         break;
                     case "trkn" when value.Length >= 4:
                         tags.OfferTrackNumber(BinaryPrimitives.ReadUInt16BigEndian(value.Slice(2, 2)));
+                        break;
+                    case "disk" when value.Length >= 4:
+                        tags.OfferDiscNumber(BinaryPrimitives.ReadUInt16BigEndian(value.Slice(2, 2)));
                         break;
                     case "covr":
                         var mimeType = dataType switch
