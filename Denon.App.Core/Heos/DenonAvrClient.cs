@@ -22,6 +22,7 @@ public sealed class DenonAvrClient : IDisposable
     private static readonly TimeSpan MinCommandSpacing = TimeSpan.FromMilliseconds(50);
 
     private readonly int _port;
+    private readonly TimeProvider _time;
     private readonly SemaphoreSlim _connectionGate = new(1, 1);
     private readonly Channel<LinkEvent> _events = Channel.CreateUnbounded<LinkEvent>(new UnboundedChannelOptions { SingleReader = true });
     private volatile AvrLink? _link;
@@ -39,10 +40,11 @@ public sealed class DenonAvrClient : IDisposable
     {
     }
 
-    /// <summary>Tests point the client at a fake receiver on another port.</summary>
-    internal DenonAvrClient(int port)
+    /// <summary>Tests point the client at a fake receiver on another port, and may give it a clock.</summary>
+    internal DenonAvrClient(int port, TimeProvider? time = null)
     {
         _port = port;
+        _time = time ?? TimeProvider.System;
         _ = Task.Run(PumpEventsAsync);
     }
 
@@ -91,17 +93,18 @@ public sealed class DenonAvrClient : IDisposable
         var mute = await QueryAsync(settings, "MU?", "MU", cancellationToken);
         var input = await QueryAsync(settings, "SI?", "SI", cancellationToken);
 
-        // Optional / extended AVR telemetry (best-effort so older models never fail status)
-        var soundMode = await TryQueryAsync(settings, "MS?", "MS", cancellationToken);
-        var ecoMode = await TryQueryAsync(settings, "ECO?", "ECO", cancellationToken);
-        var sleepRaw = await TryQueryAsync(settings, "SLP?", "SLP", cancellationToken);
+        // Optional: a model that does not know one of these never fails the read. One it does not answer is
+        // remembered for the link (see UnansweredQueryMemory), so it does not cost 550 ms in every read.
+        var soundMode = await TryQueryOptionalAsync(settings, "MS?", "MS", cancellationToken);
+        var ecoMode = await TryQueryOptionalAsync(settings, "ECO?", "ECO", cancellationToken);
+        var sleepRaw = await TryQueryOptionalAsync(settings, "SLP?", "SLP", cancellationToken);
         // Z2? answers with several Z2 lines (power, source, volume) in any order: look at all of them.
-        var zone2Lines = await TryQueryAllMatchingAsync(settings, "Z2?", "Z2", cancellationToken);
+        var zone2Lines = await TryQueryOptionalLinesAsync(settings, "Z2?", "Z2", isComplete: null, cancellationToken);
         var zone2 = ParseZone2Lines(zone2Lines);
 
         // Z2? does not say mute. Ask only while Zone 2 is on: off, mute does not matter, and the question costs time.
         if (zone2.IsZone2On == true &&
-            await TryQueryAsync(settings, "Z2MU?", "Z2MU", cancellationToken) is { } zone2Mute)
+            await TryQueryOptionalAsync(settings, "Z2MU?", "Z2MU", cancellationToken) is { } zone2Mute)
         {
             zone2 = zone2.Apply(zone2Mute);
         }
@@ -765,6 +768,57 @@ public sealed class DenonAvrClient : IDisposable
         }
     }
 
+    private async Task<string?> TryQueryOptionalAsync(ReceiverSettings settings, string command, string expectedPrefix, CancellationToken cancellationToken) =>
+        (await TryQueryOptionalLinesAsync(settings, command, expectedPrefix, HasLineStartingWith(expectedPrefix), cancellationToken))
+        .FirstOrDefault();
+
+    /// <summary>
+    /// An optional status query: skipped while the open link remembers it unanswered (see
+    /// <see cref="UnansweredQueryMemory"/>). Returns the lines with <paramref name="expectedPrefix"/>, or none.
+    /// </summary>
+    private async Task<List<string>> TryQueryOptionalLinesAsync(
+        ReceiverSettings settings,
+        string command,
+        string expectedPrefix,
+        Func<IReadOnlyList<string>, bool>? isComplete,
+        CancellationToken cancellationToken)
+    {
+        if (OpenLinkTo(settings.Host) is { } before && before.Unanswered.ShouldSkip(command, _time.GetUtcNow()))
+        {
+            return [];
+        }
+
+        List<string> lines;
+        try
+        {
+            lines = await ExchangeLinesAsync(settings.Host, command, TimeSpan.FromMilliseconds(550), isComplete, cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // A failed link says nothing about the model, so it is no miss. A cancelled caller sees the cancellation.
+            return [];
+        }
+
+        var matches = lines.Where(line => line.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (OpenLinkTo(settings.Host) is { } link)
+        {
+            if (matches.Count > 0)
+            {
+                link.Unanswered.Answered(command);
+            }
+            else
+            {
+                var live = link.Live;
+                link.Unanswered.Missed(command, expectedPrefix, live.IsPoweredOn == true && live.IsMainZoneOn == true, _time.GetUtcNow());
+            }
+        }
+
+        return matches;
+    }
+
+    private AvrLink? OpenLinkTo(string host) =>
+        _link is { IsOpen: true } link && string.Equals(link.Host, host, StringComparison.OrdinalIgnoreCase) ? link : null;
+
     private async Task<List<string>> QueryAllMatchingAsync(
         ReceiverSettings settings,
         string command,
@@ -1207,6 +1261,9 @@ public sealed class DenonAvrClient : IDisposable
 
         public AvrLiveState Live => Volatile.Read(ref _live);
 
+        /// <summary>The optional status queries this receiver did not answer on this link.</summary>
+        public UnansweredQueryMemory Unanswered { get; } = new();
+
         /// <summary>Starts collecting lines for one command. On a closed link the collection is empty and done.</summary>
         public Channel<string> BeginReply()
         {
@@ -1249,6 +1306,7 @@ public sealed class DenonAvrClient : IDisposable
                 }
 
                 Volatile.Write(ref _live, live);
+                Unanswered.Heard(lines);
                 if (_reply is { } reply)
                 {
                     foreach (var line in lines)
