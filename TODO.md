@@ -104,9 +104,6 @@ Each one needs the real devices, and most change them or play media, so they wai
 
 ## Releases
 
-- [ ] Apple TV, HomePod and Chromecast plugins: the #49, #59 and #70 follow-ups and the Plugin SDK 2.3 move (#63
-      encrypted Apple TV keys, #78 shared discovery, session log and theme helpers) are on master but not released
-      (release only when you ask). These releases need Denon Desktop 2.10.39 or later.
 - [ ] Code signing for the installer and exe: removes the SmartScreen warning and lets the in-app update check who
       made the installer, not only that it arrived intact. A signed SHA256SUMS needs a signing key too (#62).
 - [ ] Website and README screenshots (#73): `02-youtube-music` (the demo queue now starts with the promo video) and

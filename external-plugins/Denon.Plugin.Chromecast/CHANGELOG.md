@@ -2,7 +2,7 @@
 
 Released separately from Denon Desktop with tags `chromecast-vX.Y.Z`.
 
-## [Unreleased]
+## [0.8.0] - 2026-11-28
 
 Needs Denon Desktop **2.10.39** or later (Plugin SDK 2.3). An older Denon Desktop does not load it and says why.
 
