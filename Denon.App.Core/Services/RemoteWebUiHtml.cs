@@ -516,14 +516,19 @@ let stationLogoKey = null;
 async function loadStationLogo(key) {
   try {
     const r = await fetch('/api/station-logo', { headers: authHeaders() });
-    const j = r.ok ? await r.json() : {};
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
     const art = document.getElementById('artImg');
     if (stationLogoKey !== key) return;
+    // An answer without a picture is final for this logo (no retry on every refresh).
     if (typeof j.dataUri === 'string' && j.dataUri.startsWith('data:image/')) {
       art.setAttribute('src', j.dataUri);
       art.style.display = 'block';
     }
-  } catch (e) { /* no logo: the card shows without one */ }
+  } catch (e) {
+    // A failed request (network, HTTP error): forget the key, so the next status refresh asks again.
+    if (stationLogoKey === key) stationLogoKey = null;
+  }
 }
 
 async function refreshStatus() {
