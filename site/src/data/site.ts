@@ -96,11 +96,30 @@ export const tour = [
     title: "Settings and shortcuts",
     text: "Find the receiver on the network, choose the look, and set keyboard shortcuts that work in any app. The editor warns you when two shortcuts collide.",
   },
+  {
+    id: "health",
+    label: "Health",
+    icon: "IconNavHealth",
+    shot: "09-health",
+    guide: "ports-troubleshooting",
+    title: "Health check",
+    text: "One click tests the receiver connection, the control port, HEOS and the audio path, and tells you what to fix. The activity log below shows what the app did.",
+  },
+  {
+    id: "help",
+    label: "Help",
+    icon: "IconNavHelp",
+    shot: "10-help",
+    guide: "quick-start",
+    title: "Help and guide",
+    text: "A setup checklist shows what is ready. Step-by-step guides cover every page, and each one opens the page it explains.",
+  },
 ] as const;
 
 /** The screenshot shown at the top of each guide topic (none for the plugins that are separate downloads). */
 export const topicShots: Record<string, string> = {
   "quick-start": "00-splash",
+  appearance: "16-appearance",
   "window-layout": "01-control-deck",
   "control-deck": "01-control-deck",
   "youtube-cinema": "02-youtube-music",
@@ -111,6 +130,7 @@ export const topicShots: Record<string, string> = {
   "plugin-smart-tv": "13-plugin-smart-tv",
   "plugin-home-assistant": "14-plugin-home-assistant",
   "mcp-room-brain": "08-brain",
+  insights: "15-insights",
   "shortcuts-hotkeys": "06-settings-shortcuts",
   "ports-troubleshooting": "09-health",
 };

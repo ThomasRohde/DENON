@@ -25,9 +25,9 @@ const steps = [
 ];
 
 const skins = [
-  { file: "hifi-dark", name: "Hi-Fi", text: "Square corners, display type and amber-backlit dials, like a rack receiver." },
-  { file: "compact-light", name: "Compact", text: "Smaller type and spacing, so more fits on a laptop screen." },
-  { file: "large-dark", name: "Large", text: "Larger type and controls, readable from the sofa." },
+  { file: "hifi-dark", width: 1360, height: 1114, name: "Hi-Fi", text: "Square corners, display type and amber-backlit dials, like a rack receiver." },
+  { file: "compact-light", width: 1197, height: 946, name: "Compact", text: "Smaller type and spacing, so more fits on a laptop screen." },
+  { file: "large-dark", width: 1632, height: 1344, name: "Large", text: "Larger type and controls, readable from the sofa." },
 ];
 
 const devices = [
@@ -122,7 +122,7 @@ const devices = [
       <div class="skins">
         {skins.map((s) => (
           <figure>
-            <img class="shot" src={url(`shots/skins/${s.file}.webp`)} alt={`The control deck with the ${s.name} skin`} loading="lazy" decoding="async" width="1360" height="1000" />
+            <img class="shot" src={url(`shots/skins/${s.file}.webp`)} alt={`The control deck with the ${s.name} skin`} loading="lazy" decoding="async" width={s.width} height={s.height} />
             <figcaption><strong>{s.name}.</strong> {s.text}</figcaption>
           </figure>
         ))}

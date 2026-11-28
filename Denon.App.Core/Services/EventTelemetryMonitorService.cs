@@ -590,7 +590,7 @@ public sealed partial class EventTelemetryMonitorService : BackgroundService
         }
     }
 
-    /// <summary>Reads "3/4 lights on" from the Hue plugin's status ("192.168.1.16 • 3/4 lights on").</summary>
+    /// <summary>Reads "3/4 lights on" from the Hue plugin's status ("192.168.1.42 • 3/4 lights on").</summary>
     internal static bool TryReadLightsOn(string? status, out int on, out int total)
     {
         on = total = 0;

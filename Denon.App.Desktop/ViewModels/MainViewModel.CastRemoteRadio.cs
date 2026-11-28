@@ -939,7 +939,7 @@ public sealed partial class MainViewModel
             PlayerId: 1001,
             Model: "Denon AVR-X2400H",
             Version: "3.139.175",
-            IpAddress: "192.168.1.3",
+            IpAddress: "192.168.1.50",
             Network: "wired",
             LineOut: 0,
             Serial: "DEMO");
@@ -962,13 +962,10 @@ public sealed partial class MainViewModel
             VolumeExact: 42.0,
             ActiveStationAlias: StationPresets.FirstOrDefault()?.Alias);
 
-        ApplyStateSnapshot(new ReceiverStateSnapshot
-        {
-            IsConnected = true,
-            Status = demoStatus,
-            LastSuccessfulRefresh = DateTimeOffset.Now,
-            LastAttemptedRefresh = DateTimeOffset.Now,
-        });
+        // Kept in the store too: any later store change (HEOS groups, acoustics) raises the store's snapshot, and an
+        // empty store would show the demo receiver as OFFLINE.
+        _stateStore.UpdateStatus(demoStatus);
+        ApplyStateSnapshot(_stateStore.Snapshot);
 
         _hasLoadedAcousticsOnce = true;
         _freezeVuForScreenshots = true;
@@ -1037,7 +1034,7 @@ public sealed partial class MainViewModel
         // Populate Phone Remote QR + Local FLAC showcase
         UpdateRemoteQrFromRelay(new RelayStatusSnapshot(
             IsRunning: true,
-            EndpointBaseUrl: "http://192.168.1.31:18925",
+            EndpointBaseUrl: "http://192.168.1.60:18925",
             TranscodeMode: "FFmpeg MP3 320k",
             HasFfmpeg: true,
             FfmpegPath: "ffmpeg.exe",
@@ -1047,7 +1044,7 @@ public sealed partial class MainViewModel
             LastError: null));
         ApplyRelayStatus(new RelayStatusSnapshot(
             IsRunning: true,
-            EndpointBaseUrl: "http://192.168.1.31:18925",
+            EndpointBaseUrl: "http://192.168.1.60:18925",
             TranscodeMode: "FFmpeg MP3 320k",
             HasFfmpeg: true,
             FfmpegPath: "ffmpeg.exe",

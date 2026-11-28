@@ -105,9 +105,6 @@ Each one needs the real devices, and most change them or play media, so they wai
 
 - [ ] Code signing for the installer and exe: removes the SmartScreen warning and lets the in-app update check who
       made the installer, not only that it arrived intact. A signed SHA256SUMS needs a signing key too (#62).
-- [ ] Website and README screenshots (#73): `02-youtube-music` (the demo queue now starts with the promo video) and
-      `13-plugin-smart-tv` are stale; Health, Help, Appearance and Insights have none (Insights needs made-up data,
-      not the personal log). Needs the real app.
 
 ## Features (GitHub issues)
 
