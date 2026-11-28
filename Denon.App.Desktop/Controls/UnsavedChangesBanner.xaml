@@ -5,6 +5,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:skin="clr-namespace:Denon.App.Desktop.Infrastructure.Theming"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sdk="clr-namespace:Denon.App.PluginSdk.Wpf;assembly=Denon.App.PluginSdk.Wpf"
              x:Name="Root">
     <Border Background="{DynamicResource AccentAmberSubtleBgBrush}"
             BorderBrush="{DynamicResource AccentAmberBrush}"
@@ -23,7 +24,7 @@
                        FontSize="{DynamicResource FontSize05}"
                        TextWrapping="Wrap"
                        VerticalAlignment="Center"
-                       AutomationProperties.LiveSetting="Polite" />
+                       sdk:LiveRegion.Polite="True" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="{skin:Space 12,0,0,0}">
                 <Button Content="{Binding SaveLabel, ElementName=Root}"
                         Command="{Binding SaveSettingsCommand}"

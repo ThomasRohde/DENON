@@ -81,6 +81,10 @@ Each one needs the real devices, and most change them or play media, so they wai
       microphone (the mic opens and closes as the hints say, the gate and AGC on real TV audio, Hue beats).
 - [ ] Accessibility: Tab through the main window in Dark and Light and check the focus ring; Narrator reads the
       symbol buttons, the command palette and the unsaved-changes banner; YouTube duration badges read well in Light.
+      Then Tab through Settings, Scenes, Stations, Cast and the three plugin pages: Narrator reads each field and
+      symbol button by name and speaks the status lines when they change.
+- [ ] Look at the empty states (YouTube, Stations presets and Radio Explorer, the Cast jukebox) and a right-click
+      menu in a text box (Cut, Copy, Paste; disabled items grey) in Dark and Light and in each skin.
 - [ ] Uninstall with "Launch at Windows startup" on: the startup entry is gone. The next in-app update downloads,
       starts and shows notes without the download list.
 - [ ] Insights with the real event log on the installed app.
@@ -180,8 +184,6 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] Apple TV: test more apps (Netflix, TV 2 Play, YouTube) for titles and series/episode fields.
 
 **UI**
-- [ ] Settings, Scenes, Stations, Cast and the plugin pages have no screen-reader names yet (the main window has).
-- [ ] An empty state for the YouTube, Stations and Cast pages; full dark ContextMenu templates.
 - [ ] Channel logos: 16 of the 92 Danish cable channel names have no logo in tv-logos. Pin them with
       `ChannelLogoOverrides`; a UI to pin a logo is not built.
 - [ ] A station with a wrong or missing TuneIn match cannot set its own logo. Idea: a logo address per station and a

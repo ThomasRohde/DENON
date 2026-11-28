@@ -3,6 +3,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:skin="clr-namespace:Denon.App.Desktop.Infrastructure.Theming"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sdk="clr-namespace:Denon.App.PluginSdk.Wpf;assembly=Denon.App.PluginSdk.Wpf"
              xmlns:infra="clr-namespace:Denon.App.Desktop.Infrastructure"
              xmlns:controls="clr-namespace:Denon.App.Desktop.Controls">
     <Grid>
@@ -24,7 +25,7 @@
                             Style="{StaticResource ChipButton}"
                             infra:Chip.IsActive="{Binding AcousticsSubTab, Converter={StaticResource EqualityConverter}, ConverterParameter=Scenes}" />
 
-                    <Button Command="{Binding SetAcousticsSubTabCommand}"
+                    <Button AutomationProperties.Name="Automation Rules" Command="{Binding SetAcousticsSubTabCommand}"
                             CommandParameter="Automations"
                             Padding="{skin:Space 12,6}"
                             FontSize="{DynamicResource FontSize06}"
@@ -214,20 +215,20 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Name" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
+                                    <TextBox AutomationProperties.Name="Scene name" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Badge" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                                    <TextBox Text="{Binding Badge, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
+                                    <TextBox AutomationProperties.Name="Scene badge" Text="{Binding Badge, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="4">
                                     <TextBlock Text="Accent Hex" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                                    <TextBox Text="{Binding AccentHex, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" FontFamily="{DynamicResource MonoFont}" />
+                                    <TextBox AutomationProperties.Name="Scene accent color, hex" Text="{Binding AccentHex, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" FontFamily="{DynamicResource MonoFont}" />
                                 </StackPanel>
                             </Grid>
 
                             <TextBlock Text="Description" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                            <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" Margin="{skin:Space 0,0,0,8}" />
+                            <TextBox AutomationProperties.Name="Scene description" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" Margin="{skin:Space 0,0,0,8}" />
 
                             <Grid Margin="{skin:Space 0,0,0,8}">
                                 <Grid.ColumnDefinitions>
@@ -239,15 +240,15 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Input (TV/NET/BD)" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                                    <TextBox Text="{Binding InputSource, UpdateSourceTrigger=PropertyChanged}" Tag="Leave blank" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
+                                    <TextBox AutomationProperties.Name="Input source, TV, NET or BD" Text="{Binding InputSource, UpdateSourceTrigger=PropertyChanged}" Tag="Leave blank" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Sound Mode" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                                    <TextBox Text="{Binding SoundMode, UpdateSourceTrigger=PropertyChanged}" Tag="MOVIE / STEREO" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
+                                    <TextBox AutomationProperties.Name="Sound mode" Text="{Binding SoundMode, UpdateSourceTrigger=PropertyChanged}" Tag="MOVIE / STEREO" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="4">
                                     <TextBlock Text="Target Vol (0-98)" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                                    <TextBox Text="{Binding TargetVolumeText, UpdateSourceTrigger=PropertyChanged}" Tag="e.g. 42" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
+                                    <TextBox AutomationProperties.Name="Target volume, 0 to 98" Text="{Binding TargetVolumeText, UpdateSourceTrigger=PropertyChanged}" Tag="e.g. 42" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
                                 </StackPanel>
                             </Grid>
 
@@ -261,15 +262,15 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="DynVol (OFF/LIT/HEV)" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                                    <TextBox Text="{Binding DynamicVolume, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
+                                    <TextBox AutomationProperties.Name="Dynamic Volume, OFF, LIT or HEV" Text="{Binding DynamicVolume, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Dimmer (BRI/DIM/OFF)" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                                    <TextBox Text="{Binding Dimmer, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
+                                    <TextBox AutomationProperties.Name="Dimmer, BRI, DIM or OFF" Text="{Binding Dimmer, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="4">
                                     <TextBlock Text="DynEQ (ON/OFF)" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                                    <TextBox Text="{Binding DynamicEqChoice, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
+                                    <TextBox AutomationProperties.Name="Dynamic EQ, ON or OFF" Text="{Binding DynamicEqChoice, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
                                 </StackPanel>
                             </Grid>
 
@@ -283,15 +284,15 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Sub Trim (-12..12)" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                                    <TextBox Text="{Binding SubwooferTrimText, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
+                                    <TextBox AutomationProperties.Name="Subwoofer trim, -12 to 12" Text="{Binding SubwooferTrimText, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Dialog (-12..12)" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                                    <TextBox Text="{Binding DialogTrimText, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
+                                    <TextBox AutomationProperties.Name="Dialog level, -12 to 12" Text="{Binding DialogTrimText, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="4">
                                     <TextBlock Text="Sleep (min)" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                                    <TextBox Text="{Binding SleepTimerText, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
+                                    <TextBox AutomationProperties.Name="Sleep timer in minutes" Text="{Binding SleepTimerText, UpdateSourceTrigger=PropertyChanged}" Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize06}" />
                                 </StackPanel>
                             </Grid>
 
@@ -361,7 +362,7 @@
                             <CheckBox Content="Leave the HEOS group (when no players are chosen)" IsChecked="{Binding HeosUngroup}" Style="{StaticResource ToggleSwitchStyle}" Margin="{skin:Space 0,0,0,8}" />
 
                             <TextBlock Text="Optional Auto-Play Stream URL" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,3}" />
-                            <TextBox Text="{Binding StreamUrl, UpdateSourceTrigger=PropertyChanged}" Tag="Optional http:// stream URL..." Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize05}" FontFamily="{DynamicResource MonoFont}" Margin="{skin:Space 0,0,0,6}" />
+                            <TextBox AutomationProperties.Name="Auto-play stream URL" Text="{Binding StreamUrl, UpdateSourceTrigger=PropertyChanged}" Tag="Optional http:// stream URL..." Padding="{skin:Space 8,6}" FontSize="{DynamicResource FontSize05}" FontFamily="{DynamicResource MonoFont}" Margin="{skin:Space 0,0,0,6}" />
 
                             <CheckBox Content="Smooth gentle volume ramp" IsChecked="{Binding SmoothVolumeRamp}" Style="{StaticResource ToggleSwitchStyle}" />
                             <CheckBox Content="Power on AVR" IsChecked="{Binding PowerOn}" Style="{StaticResource ToggleSwitchStyle}" />
@@ -379,12 +380,12 @@
                                             <ColumnDefinition Width="{skin:Size 6}" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <ComboBox Grid.Column="0"
+                                        <ComboBox AutomationProperties.Name="Plugin action to add" Grid.Column="0"
                                                   ItemsSource="{Binding DataContext.AvailablePluginActions, RelativeSource={RelativeSource AncestorType=Window}}"
                                                   SelectedItem="{Binding DataContext.SelectedScenePluginAction, RelativeSource={RelativeSource AncestorType=Window}}"
                                                   DisplayMemberPath="FullLabel"
                                                   FontSize="{DynamicResource FontSize05}" />
-                                        <TextBox Grid.Column="2"
+                                        <TextBox AutomationProperties.Name="Delay before the step in milliseconds" Grid.Column="2"
                                                  Text="{Binding DataContext.SceneActionDelayMsText, RelativeSource={RelativeSource AncestorType=Window}, UpdateSourceTrigger=PropertyChanged}"
                                                  Padding="{skin:Space 6,5}"
                                                  FontSize="{DynamicResource FontSize04}"
@@ -430,7 +431,7 @@
                                                                        TextWrapping="Wrap"
                                                                        Margin="{skin:Space 0,0,0,3}"
                                                                        Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
-                                                            <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                                                            <TextBox AutomationProperties.Name="{Binding Name}" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
                                                                      Tag="{Binding PlaceholderText}"
                                                                      FontFamily="{DynamicResource MonoFont}"
                                                                      Padding="{skin:Space 7,4}"
@@ -448,7 +449,7 @@
                                                 <Border Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource Ink12Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 8,6}" Margin="{skin:Space 0,0,0,6}">
                                                     <StackPanel>
                                                         <DockPanel>
-                                                            <Button DockPanel.Dock="Right"
+                                                            <Button AutomationProperties.Name="{Binding DisplayName, StringFormat='Remove {0} from the scene'}" DockPanel.Dock="Right"
                                                                     Content="✕"
                                                                     Command="{Binding DataContext.RemovePluginActionFromSceneCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                     CommandParameter="{Binding}"
@@ -509,7 +510,7 @@
                                                                                    TextWrapping="Wrap"
                                                                                    Margin="{skin:Space 0,0,0,2}"
                                                                                    Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
-                                                                        <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                                                                        <TextBox AutomationProperties.Name="{Binding Name}" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
                                                                                  Tag="{Binding PlaceholderText}"
                                                                                  FontFamily="{DynamicResource MonoFont}"
                                                                                  Padding="{skin:Space 7,4}"
@@ -691,10 +692,10 @@
                                     <TextBlock Text="{Binding SubwooferTrimDisplay}" Style="{StaticResource OledMonoText}" FontSize="{DynamicResource FontSize11}" FontWeight="Bold" Margin="{skin:Space 2,3,0,0}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Content="-3" Command="{Binding StepSubwooferTrimCommand}" CommandParameter="-3" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,4,0}" />
-                                    <Button Content="-1" Command="{Binding StepSubwooferTrimCommand}" CommandParameter="-1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,4,0}" />
-                                    <Button Content="+1" Command="{Binding StepSubwooferTrimCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,4,0}" />
-                                    <Button Content="+3" Command="{Binding StepSubwooferTrimCommand}" CommandParameter="3" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" />
+                                    <Button AutomationProperties.Name="Subwoofer level down 3" Content="-3" Command="{Binding StepSubwooferTrimCommand}" CommandParameter="-3" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,4,0}" />
+                                    <Button AutomationProperties.Name="Subwoofer level down 1" Content="-1" Command="{Binding StepSubwooferTrimCommand}" CommandParameter="-1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,4,0}" />
+                                    <Button AutomationProperties.Name="Subwoofer level up 1" Content="+1" Command="{Binding StepSubwooferTrimCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,4,0}" />
+                                    <Button AutomationProperties.Name="Subwoofer level up 3" Content="+3" Command="{Binding StepSubwooferTrimCommand}" CommandParameter="3" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" />
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -716,10 +717,10 @@
                                     <TextBlock Text="{Binding DialogTrimDisplay}" Style="{StaticResource OledMonoText}" FontSize="{DynamicResource FontSize11}" FontWeight="Bold" Margin="{skin:Space 2,3,0,0}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Content="-3" Command="{Binding StepDialogTrimCommand}" CommandParameter="-3" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,4,0}" />
-                                    <Button Content="-1" Command="{Binding StepDialogTrimCommand}" CommandParameter="-1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,4,0}" />
-                                    <Button Content="+1" Command="{Binding StepDialogTrimCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,4,0}" />
-                                    <Button Content="+3" Command="{Binding StepDialogTrimCommand}" CommandParameter="3" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" />
+                                    <Button AutomationProperties.Name="Dialog level down 3" Content="-3" Command="{Binding StepDialogTrimCommand}" CommandParameter="-3" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,4,0}" />
+                                    <Button AutomationProperties.Name="Dialog level down 1" Content="-1" Command="{Binding StepDialogTrimCommand}" CommandParameter="-1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,4,0}" />
+                                    <Button AutomationProperties.Name="Dialog level up 1" Content="+1" Command="{Binding StepDialogTrimCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,4,0}" />
+                                    <Button AutomationProperties.Name="Dialog level up 3" Content="+3" Command="{Binding StepDialogTrimCommand}" CommandParameter="3" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,6}" FontSize="{DynamicResource FontSize04}" />
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -748,15 +749,15 @@
                                     <DockPanel Grid.Column="0">
                                         <TextBlock Text="{Binding BassDisplay, StringFormat='Bass {0}'}" FontSize="{DynamicResource FontSize05}" FontWeight="SemiBold" Foreground="{DynamicResource AccentAmberBrush}" VerticalAlignment="Center" />
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <Button Content="-1" Command="{Binding StepBassCommand}" CommandParameter="-1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,3,0}" />
-                                            <Button Content="+1" Command="{Binding StepBassCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" />
+                                            <Button AutomationProperties.Name="Bass down 1" Content="-1" Command="{Binding StepBassCommand}" CommandParameter="-1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,3,0}" />
+                                            <Button AutomationProperties.Name="Bass up 1" Content="+1" Command="{Binding StepBassCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" />
                                         </StackPanel>
                                     </DockPanel>
                                     <DockPanel Grid.Column="2">
                                         <TextBlock Text="{Binding TrebleDisplay, StringFormat='Treble {0}'}" FontSize="{DynamicResource FontSize05}" FontWeight="SemiBold" Foreground="{DynamicResource AccentCyanBrightBrush}" VerticalAlignment="Center" />
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <Button Content="-1" Command="{Binding StepTrebleCommand}" CommandParameter="-1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,3,0}" />
-                                            <Button Content="+1" Command="{Binding StepTrebleCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" />
+                                            <Button AutomationProperties.Name="Treble down 1" Content="-1" Command="{Binding StepTrebleCommand}" CommandParameter="-1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,3,0}" />
+                                            <Button AutomationProperties.Name="Treble up 1" Content="+1" Command="{Binding StepTrebleCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" />
                                         </StackPanel>
                                     </DockPanel>
                                 </Grid>
@@ -805,7 +806,7 @@
                                     <Border Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource Ink11Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius05}" Padding="{skin:Space 12}" Margin="{skin:Space 0,0,0,8}">
                                         <DockPanel>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <CheckBox IsChecked="{Binding Enabled}" Style="{StaticResource ToggleSwitchStyle}" Margin="{skin:Space 0,0,8,0}" ToolTip="Switch this automation on or off (saved at once)" />
+                                                <CheckBox AutomationProperties.Name="{Binding Name, StringFormat='Automation {0} on'}" IsChecked="{Binding Enabled}" Style="{StaticResource ToggleSwitchStyle}" Margin="{skin:Space 0,0,8,0}" ToolTip="Switch this automation on or off (saved at once)" />
                                                 <Button Content="Run now"
                                                         Command="{Binding DataContext.RunAutomationNowCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}"
@@ -878,7 +879,7 @@
                                   FontSize="{DynamicResource FontSize04}" VerticalAlignment="Center" Margin="{skin:Space 0,0,16,0}"
                                   ToolTip="Never raise the volume, only lower it when a source is louder than you like it" />
                         <TextBlock Text="On" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="{skin:Space 0,0,8,0}" />
-                        <CheckBox IsChecked="{Binding VolumeMemoryEnabled}" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
+                        <CheckBox AutomationProperties.Name="Volume memory on" IsChecked="{Binding VolumeMemoryEnabled}" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
                                   ToolTip="Set the learned volume when the source changes (it keeps learning when off)" />
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center">
@@ -902,10 +903,10 @@
                                     <Border Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource Ink11Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius04}" Padding="{skin:Space 12,8}" Margin="{skin:Space 0,0,0,6}">
                                         <DockPanel>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Button Content="−1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,4,0}"
+                                                <Button AutomationProperties.Name="{Binding Label, StringFormat='One step quieter for {0}'}" Content="−1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,4,0}"
                                                         Command="{Binding DataContext.StepLearnedVolumeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding Key, StringFormat='{}{0}|-1'}" ToolTip="One step quieter for this source" />
-                                                <Button Content="+1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,8,0}"
+                                                <Button AutomationProperties.Name="{Binding Label, StringFormat='One step louder for {0}'}" Content="+1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,8,0}"
                                                         Command="{Binding DataContext.StepLearnedVolumeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding Key, StringFormat='{}{0}|1'}" ToolTip="One step louder for this source" />
                                                 <Button Content="Forget" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,4}" FontSize="{DynamicResource FontSize03}"
@@ -992,7 +993,7 @@
 
                 <StackPanel Grid.Row="2">
                     <TextBlock Text="{Binding SetupStatusText}" FontSize="{DynamicResource FontSize05}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,0,0,8}"
-                               AutomationProperties.LiveSetting="Polite" />
+                               sdk:LiveRegion.Polite="True" />
                     <Border Background="{DynamicResource AccentAmberSubtleBgBrush}" BorderBrush="{DynamicResource AccentAmberBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius04}" Padding="{skin:Space 12,8}" Margin="{skin:Space 0,0,0,8}"
                             Visibility="{Binding HasSetupNotice, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="{Binding SetupNoticeText}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource AccentAmberTextBrush}" TextWrapping="Wrap" />
