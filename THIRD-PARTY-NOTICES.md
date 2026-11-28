@@ -10,7 +10,7 @@ the list.
 
 | Package | Version | Copyright | License |
 | --- | --- | --- | --- |
-| .NET runtime, Microsoft.Extensions.Hosting and its Microsoft.Extensions dependencies (https://dot.net/) | 10.0 | .NET Foundation and Contributors; Microsoft Corporation | MIT |
+| .NET runtime, Microsoft.Extensions.Hosting and its Microsoft.Extensions dependencies, System.Security.Cryptography.ProtectedData (https://dot.net/) | 10.0 | .NET Foundation and Contributors; Microsoft Corporation | MIT |
 | BouncyCastle.Cryptography (https://www.bouncycastle.org/csharp/), in the Philips Hue plugin | 2.7.0 | Copyright (c) 2000-2026 The Legion of the Bouncy Castle Inc. | MIT |
 | NAudio (https://github.com/naudio/NAudio) | 3.3.0 | Copyright (c) 2026 Mark Heath & Contributors | MIT |
 | QRCoder (https://github.com/Shane32/QRCoder) | 1.9.0 | Copyright (c) 2013-2025 Raffael Herrmann; Copyright (c) 2024-2025 Shane Krueger | MIT |

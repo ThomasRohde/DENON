@@ -1,3 +1,5 @@
+using Denon.App.PluginSdk;
+
 namespace Denon.Plugin.PhilipsHue.Models;
 
 public enum HueMusicSyncMode
@@ -34,8 +36,12 @@ public sealed class HuePluginConfig
 
     public string BridgeId { get; set; } = string.Empty;
 
+    /// <summary>The bridge application key (the "username" from pairing). Saved encrypted.</summary>
+    [PluginSecret]
     public string ApplicationKey { get; set; } = string.Empty;
 
+    /// <summary>The Entertainment DTLS pre-shared key. Saved encrypted.</summary>
+    [PluginSecret]
     public string ClientKey { get; set; } = string.Empty;
 
     public bool UseHttps { get; set; } = true;

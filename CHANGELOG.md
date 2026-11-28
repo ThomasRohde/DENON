@@ -4,6 +4,24 @@ All notable changes to **Denon Desktop** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- **Tokens and keys are saved encrypted** (#63). The app uses Windows DPAPI for the current Windows user: only you,
+  on this PC, can read them. An encrypted value starts with `dpapi:v1:`. This covers the MCP token, the Phone
+  Remote owner, guest and webhook tokens (`settings.json`), the Home Assistant access token and webhook id, the
+  Philips Hue application key and Entertainment client key, and the LG TV client key (`plugins\data\<id>\config.json`).
+- **Nobody pairs again.** The first start after the update encrypts the saved tokens and keys and saves them again.
+  It also encrypts the tokens in the old `settings.json.bak` and `settings.json.corrupt-*` copies, and new copies
+  never hold a plain token.
+- A token copied from another PC or Windows user cannot be decrypted: the app makes a new one (pair the phone remote
+  and MCP clients again), and a plugin asks you to pair again.
+
+### Added
+- **Plugin SDK 2.3.0:** `[PluginSecret]` marks a string property of a plugin config. The host saves it encrypted and
+  loads it as plain text, also in lists of objects. `IPluginStorage.Secrets` (`IPluginSecrets`: `Protect`,
+  `Unprotect`, `IsProtected`) is there for a plugin's own files. A plugin built for SDK 2.3 needs this app version.
+
 ## [2.10.37] - 2026-11-28
 
 ### Added

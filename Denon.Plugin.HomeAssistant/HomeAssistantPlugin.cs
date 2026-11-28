@@ -15,8 +15,12 @@ public sealed class HomeAssistantConfig
 {
     public string BaseUrl { get; set; } = "http://homeassistant.local:8123";
 
+    /// <summary>The long-lived access token. Saved encrypted.</summary>
+    [PluginSecret]
     public string AccessToken { get; set; } = string.Empty;
 
+    /// <summary>The Home Assistant webhook id: anyone who knows it can start the automation, so it is saved encrypted.</summary>
+    [PluginSecret]
     public string WebhookId { get; set; } = string.Empty;
 
     public bool DemoMode { get; set; }

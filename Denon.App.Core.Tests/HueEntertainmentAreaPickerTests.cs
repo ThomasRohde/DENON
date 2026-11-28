@@ -135,6 +135,8 @@ public sealed class HueEntertainmentAreaPickerTests
 
         public string PluginDataDirectory => Path.GetTempPath();
 
+        public IPluginSecrets Secrets => Denon.App.Core.Infrastructure.DpapiSecretProtector.Instance;
+
         public Task<T> LoadConfigAsync<T>(Func<T> defaultFactory, CancellationToken cancellationToken = default)
             where T : class => Task.FromResult(config as T ?? defaultFactory());
 

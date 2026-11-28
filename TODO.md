@@ -79,14 +79,15 @@ Each one needs the real devices, and most change them or play media, so they wai
       a tool turned off on the Brain page disappears from the client's list after Save & Apply.
 - [ ] #77 iPhone: switch the "arrive home" Shortcut to the webhook token (Cast & Remote → WEBHOOK TOKEN), and check
       it still runs; with LAN only on, it works on the home Wi-Fi and gets 403 over mobile data with a VPN.
+- [ ] #63 first start after the update that encrypts: the receiver, Hue (also Music Sync), the LG TV and Home
+      Assistant still connect; the phone remote and an MCP client still work with the old tokens; `settings.json`,
+      `settings.json.bak` and `plugins\data\*\config.json` show `dpapi:v1:` values and no plain token.
 
 ## Decisions
 
 - [ ] Should the Phone Remote's `/api/volume` (and so a Shortcut that calls it) use the safe-volume cap
       (`MaxSafeVolume`, 65)? MCP agents and automations are capped; the remote is not, because it is the owner at the
       couch.
-- [ ] #63 (encrypt keys and tokens on disk): convert the saved keys once, or pair every device again? Do it with #78
-      as one Plugin SDK update.
 - [ ] LG TV actions `tv.button`, `tv.launch_app`, `tv.type_text` and `tv.open_url` work but are not listed in
       `GetActions` (the `tv_computer` MCP tool covers them). List them or not?
 - [ ] User theme files (JSON tokens, validated on import; no loose XAML)?
@@ -108,7 +109,7 @@ Each one needs the real devices, and most change them or play media, so they wai
 
 - [ ] #78: shared plugin foundation: SDK WPF theming and skin helpers, a parameter form on the Plugins page for
       actions that need input, and shared DNS-SD and session logging for the external plugins.
-- [ ] #63: encrypt tokens, pairing keys and private keys at rest with Windows DPAPI (see Decisions).
+- [ ] #63 rest: the Apple TV plugin saves its HAP credentials (with the `ltsk` private key) with `[PluginSecret]`.
 - [ ] #79 rest: artwork on the Apple TV and HomePod dashboard cards, and `includeImage` on their now-playing actions.
 - [ ] #75 follow-ups: Zone 2 volume, source and mute and the group actions in the command palette (it has Zone 2 power
       only); pickers in the scene editor for the Zone 2 source and the group (a source list, the HEOS players as
