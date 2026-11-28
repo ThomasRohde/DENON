@@ -50,6 +50,16 @@ Auto-detect receiver IP & model name, configure LAN relay / FFmpeg / Cinema A/V 
 
 ![Settings & Shortcut Editor](docs/screenshots/06-settings-shortcuts.png)
 
+### Insights: Your Watching & Listening
+Watch and listen time, your weekly rhythm, volume habits and who controls the room, as charts in your browser. The page comes from a small server inside the app that only this PC can open. The picture shows made-up data.
+
+![Insights](docs/screenshots/07-insights.png)
+
+### Appearance: Themes & Skins
+Follow Windows, Dark or Light, and the Default, Hi-Fi, Compact or Large skin. Any skin works with any theme, and both change at once. The picture shows the Hi-Fi skin.
+
+![Appearance](docs/screenshots/08-appearance.png)
+
 ---
 
 ## Key Features

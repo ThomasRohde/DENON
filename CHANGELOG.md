@@ -6,13 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Screenshot mode shows Insights and Appearance** (#73). `--all-pages` also writes `15-insights.png` (the Insights
+  page, drawn in a hidden WebView2 window at the main window's size) and `16-appearance.png` (Settings with the
+  Hi-Fi skin). Insights reads 60 days of made-up events that screenshot mode writes to its temporary data folder,
+  never your own event log.
+
 ### Changed
+- **New website and README screenshots** (#73) for every page, in Dark and Light, and for the skins. The site tour
+  now also has Health and Help, and the Appearance and Insights guides have a picture.
+- In screenshot mode the built-in Hue, LG TV and Home Assistant plugins start in their demo mode, so their pages
+  show made-up lights, a TV and entities. The demo receiver and relay use neutral LAN addresses, and so do the
+  example addresses in the Hue and LG TV setup fields.
 - **The external plugins share their discovery and session code** (#78). The Apple TV, HomePod and Chromecast
   plugins now build on `external-plugins/Shared`: one DNS-SD browser (with unicast queries to known devices when
   multicast is dropped) and one watch/listen session log, with their own tests in `Denon.Plugin.Shared.Tests` (run
   by CI). They also use the SDK WPF helpers instead of copies, and the Apple TV keys are marked `[PluginSecret]`
   (#63). This takes effect with the next plugin releases, which need Denon Desktop 2.10.39 or later.
 - The plugin release workflows and `install.ps1` refuse a build that bundles `Denon.App.PluginSdk.Wpf.dll`.
+
+### Fixed
+- **Screenshot mode showed the demo receiver as OFFLINE.** The demo state now goes into the receiver state store
+  too, so a later store change (HEOS groups, acoustics) no longer replaces it with an empty, offline state.
 
 ## [2.10.39] - 2026-11-28
 

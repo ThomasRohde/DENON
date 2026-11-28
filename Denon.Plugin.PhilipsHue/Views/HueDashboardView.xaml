@@ -106,7 +106,7 @@
                         <StackPanel>
                             <WrapPanel VerticalAlignment="Center">
                                 <TextBlock Text="BRIDGE IP" Style="{StaticResource HueSectionLabel}" VerticalAlignment="Center" Margin="{skin:Space 0,0,10,6}" />
-                                <TextBox Text="{Binding BridgeIpInput, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource HueTextBox}" Tag="192.168.1.16" Width="{skin:Size 152}" Margin="{skin:Space 0,0,8,6}" ToolTip="Local LAN IP of your Philips Hue Bridge (e.g. 192.168.1.42)" />
+                                <TextBox Text="{Binding BridgeIpInput, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource HueTextBox}" Tag="192.168.1.42" Width="{skin:Size 152}" Margin="{skin:Space 0,0,8,6}" ToolTip="Local LAN IP of your Philips Hue Bridge (e.g. 192.168.1.42)" />
                                 <Button Content="Auto-Discover" Command="{Binding DiscoverBridgeCommand}" Style="{StaticResource HueButton}" Padding="{skin:Space 10,6}" Margin="{skin:Space 0,0,6,6}" />
                                 <Button Content="Press Bridge Button &amp; Pair" Command="{Binding StartPairingCommand}" Style="{StaticResource HuePrimaryButton}" Padding="{skin:Space 11,6}" Margin="{skin:Space 0,0,6,6}" />
                                 <Button Content="Cancel" Command="{Binding CancelPairingCommand}" Style="{StaticResource HueButton}" Padding="{skin:Space 10,6}" Visibility="{Binding IsPairing, Converter={StaticResource HueBoolToVis}}" Margin="{skin:Space 0,0,6,6}" />

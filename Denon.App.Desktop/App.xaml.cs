@@ -117,6 +117,16 @@ public partial class App : System.Windows.Application
         }
 
         AppDataPaths.EnsureCreated();
+        if (isScreenshotMode)
+        {
+            // The built-in plugins start in their demo mode: made-up lights, TV and entities, never the user's own.
+            foreach (var pluginId in new[] { "philips-hue", "smart-tv", "home-assistant" })
+            {
+                var pluginDir = AppDataPaths.GetPluginDataDirectory(pluginId);
+                System.IO.Directory.CreateDirectory(pluginDir);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(pluginDir, "config.json"), "{\"DemoMode\":true}");
+            }
+        }
 
         try
         {
@@ -309,6 +319,12 @@ public partial class App : System.Windows.Application
                 // --all-pages: also the pages the README does not show (checks a theme on every page).
                 var allPages = e.Args.Any(a => string.Equals(a, "--all-pages", StringComparison.OrdinalIgnoreCase));
                 await CaptureScreenshotsAsync(window, vm, captureDir!, allPages);
+                if (allPages)
+                {
+                    var root = window.Content as System.Windows.FrameworkElement ?? window;
+                    await CaptureInsightsAsync(_host.Services.GetRequiredService<InsightsServer>(), captureDir!,
+                        Math.Max(1, (int)Math.Round(root.ActualWidth)), Math.Max(1, (int)Math.Round(root.ActualHeight)));
+                }
 
                 // --capture-splash: the splash screen as 00-splash.png.
                 if (e.Args.Contains("--capture-splash", StringComparer.OrdinalIgnoreCase))
@@ -586,22 +602,92 @@ public partial class App : System.Windows.Application
                 vm.StationsSubTab = stationsTab;
             }
 
-            window.UpdateLayout();
-            await Task.Delay(320);
-            window.UpdateLayout();
+            await SaveWindowAsync(window, System.IO.Path.Combine(outputDir, fileName));
+        }
 
-            var root = window.Content as System.Windows.FrameworkElement ?? window;
-            var width = Math.Max(1, (int)Math.Round(root.ActualWidth));
-            var height = Math.Max(1, (int)Math.Round(root.ActualHeight));
+        if (allPages)
+        {
+            // Appearance: the Settings page with the Hi-Fi skin, so the APPEARANCE card shows a choice.
+            // Clicked as a user does, so the card marks the choice.
+            var skin = vm.SkinOptions.First(o => o.Id == ThemeManager.CurrentSkin.Id);
+            vm.ActiveSection = "Settings";
+            vm.SetSkinCommand.Execute(vm.SkinOptions.First(o => o.Id == "hifi"));
+            await Task.Delay(400);
+            await SaveWindowAsync(window, System.IO.Path.Combine(outputDir, "16-appearance.png"));
+            vm.SetSkinCommand.Execute(skin);
+        }
+    }
 
-            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-            rtb.Render(root);
+    private static async Task SaveWindowAsync(MainWindow window, string path)
+    {
+        window.UpdateLayout();
+        await Task.Delay(320);
+        window.UpdateLayout();
 
-            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
-            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+        var root = window.Content as System.Windows.FrameworkElement ?? window;
+        var width = Math.Max(1, (int)Math.Round(root.ActualWidth));
+        var height = Math.Max(1, (int)Math.Round(root.ActualHeight));
 
-            await using var fs = System.IO.File.Create(System.IO.Path.Combine(outputDir, fileName));
-            encoder.Save(fs);
+        var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        rtb.Render(root);
+
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+
+        await using var fs = System.IO.File.Create(path);
+        encoder.Save(fs);
+    }
+
+    /// <summary>
+    /// The Insights page as 15-insights.png, at the main window's size. It reads made-up events
+    /// (<see cref="ShowcaseInsightsData"/>) from the temporary data folder, never the user's own event log.
+    /// </summary>
+    private static async Task CaptureInsightsAsync(InsightsServer server, string outputDir, int width, int height)
+    {
+        ShowcaseInsightsData.Write(AppDataPaths.EventsLogsDirectory, DateTimeOffset.Now);
+        var url = await server.StartAsync();
+
+        var webView = new Microsoft.Web.WebView2.Wpf.WebView2();
+        var host = new Window
+        {
+            Width = width,
+            Height = height,
+            WindowStyle = WindowStyle.None,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            Left = -32000,
+            Top = -32000,
+            Content = webView,
+        };
+        host.Show();
+        try
+        {
+            var userDataDir = System.IO.Path.Combine(AppDataPaths.RootDirectory, "webview2");
+            System.IO.Directory.CreateDirectory(userDataDir);
+            var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(userDataFolder: userDataDir);
+            await webView.EnsureCoreWebView2Async(env);
+            var core = webView.CoreWebView2;
+
+            // CSS pixels = image pixels, as the other screenshots (96 DPI), whatever the monitor's scale.
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride",
+                $"{{\"width\":{width},\"height\":{height},\"deviceScaleFactor\":1,\"mobile\":false}}");
+
+            var loaded = new TaskCompletionSource();
+            core.NavigationCompleted += (_, _) => loaded.TrySetResult();
+            core.Navigate(url);
+            await loaded.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            await Task.Delay(4000); // The page fetches the report and draws its charts.
+
+            var result = await core.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", "{\"format\":\"png\"}");
+            using var doc = System.Text.Json.JsonDocument.Parse(result);
+            var png = Convert.FromBase64String(doc.RootElement.GetProperty("data").GetString() ?? string.Empty);
+            await System.IO.File.WriteAllBytesAsync(System.IO.Path.Combine(outputDir, "15-insights.png"), png);
+        }
+        finally
+        {
+            webView.Dispose();
+            host.Close();
         }
     }
 

@@ -80,10 +80,25 @@ can bind to it by name.
 ## Checking without a screen
 
 Screenshot mode: `--capture-screenshots <dir>` with `--theme <id>`, `--skin <id>`, `--switch-theme <id>` and
-`--switch-skin <id>` (start with Dark and Default, then switch live with the window open) and `--all-pages`.
+`--switch-skin <id>` (start with Dark and Default, then switch live with the window open) and `--all-pages`
+(every page and plugin page, plus `15-insights.png` with made-up events and `16-appearance.png` with the Hi-Fi skin).
 A start in a theme or skin and a live switch to it give the same pixels; only the clock and the animated
 "now playing" bars differ. `--fit` sizes the window as a first start does (and writes `fit.txt`), and
 `--capture-splash` adds the splash screen as `00-splash.png`.
+
+The website and README pictures come from screenshot mode, never from your own app (it uses an empty temporary data
+folder, a demo receiver and the built-in plugins in demo mode):
+
+- Website, `site/public/shots/dark` and `light`: `--all-pages --fit --capture-splash`, and the same with
+  `--theme light`. Save each PNG as WebP (quality about 88) under the same name. Update the size in
+  `site/src/components/Shot.astro` when the fitted height changes.
+- Skins, `site/public/shots/skins`: `--skin hifi --fit`, `--skin hifi --theme light --fit`,
+  `--skin compact --theme light --fit` and `--skin large --fit`; take `01-control-deck.png`. The sizes are in
+  `site/src/pages/index.astro`.
+- README, `docs/screenshots` (1360 × 920): `--all-pages` without `--fit`; `01` to `06` keep their names,
+  `15-insights.png` becomes `07-insights.png` and `16-appearance.png` becomes `08-appearance.png`.
+
+The fitted size depends on the monitor. Look at every picture before you commit it.
 
 ## Window size and skins
 
