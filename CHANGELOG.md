@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   never hold a plain token.
 - A token copied from another PC or Windows user cannot be decrypted: the app makes a new one (pair the phone remote
   and MCP clients again), and a plugin asks you to pair again.
+- Settings → Import of a saved `settings.json` (not an export) reads its encrypted tokens. A token from another PC
+  or user keeps the current one.
 
 ### Added
 - **Plugin SDK 2.3.0:** `[PluginSecret]` marks a string property of a plugin config. The host saves it encrypted and

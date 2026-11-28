@@ -192,6 +192,29 @@ public sealed class SecretProtectionTests : IDisposable
         Assert.Equal(settings.Remote.GuestToken, reopened.Remote.GuestToken);
     }
 
+    [Fact]
+    public async Task Importing_a_saved_settings_file_decrypts_its_tokens()
+    {
+        await WritePlainSettingsAsync(SettingsPath);
+        var first = new AppSettingsStore(NewLog(), SettingsPath);
+        await first.InitializeAsync();
+        var savedFile = File.ReadAllText(SettingsPath);
+        Assert.Contains(DpapiSecretProtector.Prefix, savedFile);
+
+        var other = new AppSettingsStore(NewLog(), Path.Combine(_tempDir, "other", "settings.json"));
+        await other.InitializeAsync();
+        var keptGuest = other.Current.Remote.GuestToken;
+        var node = JsonNode.Parse(savedFile)!;
+        node["remote"]!["guestToken"] = "dpapi:v1:AAAA";
+        var imported = await other.ImportJsonAsync(node.ToJsonString());
+
+        Assert.Equal(Bearer, imported.Mcp.BearerToken);
+        Assert.Equal(Owner, imported.Remote.OwnerToken);
+        Assert.Equal(Webhook, imported.Remote.WebhookToken);
+        Assert.Equal(keptGuest, imported.Remote.GuestToken);
+        AssertNoPlainToken(Path.Combine(_tempDir, "other", "settings.json"));
+    }
+
     // ---- Plugin config.json -------------------------------------------------------------------------------
 
     private sealed class FakeDevice

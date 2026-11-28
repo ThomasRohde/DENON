@@ -250,6 +250,14 @@ public sealed class AppSettingsStore
         var parsed = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions)
             ?? throw new InvalidOperationException("Imported JSON did not contain valid settings.");
 
+        // A settings.json file (not an export) holds encrypted tokens: decrypt them. A token this user cannot decrypt
+        // becomes empty, so the current one is kept below.
+        var (_, unreadableTokens) = DecryptTokens(parsed);
+        if (unreadableTokens > 0)
+        {
+            _logStore.Warning($"{unreadableTokens} imported token(s) could not be decrypted (saved by another Windows user or PC). The current tokens are kept.");
+        }
+
         // Preserve existing local secrets if the imported export redacted them.
         var existing = _current;
         parsed.Mcp ??= new McpServerSettings();
