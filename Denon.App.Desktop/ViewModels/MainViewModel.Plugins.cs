@@ -348,7 +348,7 @@ public sealed partial class MainViewModel
         // A form belongs to the plugin it was opened for: close it when another plugin is shown or its action is gone.
         if (ActivePluginActionForm is { } form &&
             (!string.Equals(_pluginActionFormPluginId, SelectedPlugin?.Id, StringComparison.OrdinalIgnoreCase) ||
-             SelectedPlugin?.Actions.Any(a => string.Equals(a.ActionId, form.Action.ActionId, StringComparison.Ordinal)) != true))
+             SelectedPlugin?.Actions.Any(a => string.Equals(a.ActionId, form.Action.ActionId, StringComparison.OrdinalIgnoreCase)) != true))
         {
             ActivePluginActionForm = null;
         }
