@@ -155,12 +155,8 @@ Each one needs the real devices, and most change them or play media, so they wai
       closes the gate.
 
 **Audio tags**
-- [ ] Sort a dropped folder by disc and track number from the tags (today: by file path, which is right for
-      "01 - Title" names).
-- [ ] .ogg/.opus (Vorbis comments in Ogg pages), .wav (LIST INFO or an `id3 ` chunk), .wma (ASF) and raw .aac (no
-      duration) give no tags yet.
-- [ ] An MP3 duration from a Xing/Info header includes the encoder delay and padding (~50 ms). Subtract them with the
-      LAME tag if gapless timing is ever needed.
+- [ ] Not read yet: APEv2 tags (some .aac and .mp3 rips), covers in the WMA Metadata Library object, Ogg FLAC
+      (.oga). A raw .aac length counts the encoder's priming frame (about 23 ms at 44.1 kHz); ADTS has no delay field.
 
 **Telemetry and Insights**
 - [ ] The app's own crash recovery (`EventTelemetryMonitorService.FromJson`) reads every JSON number as a double

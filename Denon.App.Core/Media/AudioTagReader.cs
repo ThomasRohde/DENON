@@ -5,9 +5,11 @@ using System.Text;
 namespace Denon.App.Core.Media;
 
 /// <summary>
-/// Reads title, artist, album, track number, duration and cover art from FLAC, MP3 and M4A/MP4 files, with no
-/// third-party library. It reads only the header region: the FLAC metadata blocks, the ID3v2 tag and the first MPEG
-/// frame (plus the ID3v1 tag at the end), or the MP4 <c>moov</c> box. It seeks past the audio data.
+/// Reads title, artist, album, track and disc number, duration and cover art from FLAC, MP3, M4A/MP4, Ogg Vorbis,
+/// Opus, WAV, WMA and raw AAC files, with no third-party library. It reads only the header region: the FLAC metadata
+/// blocks, the ID3v2 tag and the first MPEG frame (plus the ID3v1 tag at the end), the MP4 <c>moov</c> box, the Ogg
+/// header pages and the last page, the WAV chunk headers, or the ASF header object. It seeks past the audio data.
+/// Raw AAC is the exception: it has no header with the length, so its ADTS frames are counted (see ReadAdtsDuration).
 /// It never throws: a bad, truncated or unknown file gives null fields, and the fields read before a bad part stay.
 /// </summary>
 public static partial class AudioTagReader
@@ -45,7 +47,7 @@ public static partial class AudioTagReader
 
     /// <summary>
     /// Reads the tags from a seekable stream. The format comes from the first bytes; <paramref name="extension"/>
-    /// (".mp3") helps only for an MP3 file that has no ID3v2 tag and does not start with an MPEG frame.
+    /// (".mp3", ".aac") helps only for an MP3 or AAC file that has no ID3v2 tag and does not start with a frame.
     /// </summary>
     public static AudioTags Read(Stream stream, bool includeCoverArt = true, string? extension = null)
     {
@@ -102,6 +104,39 @@ public static partial class AudioTagReader
         if (!hasId3v2 && head.Length >= 8 && head.AsSpan(4, 4).SequenceEqual("ftyp"u8))
         {
             ReadMp4(stream, tags);
+            return;
+        }
+
+        if (!hasId3v2)
+        {
+            if (head.AsSpan().StartsWith("OggS"u8))
+            {
+                ReadOgg(stream, tags);
+                return;
+            }
+
+            if (head.Length >= 12 && head.AsSpan(8, 4).SequenceEqual("WAVE"u8)
+                && (head.AsSpan().StartsWith("RIFF"u8) || head.AsSpan().StartsWith("RF64"u8) || head.AsSpan().StartsWith("BW64"u8)))
+            {
+                ReadWav(stream, isRf64: !head.AsSpan().StartsWith("RIFF"u8), tags);
+                return;
+            }
+
+            if (head.Length >= 12)
+            {
+                stream.Position = 0;
+                if (IsAsf(ReadUpTo(stream, 16)))
+                {
+                    ReadAsf(stream, tags);
+                    return;
+                }
+            }
+        }
+
+        if (StartsWithAdts(head) || string.Equals(extension, ".aac", StringComparison.OrdinalIgnoreCase))
+        {
+            var adtsEnd = ReadId3v1(stream, tags) ? stream.Length - 128 : stream.Length;
+            ReadAdtsDuration(stream, audioStart, adtsEnd, tags);
             return;
         }
 
@@ -232,6 +267,7 @@ public static partial class AudioTagReader
         private string? _albumArtist;
         private string? _album;
         private int? _trackNumber;
+        private int? _discNumber;
         private TimeSpan? _duration;
         private AudioCoverArt? _coverArt;
         private bool _coverIsFront;
@@ -255,6 +291,18 @@ public static partial class AudioTagReader
                 _trackNumber ??= value;
             }
         }
+
+        public void OfferDiscNumber(string? value) => _discNumber ??= ParseTrackNumber(value);
+
+        public void OfferDiscNumber(int value)
+        {
+            if (value > 0)
+            {
+                _discNumber ??= value;
+            }
+        }
+
+        public bool HasDuration => _duration is not null;
 
         public void OfferDuration(TimeSpan? value)
         {
@@ -287,6 +335,6 @@ public static partial class AudioTagReader
         }
 
         public AudioTags Build() =>
-            new(_title, _artist ?? _albumArtist, _album, _trackNumber, _duration, _coverArt);
+            new(_title, _artist ?? _albumArtist, _album, _trackNumber, _discNumber, _duration, _coverArt);
     }
 }

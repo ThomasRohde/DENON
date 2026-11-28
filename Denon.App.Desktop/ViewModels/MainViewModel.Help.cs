@@ -655,7 +655,8 @@ public sealed partial class MainViewModel
                 "Add the Phone Remote page to the phone home screen for quick access.",
                 "PC Audio Cast sends silence while nothing plays, so HEOS keeps the stream open.",
                 "MP3 casting needs FFmpeg. PCM 16-bit WAV works without it.",
-                "The jukebox plays .flac, .wav, .mp3, .m4a, .aac, .ogg and .opus files.",
+                "The jukebox plays .flac, .wav, .mp3, .m4a, .aac, .ogg, .opus and .wma files.",
+                "A dropped folder plays in disc and track order from the tags. Without track numbers it plays in file-name order.",
             ],
             troubleshooting:
             [

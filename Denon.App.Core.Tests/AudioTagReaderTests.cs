@@ -5,7 +5,7 @@ using Xunit;
 namespace Denon.App.Core.Tests;
 
 /// <summary>
-/// The audio tag reader (FLAC, MP3, M4A) with small files built in code: the tags, the duration, the cover art,
+/// The audio tag reader (FLAC, MP3, M4A; the other formats are in <see cref="AudioTagReaderFormatTests"/>) with small files built in code: the tags, the duration, the cover art,
 /// and cut-off or damaged files (null fields, never an exception).
 /// </summary>
 public sealed class AudioTagReaderTests
@@ -21,7 +21,7 @@ public sealed class AudioTagReaderTests
             Ascii("fLaC"),
             FlacBlock(0, last: false, StreamInfo(44100, 44100L * 183)),
             FlacBlock(4, last: false, VorbisComments(
-                "TITLE=Ørsted Sang", "artist=Test Artist", "ALBUM=Test Album", "TRACKNUMBER=3/12", "ALBUMARTIST=Other")),
+                "TITLE=Ørsted Sang", "artist=Test Artist", "ALBUM=Test Album", "TRACKNUMBER=3/12", "ALBUMARTIST=Other", "DISCNUMBER=2")),
             FlacBlock(1, last: false, new byte[16]), // PADDING
             FlacBlock(6, last: false, FlacPicture(4, "image/jpeg", Jpeg)), // back cover first
             FlacBlock(6, last: true, FlacPicture(3, "image/png", Png)), // front cover
@@ -38,6 +38,7 @@ public sealed class AudioTagReaderTests
         Assert.Equal("Test Artist", tags.Artist);
         Assert.Equal("Test Album", tags.Album);
         Assert.Equal(3, tags.TrackNumber);
+        Assert.Equal(2, tags.DiscNumber);
         Assert.Equal(TimeSpan.FromSeconds(183), tags.Duration);
         Assert.NotNull(tags.CoverArt);
         Assert.Equal("image/png", tags.CoverArt.MimeType);
@@ -107,6 +108,7 @@ public sealed class AudioTagReaderTests
             Id3Frame23("TPE1", Utf16Text("Ünicode Artist")),
             Id3Frame23("TALB", Latin1Text("V23 Album")),
             Id3Frame23("TRCK", Latin1Text("7/10")),
+            Id3Frame23("TPOS", Latin1Text("1/2")),
             Id3Frame23("APIC", Concat([0], Ascii("image/jpeg"), [0, 3], Ascii("cover"), [0], Jpeg)),
             new byte[64])), // padding
         XingFrame(2000),
@@ -134,6 +136,7 @@ public sealed class AudioTagReaderTests
         Assert.Equal("Ünicode Artist", tags.Artist);
         Assert.Equal("V23 Album", tags.Album);
         Assert.Equal(7, tags.TrackNumber);
+        Assert.Equal(1, tags.DiscNumber);
         Assert.Equal(2000 * 1152 / 44100.0, tags.Duration!.Value.TotalSeconds, precision: 3);
         Assert.NotNull(tags.CoverArt);
         Assert.Equal("image/jpeg", tags.CoverArt.MimeType);
@@ -319,6 +322,7 @@ public sealed class AudioTagReaderTests
             Box("aART", DataBox(1, Utf8("Album Artist"))),
             Box("©alb", album),
             Box("trkn", DataBox(0, [0, 0, 0, 4, 0, 10, 0, 0])),
+            Box("disk", DataBox(0, [0, 0, 0, 2, 0, 3])),
             Box("covr", DataBox(13, Jpeg)));
         var meta = fullBoxMeta ? Box("meta", Be32(0), hdlr, ilst) : Box("meta", hdlr, ilst);
         var moov = Box("moov", mvhd, Box("trak", new byte[40]), Box("udta", meta));
@@ -342,6 +346,7 @@ public sealed class AudioTagReaderTests
         Assert.Equal("Album Artist", tags.Artist); // no ©ART: the album artist
         Assert.Equal("Mp4 Album", tags.Album);
         Assert.Equal(4, tags.TrackNumber);
+        Assert.Equal(2, tags.DiscNumber);
         Assert.Equal(TimeSpan.FromSeconds(185.5), tags.Duration);
         Assert.NotNull(tags.CoverArt);
         Assert.Equal("image/jpeg", tags.CoverArt.MimeType);
@@ -383,6 +388,7 @@ public sealed class AudioTagReaderTests
 
         Assert.Equal("Mp4 Titel æøå", tags.Title);
         Assert.Equal(4, tags.TrackNumber);
+        Assert.Equal(2, tags.DiscNumber);
         Assert.Equal(TimeSpan.FromSeconds(185.5), tags.Duration);
         Assert.Null(tags.CoverArt);
     }
@@ -456,6 +462,7 @@ public sealed class AudioTagReaderTests
     public void UnknownFormat_GivesNoFields()
     {
         Assert.Equal(AudioTags.Empty, AudioTagReader.Read(new MemoryStream(Ascii("OggS and some more bytes")), extension: ".ogg"));
+        Assert.Equal(AudioTags.Empty, AudioTagReader.Read(new MemoryStream(Ascii("RIFF....AVI LIST")), extension: ".wav"));
         Assert.Equal(AudioTags.Empty, Read([]));
     }
 
