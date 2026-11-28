@@ -82,10 +82,9 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] #63 after the update that encrypts (the receiver, Hue, the LG TV and an MCP client were checked on
       2026-11-28): the phone remote still pairs with the old owner token, Hue Music Sync starts its DTLS stream (the
       client key), and Home Assistant connects with its token (no Home Assistant was set up on the test PC).
-- [ ] #63 and #78, after the Apple TV, HomePod and Chromecast plugin releases with Plugin SDK 2.3: each loads and
-      connects; the Apple TV needs no new pairing and its `config.json` shows `dpapi:v1:` for `credentials`;
-      discovery still finds the Apple TV, both HomePods and the Chromecast; a watch session of more than 15 s shows in
-      Insights for each; the three pages look as before in Dark and Light.
+- [ ] #78 plugins on SDK 2.3 (Apple TV 0.7.0, HomePod 0.4.0, Chromecast 0.8.0; loading, connecting, discovery and the
+      encrypted Apple TV key were checked on 2026-11-28): a watch session of more than 15 s shows in Insights for
+      each, and the three pages look as before in Dark and Light.
 - [ ] #78 Plugins page: run an action with input from its form (for example Chromecast `set_volume` with a level), a
       wrong value shows the message, and Cancel closes the form. The Hue, LG TV and Home Assistant pages look as before
       in Dark and Light and in each skin.
