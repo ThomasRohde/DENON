@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using Xunit;
+using Denon.App.PluginSdk.Wpf;
 
 namespace Denon.Plugin.AppleTv.Tests;
 

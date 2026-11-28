@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Denon.Plugin.HomePod\Denon.Plugin.HomePod.csproj" />
     <ProjectReference Include="..\..\Denon.App.PluginSdk\Denon.App.PluginSdk.csproj" />
+    <ProjectReference Include="..\..\Denon.App.PluginSdk.Wpf\Denon.App.PluginSdk.Wpf.csproj" />
   </ItemGroup>
 
 </Project>

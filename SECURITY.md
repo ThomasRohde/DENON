@@ -108,8 +108,9 @@ the same PC can read them. An encrypted value starts with `dpapi:v1:`.
 - `%LocalAppData%\DenonDesktop\settings.json`: the MCP token, the Phone Remote owner and guest tokens and the
   webhook token. The `.bak` copy and each `.corrupt-*` copy get the same encryption.
 - `plugins\data\<id>\config.json`: the plugin keys. Home Assistant: the access token and the webhook id. Philips
-  Hue: the application key and the Entertainment client key. LG TV: the client key. A plugin marks a key with
-  `[PluginSecret]`, and the host encrypts it.
+  Hue: the application key and the Entertainment client key. LG TV: the client key. Apple TV (from its release
+  with Plugin SDK 2.3): the HAP credentials with the Ed25519 private key. A plugin marks a key with
+  `[PluginSecret]`, and the host encrypts it. The Apple TV probe tool encrypts its own pairings file too.
 - A token or key saved as plain text by an older version is encrypted the first time the app loads it. Nobody has
   to pair again.
 - A value that cannot be decrypted (the file came from another PC or user) is dropped. The app makes new MCP and

@@ -14,4 +14,9 @@
     <ProjectReference Include="..\..\Denon.App.PluginSdk\Denon.App.PluginSdk.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Windows DPAPI for the pairings file (it holds the HAP private keys). -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+  </ItemGroup>
+
 </Project>

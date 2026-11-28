@@ -72,8 +72,8 @@ Copy the setup from an external plugin, for example
 - `<Private>false</Private>` and `<ExcludeAssets>runtime</ExcludeAssets>` make the SDK reference compile-only.
   `Denon.App.PluginSdk.dll` must not be in the plugin's output. The host shares its own SDK assembly with every
   plugin, so `IDenonPlugin` and the other SDK types are the same types in the host and in the plugin.
-  `install.ps1` and the release workflows stop with an error when the output contains `Denon.App.PluginSdk.dll`.
-  `Denon.App.PluginSdk.Wpf.dll` must not be in the output either: the app ships it and shares its copy.
+  `install.ps1` and the release workflows stop with an error when the output contains `Denon.App.PluginSdk.dll` or
+  `Denon.App.PluginSdk.Wpf.dll` (the app ships the WPF helpers and shares its copy too).
 - The plugin's version is `<Version>` in the project file. The real plugins read it into the manifest:
   `typeof(ChromecastPlugin).Assembly.GetName().Version?.ToString(3)`.
 - An external plugin is not part of `DenonDesktop.slnx`. Give it its own `.slnx` with the SDK, the plugin and its
@@ -343,8 +343,25 @@ Rules for a page built in code:
       .Token(TextElement.FontSizeProperty, HostTypography.FontSize11);
   ```
 
-The HomePod plugin compiles in the Apple TV plugin's `HostTheme.cs` and `HostSkin.cs` with `<Compile Include=...
-Link=...>`, so the code exists once in the repository.
+### Code the external plugins share
+
+`external-plugins/Shared` holds code that the Apple TV, HomePod and Chromecast plugins share. A plugin imports it
+with `<Import Project="..\Shared\Denon.Plugin.Shared.props" />`. The files are compiled into each plugin (internal
+types, no extra DLL), so each plugin release carries the version it was built with.
+`external-plugins/Denon.Plugin.Shared.Tests` tests them.
+
+- `Discovery/DnsSdBrowser.cs`: one DNS-SD browser. `BrowseAsync(serviceTypes, duration, unicastHosts, ct)` sends a
+  PTR query to the mDNS group on each private IPv4 interface, three times, and also straight to each host in
+  `unicastHosts` on port 5353 (the unicast fallback, for a network that drops multicast). It reads PTR, SRV, TXT and
+  A records and gives `DnsSdService` records. Pass `isLanAddress` to change which addresses count as the LAN.
+- `Sessions/WatchSessionLog.cs`: one watch/listen session log for the host's `media` stream (`session.started`,
+  `session.ended`, an optional app-run summary). It holds the rules: the 15 s dwell from the first play, play time
+  only while playing, a 10 minute pause ends a session, a late title joins the open session, and an optional
+  standby grace period. Each plugin keeps a small adapter (`CastWatchLog`, `AppleTvWatchLog`, `HomePodListenLog`)
+  that maps its device state to a `WatchState` and names its payload keys in a `WatchSessionKind`.
+
+The HomePod plugin also compiles in the Apple TV plugin's `Protocol` and `Discovery` folders with
+`<Compile Include=... Link=...>`, so that code exists once in the repository.
 
 ## Audio-reactive plugins
 

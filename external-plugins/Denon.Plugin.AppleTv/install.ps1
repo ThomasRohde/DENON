@@ -16,6 +16,7 @@ dotnet publish $project -c $Configuration -o $out --nologo
 if ($LASTEXITCODE -ne 0) { throw "Build failed." }
 # The app loads its own SDK; a plugin with its own copy would not load.
 if (Test-Path (Join-Path $out "Denon.App.PluginSdk.dll")) { throw "The build contains Denon.App.PluginSdk.dll; it must not." }
+if (Test-Path (Join-Path $out "Denon.App.PluginSdk.Wpf.dll")) { throw "The build contains Denon.App.PluginSdk.Wpf.dll; it must not." }
 
 $target = Join-Path $env:LOCALAPPDATA "DenonDesktop\plugins\external\AppleTv"
 if (Test-Path $target) { Remove-Item $target -Recurse -Force }

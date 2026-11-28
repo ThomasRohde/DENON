@@ -1,5 +1,7 @@
 <Solution>
   <Project Path="../Denon.App.PluginSdk/Denon.App.PluginSdk.csproj" />
+  <Project Path="../Denon.App.PluginSdk.Wpf/Denon.App.PluginSdk.Wpf.csproj" />
+  <Project Path="Denon.Plugin.Shared.Tests/Denon.Plugin.Shared.Tests.csproj" />
   <Project Path="Denon.Plugin.AppleTv/Denon.Plugin.AppleTv.csproj" />
   <Project Path="Denon.Plugin.AppleTv.Tests/Denon.Plugin.AppleTv.Tests.csproj" />
   <Project Path="Denon.Plugin.AppleTv.Probe/Denon.Plugin.AppleTv.Probe.csproj" />

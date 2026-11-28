@@ -4,7 +4,13 @@ Released separately from Denon Desktop with tags `homepod-vX.Y.Z`.
 
 ## [Unreleased]
 
+Needs Denon Desktop **2.10.39** or later (Plugin SDK 2.3). An older Denon Desktop does not load it and says why.
+
 ### Changed
+- **Shared plugin code** (#78): DNS-SD discovery and the listening sessions now use the code the external plugins
+  share (`external-plugins/Shared`), and the page uses the SDK's theme and skin helpers (`Denon.App.PluginSdk.Wpf`)
+  instead of the Apple TV plugin's copies. Discovery, sessions and the page work as before. A pause now counts from
+  the moment the HomePod paused (it counted from the last check before).
 - **BouncyCastle 2.7.0** (#72), the same version as the Hue plugin in Denon Desktop (it was 2.5.1). The package
   versions now come from the repository's `Directory.Packages.props`.
 

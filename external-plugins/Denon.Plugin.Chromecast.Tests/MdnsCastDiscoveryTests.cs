@@ -2,6 +2,7 @@ using System.IO;
 using System.Net;
 using System.Text;
 using Denon.Plugin.Chromecast.Cast;
+using Denon.Plugin.Shared.Discovery;
 using Xunit;
 
 namespace Denon.Plugin.Chromecast.Tests;
@@ -80,7 +81,7 @@ public sealed class MdnsCastDiscoveryTests
         var data = DnsPacket.Name("a.bc.local").Concat(new byte[] { 0xEE }).ToArray();
         var pos = 0;
 
-        Assert.Equal("a.bc.local", MdnsCastDiscovery.ReadName(data, ref pos));
+        Assert.Equal("a.bc.local", DnsSdBrowser.ReadName(data, ref pos));
         Assert.Equal(data.Length - 1, pos);
     }
 
@@ -90,7 +91,7 @@ public sealed class MdnsCastDiscoveryTests
         byte[] data = [5, .. "local"u8, 0, 3, .. "abc"u8, 0xC0, 0x00, 0xEE];
         var pos = 7;
 
-        Assert.Equal("abc.local", MdnsCastDiscovery.ReadName(data, ref pos));
+        Assert.Equal("abc.local", DnsSdBrowser.ReadName(data, ref pos));
         Assert.Equal(13, pos);
     }
 
@@ -100,7 +101,7 @@ public sealed class MdnsCastDiscoveryTests
         byte[] data = [0xC0, 0x00];
         var pos = 0;
 
-        Assert.Equal(string.Empty, MdnsCastDiscovery.ReadName(data, ref pos));
+        Assert.Equal(string.Empty, DnsSdBrowser.ReadName(data, ref pos));
         Assert.Equal(2, pos);
     }
 
@@ -113,7 +114,7 @@ public sealed class MdnsCastDiscoveryTests
         byte[] data = [lengthByte, (byte)'a', (byte)'b', 0];
         var pos = 0;
 
-        Assert.Throws<InvalidDataException>(() => MdnsCastDiscovery.ReadName(data, ref pos));
+        Assert.Throws<InvalidDataException>(() => DnsSdBrowser.ReadName(data, ref pos));
     }
 
     [Fact]
@@ -123,11 +124,11 @@ public sealed class MdnsCastDiscoveryTests
             .Answer(DnsPacket.Name(Service), 12, DnsPacket.Name(Instance))
             .Answer([0x41, (byte)'x', 0], 16, DnsPacket.Txt("id=other"))
             .Build();
-        var records = new MdnsCastDiscovery.RecordSet();
+        var records = MdnsCastDiscovery.NewRecordSet();
 
-        MdnsCastDiscovery.ParsePacket(packet, Sender, records);
+        DnsSdBrowser.ParsePacket(packet, Sender, records);
 
-        Assert.Contains(Instance, records.Instances); // Read before the bad name.
+        Assert.True(records.Instances.ContainsKey(Instance)); // Read before the bad name.
         Assert.Empty(records.Texts);
     }
 
@@ -144,8 +145,8 @@ public sealed class MdnsCastDiscoveryTests
             .Answer(DnsPacket.Name(Instance), 33, DnsPacket.Srv(8009, Target))
             .Build();
 
-        var records = new MdnsCastDiscovery.RecordSet();
-        MdnsCastDiscovery.ParsePacket(packet[..Math.Min(length, packet.Length)], Sender, records);
+        var records = MdnsCastDiscovery.NewRecordSet();
+        DnsSdBrowser.ParsePacket(packet[..Math.Min(length, packet.Length)], Sender, records);
 
         Assert.Empty(records.Services);
     }
@@ -158,8 +159,8 @@ public sealed class MdnsCastDiscoveryTests
             .Build();
         packet[^(DnsPacket.Name(Instance).Length + 1)] = 0xFF; // Low byte of the PTR's data length.
 
-        var records = new MdnsCastDiscovery.RecordSet();
-        MdnsCastDiscovery.ParsePacket(packet, Sender, records);
+        var records = MdnsCastDiscovery.NewRecordSet();
+        DnsSdBrowser.ParsePacket(packet, Sender, records);
 
         Assert.Empty(records.Instances);
     }
@@ -200,19 +201,19 @@ public sealed class MdnsCastDiscoveryTests
     [Fact]
     public void BuildPtrQuery_writes_one_ptr_question()
     {
-        var query = MdnsCastDiscovery.BuildPtrQuery(Service);
+        var query = DnsSdBrowser.BuildPtrQuery([Service]);
 
         Assert.Equal(new byte[] { 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0 }, query[..12]);
         var pos = 12;
-        Assert.Equal(Service, MdnsCastDiscovery.ReadName(query, ref pos));
+        Assert.Equal(Service, DnsSdBrowser.ReadName(query, ref pos));
         Assert.Equal(new byte[] { 0, 12, 0, 1 }, query[pos..]);
     }
 
     private static IReadOnlyList<DiscoveredCastDevice> Parse(byte[] packet)
     {
-        var records = new MdnsCastDiscovery.RecordSet();
-        MdnsCastDiscovery.ParsePacket(packet, Sender, records);
-        return records.Build();
+        var records = MdnsCastDiscovery.NewRecordSet();
+        DnsSdBrowser.ParsePacket(packet, Sender, records);
+        return MdnsCastDiscovery.ToCastDevices(records.Build());
     }
 
     /// <summary>Builds a DNS response with answer records only.</summary>

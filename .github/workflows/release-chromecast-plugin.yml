@@ -46,6 +46,8 @@ jobs:
         run: |
           dotnet test external-plugins/Denon.Plugin.Chromecast.Tests/Denon.Plugin.Chromecast.Tests.csproj -c Release --nologo
           if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
+          dotnet test external-plugins/Denon.Plugin.Shared.Tests/Denon.Plugin.Shared.Tests.csproj -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { throw "Shared plugin code tests failed." }
 
       - name: Publish plugin
         shell: pwsh
@@ -54,6 +56,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Publish failed." }
           if (Test-Path .\plugin-out\Chromecast\Denon.App.PluginSdk.dll) {
             throw "The SDK must not ship with the plugin (the host provides it)."
+          }
+          if (Test-Path .\plugin-out\Chromecast\Denon.App.PluginSdk.Wpf.dll) {
+            throw "The SDK WPF helpers must not ship with the plugin (the host provides them)."
           }
           Copy-Item "$env:PLUGIN_DIR/README.md", "$env:PLUGIN_DIR/CHANGELOG.md", .\LICENSE .\plugin-out\Chromecast\
           Get-ChildItem .\plugin-out\Chromecast | Format-Table Name, Length -AutoSize

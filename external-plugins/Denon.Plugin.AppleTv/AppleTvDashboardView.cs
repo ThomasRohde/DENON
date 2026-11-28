@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using Denon.Plugin.AppleTv.Protocol.Companion;
 using Denon.Plugin.AppleTv.Protocol.Mrp;
+using Denon.App.PluginSdk.Wpf;
 
 namespace Denon.Plugin.AppleTv;
 

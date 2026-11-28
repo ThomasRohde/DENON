@@ -79,9 +79,13 @@ Each one needs the real devices, and most change them or play media, so they wai
       a tool turned off on the Brain page disappears from the client's list after Save & Apply.
 - [ ] #77 iPhone: switch the "arrive home" Shortcut to the webhook token (Cast & Remote → WEBHOOK TOKEN), and check
       it still runs; with LAN only on, it works on the home Wi-Fi and gets 403 over mobile data with a VPN.
-- [ ] #63 first start after the update that encrypts: the receiver, Hue (also Music Sync), the LG TV and Home
-      Assistant still connect; the phone remote and an MCP client still work with the old tokens; `settings.json`,
-      `settings.json.bak` and `plugins\data\*\config.json` show `dpapi:v1:` values and no plain token.
+- [ ] #63 after the update that encrypts (the receiver, Hue, the LG TV and an MCP client were checked on
+      2026-11-28): the phone remote still pairs with the old owner token, Hue Music Sync starts its DTLS stream (the
+      client key), and Home Assistant connects with its token (no Home Assistant was set up on the test PC).
+- [ ] #63 and #78, after the Apple TV, HomePod and Chromecast plugin releases with Plugin SDK 2.3: each loads and
+      connects; the Apple TV needs no new pairing and its `config.json` shows `dpapi:v1:` for `credentials`;
+      discovery still finds the Apple TV, both HomePods and the Chromecast; a watch session of more than 15 s shows in
+      Insights for each; the three pages look as before in Dark and Light.
 - [ ] #78 Plugins page: run an action with input from its form (for example Chromecast `set_volume` with a level), a
       wrong value shows the message, and Cancel closes the form. The Hue, LG TV and Home Assistant pages look as before
       in Dark and Light and in each skin.
@@ -100,8 +104,9 @@ Each one needs the real devices, and most change them or play media, so they wai
 
 ## Releases
 
-- [ ] Apple TV, HomePod and Chromecast plugins: the #49, #59 and #70 follow-ups are on master but not released
-      (release only when you ask).
+- [ ] Apple TV, HomePod and Chromecast plugins: the #49, #59 and #70 follow-ups and the Plugin SDK 2.3 move (#63
+      encrypted Apple TV keys, #78 shared discovery, session log and theme helpers) are on master but not released
+      (release only when you ask). These releases need Denon Desktop 2.10.39 or later.
 - [ ] Code signing for the installer and exe: removes the SmartScreen warning and lets the in-app update check who
       made the installer, not only that it arrived intact. A signed SHA256SUMS needs a signing key too (#62).
 - [ ] Website and README screenshots (#73): `02-youtube-music` (the demo queue now starts with the promo video) and
@@ -110,9 +115,7 @@ Each one needs the real devices, and most change them or play media, so they wai
 
 ## Features (GitHub issues)
 
-- [ ] #78 rest: the Apple TV, HomePod and Chromecast plugins move to the SDK WPF helpers, one shared DNS-SD
-      discovery (with unicast fallback) and one shared watch/listen session log.
-- [ ] #63 rest: the Apple TV plugin saves its HAP credentials (with the `ltsk` private key) with `[PluginSecret]`.
+
 - [ ] #79 rest: artwork on the Apple TV and HomePod dashboard cards, and `includeImage` on their now-playing actions.
 - [ ] #75 follow-ups: Zone 2 volume, source and mute and the group actions in the command palette (it has Zone 2 power
       only); pickers in the scene editor for the Zone 2 source and the group (a source list, the HEOS players as

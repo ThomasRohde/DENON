@@ -1,4 +1,5 @@
 using System.Net;
+using Denon.Plugin.Shared.Discovery;
 
 namespace Denon.Plugin.AppleTv.Discovery;
 
@@ -39,9 +40,9 @@ internal sealed record AppleDevice(
     AppleDeviceKind Kind,
     string? OsVersion,
     string? DeviceId,
-    IReadOnlyList<MdnsService> Services)
+    IReadOnlyList<DnsSdService> Services)
 {
-    public MdnsService? Service(string type) =>
+    public DnsSdService? Service(string type) =>
         Services.FirstOrDefault(s => s.Type.Equals(type, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Companion link is there: pairing, power, keys and apps are possible (milestone 1).</summary>
@@ -58,12 +59,12 @@ internal static class AppleDeviceDiscovery
         IReadOnlyList<IPAddress>? unicastHosts,
         CancellationToken cancellationToken)
     {
-        var services = await MdnsBrowser.BrowseAsync(AppleServiceTypes.All, duration, unicastHosts, cancellationToken);
+        var services = await DnsSdBrowser.BrowseAsync(AppleServiceTypes.All, duration, unicastHosts, cancellationToken);
         return Group(services);
     }
 
     /// <summary>Groups services by address and reads name, model, OS version and device id from their TXT records.</summary>
-    internal static IReadOnlyList<AppleDevice> Group(IEnumerable<MdnsService> services)
+    internal static IReadOnlyList<AppleDevice> Group(IEnumerable<DnsSdService> services)
     {
         var devices = new List<AppleDevice>();
         foreach (var group in services.Where(s => s.Address is not null).GroupBy(s => s.Address!.ToString()))
@@ -96,7 +97,7 @@ internal static class AppleDeviceDiscovery
         return devices.OrderBy(d => d.Kind == AppleDeviceKind.AppleTv ? 0 : 1).ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private static string NameFrom(IReadOnlyList<MdnsService> services)
+    private static string NameFrom(IReadOnlyList<DnsSdService> services)
     {
         foreach (var type in new[] { AppleServiceTypes.AirPlay, AppleServiceTypes.Companion, AppleServiceTypes.MediaRemote, AppleServiceTypes.DeviceInfo })
         {

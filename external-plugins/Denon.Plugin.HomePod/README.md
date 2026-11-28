@@ -25,8 +25,9 @@ encrypts the AirPlay 2 control connection, and the plugin opens the remote-contr
 Media Remote Protocol) — the same channel the Apple TV plugin uses for now playing. Nothing is stored: each
 connection pairs again. The plugin reconnects by itself (after 5 s, doubling to 1 minute).
 
-The protocol code (HAP, AirPlay 2, MRP, DNS-SD) is the Apple TV plugin's: this project compiles it in from
-`../Denon.Plugin.AppleTv/Protocol` and `../Denon.Plugin.AppleTv/Discovery`, so it exists once in the repository.
+The protocol code (HAP, AirPlay 2, MRP, Apple device grouping) is the Apple TV plugin's: this project compiles it in
+from `../Denon.Plugin.AppleTv/Protocol` and `../Denon.Plugin.AppleTv/Discovery`. The DNS-SD browser and the session
+log come from `../Shared`, as for the other external plugins. So each exists once in the repository.
 
 ## Install and use
 

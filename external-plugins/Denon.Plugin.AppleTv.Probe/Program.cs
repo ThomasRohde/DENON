@@ -214,7 +214,7 @@ static async Task<int> PairAsync(string host, string name, string? pinFile)
     ProbeStore.Save(host, new ProbeStore.Entry(credentials.ToString(), identity, port, DateTimeOffset.Now));
     Console.WriteLine($"Paired. {credentials.ToSafeString()}");
     Console.WriteLine("Apple TV signature (M6): verified");
-    Console.WriteLine($"Credentials saved to {ProbeStore.FilePath} (private key: keep this file private).");
+    Console.WriteLine($"Credentials saved to {ProbeStore.FilePath} (encrypted for this Windows user).");
 
     // Prove the credentials: pair-verify + encrypted session + a read-only request.
     await using var client = await CompanionClient.ConnectAsync(host, port, credentials, identity, cts.Token);
@@ -403,16 +403,45 @@ internal static class ProbeStore
 
     public static Entry? Load(string host) => ReadAll().GetValueOrDefault(host);
 
+    // The whole file is encrypted with Windows DPAPI for the current user, like the plugin's keys in Denon Desktop.
+    private const string Prefix = "dpapi:v1:";
+    private static readonly byte[] Entropy = System.Text.Encoding.UTF8.GetBytes("Denon Desktop appletv-probe v1");
+
     public static void Save(string host, Entry entry)
     {
         var all = ReadAll();
         all[host] = entry;
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
+        var json = System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
+        var cipher = System.Security.Cryptography.ProtectedData.Protect(json, Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+        File.WriteAllText(FilePath, Prefix + Convert.ToBase64String(cipher));
     }
 
-    private static Dictionary<string, Entry> ReadAll() =>
-        File.Exists(FilePath)
-            ? JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(FilePath)) ?? []
-            : [];
+    /// <summary>The saved pairings. A file from an older probe (plain JSON) is read as it is and encrypted on the next save.</summary>
+    private static Dictionary<string, Entry> ReadAll()
+    {
+        if (!File.Exists(FilePath))
+        {
+            return [];
+        }
+
+        try
+        {
+            var text = File.ReadAllText(FilePath);
+            if (text.StartsWith(Prefix, StringComparison.Ordinal))
+            {
+                var plain = System.Security.Cryptography.ProtectedData.Unprotect(
+                    Convert.FromBase64String(text[Prefix.Length..]), Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+                text = System.Text.Encoding.UTF8.GetString(plain);
+            }
+
+            return JsonSerializer.Deserialize<Dictionary<string, Entry>>(text) ?? [];
+        }
+        catch (Exception ex) when (ex is FormatException or System.Security.Cryptography.CryptographicException or JsonException)
+        {
+            // Damaged, or encrypted by another Windows user or PC: start with no pairings (pair again).
+            Console.Error.WriteLine($"Could not read {FilePath} ({ex.GetType().Name}); starting with no pairings. Pair again.");
+            return [];
+        }
+    }
 }

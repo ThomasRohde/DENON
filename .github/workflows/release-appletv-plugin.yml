@@ -46,6 +46,8 @@ jobs:
         run: |
           dotnet test external-plugins/Denon.Plugin.AppleTv.Tests/Denon.Plugin.AppleTv.Tests.csproj -c Release --nologo
           if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
+          dotnet test external-plugins/Denon.Plugin.Shared.Tests/Denon.Plugin.Shared.Tests.csproj -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { throw "Shared plugin code tests failed." }
 
       - name: Publish plugin
         shell: pwsh
@@ -54,6 +56,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Publish failed." }
           if (Test-Path .\plugin-out\AppleTv\Denon.App.PluginSdk.dll) {
             throw "The SDK must not ship with the plugin (the host provides it)."
+          }
+          if (Test-Path .\plugin-out\AppleTv\Denon.App.PluginSdk.Wpf.dll) {
+            throw "The SDK WPF helpers must not ship with the plugin (the host provides them)."
           }
           if (-not (Test-Path .\plugin-out\AppleTv\BouncyCastle.Cryptography.dll)) {
             throw "BouncyCastle.Cryptography.dll is missing (Ed25519, X25519, SRP group)."

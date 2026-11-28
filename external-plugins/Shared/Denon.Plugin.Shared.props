@@ -1,0 +1,13 @@
+<Project>
+
+  <!--
+    Code shared by the external plugins (Apple TV, HomePod, Chromecast) and their tests: DNS-SD discovery and the
+    watch/listen session log. It is compiled into each plugin (internal types, no extra DLL), so each plugin release
+    carries the version it was built with. Import this file from a plugin project.
+  -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Discovery\**\*.cs" Link="Shared\Discovery\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)Sessions\**\*.cs" Link="Shared\Sessions\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
