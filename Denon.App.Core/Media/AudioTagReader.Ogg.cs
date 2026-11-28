@@ -5,7 +5,8 @@ namespace Denon.App.Core.Media;
 /// <summary>
 /// Ogg Vorbis and Ogg Opus: the first two packets of the first logical stream (the identification header and the
 /// Vorbis comments, with a METADATA_BLOCK_PICTURE cover), and the duration from the granule position of the
-/// stream's last page (Opus: less the pre-skip, at 48 kHz).
+/// stream's last page (Opus: less the pre-skip, at 48 kHz). The comment packet is read one comment at a time across
+/// its pages, so a cover that is not wanted (or too large) is skipped by a seek and the comments after it are read.
 /// </summary>
 public static partial class AudioTagReader
 {
@@ -13,6 +14,9 @@ public static partial class AudioTagReader
 
     /// <summary>An Ogg page is at most 27 + 255 + 255 × 255 bytes; the last page lies within this many bytes of the end.</summary>
     private const int OggTailBytes = 65307 + OggPageHeaderLength;
+
+    /// <summary>The longest base64 cover comment that is read: a cover of <see cref="MaxCoverArtBytes"/> and its FLAC picture fields.</summary>
+    private const long MaxOggPictureCommentBytes = (MaxCoverArtBytes + MaxTextBytes) / 3 * 4;
 
     /// <summary>One Ogg page header: the granule position, the stream serial number, where the body starts and its lacing values.</summary>
     private readonly record struct OggPage(long Granule, uint Serial, bool IsFirst, long BodyStart, byte[] Lacing)
@@ -24,16 +28,14 @@ public static partial class AudioTagReader
 
     private static void ReadOgg(Stream stream, TagBuilder tags)
     {
-        // A cover in the comments can be large. Without the cover, text past this size is not read.
-        var commentLimit = tags.IncludeCoverArt ? (MaxCoverArtBytes / 3 * 4) + MaxTextBytes : 1024 * 1024;
-        var packets = ReadOggHeaderPackets(stream, commentLimit, out var serial);
-        if (packets.Count == 0)
+        var packets = OggPacketReader.Open(stream);
+        if (packets is null)
         {
             return;
         }
 
-        var head = packets[0];
-        long? preSkip;
+        var head = packets.Read(64);
+        long preSkip;
         int sampleRate;
         ReadOnlySpan<byte> commentMagic;
         if (head.Length >= 19 && head.AsSpan().StartsWith("OpusHead"u8))
@@ -44,7 +46,7 @@ public static partial class AudioTagReader
         }
         else if (head.Length >= 16 && head[0] == 1 && head.AsSpan(1, 6).SequenceEqual("vorbis"u8))
         {
-            preSkip = null;
+            preSkip = 0;
             sampleRate = (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(head.AsSpan(12, 4)), int.MaxValue);
             commentMagic = "\u0003vorbis"u8;
         }
@@ -53,88 +55,62 @@ public static partial class AudioTagReader
             return; // another codec (Ogg FLAC, Speex, Theora)
         }
 
-        if (packets.Count > 1 && packets[1].AsSpan().StartsWith(commentMagic))
+        if (packets.NextPacket() && packets.Read(commentMagic.Length).AsSpan().SequenceEqual(commentMagic))
         {
-            ParseVorbisComments(packets[1].AsSpan(commentMagic.Length), tags);
+            ReadOggComments(packets, tags);
         }
 
-        var granule = ReadOggLastGranule(stream, serial);
-        if (granule is { } last && sampleRate > 0)
+        if (ReadOggLastGranule(stream, packets.Serial) is { } last && sampleRate > 0 && last > preSkip)
         {
-            var samples = last - (preSkip ?? 0);
-            if (samples > 0)
-            {
-                tags.OfferDuration(Seconds(samples / (double)sampleRate));
-            }
+            tags.OfferDuration(Seconds((last - preSkip) / (double)sampleRate));
         }
     }
 
-    /// <summary>
-    /// The first two packets of the first stream. A packet longer than <paramref name="packetLimit"/> is cut there.
-    /// Pages of other streams in the file are skipped.
-    /// </summary>
-    private static List<byte[]> ReadOggHeaderPackets(Stream stream, int packetLimit, out uint serial)
+    /// <summary>The Vorbis comment fields after the packet's magic: vendor, count, then each comment with its length.</summary>
+    private static void ReadOggComments(OggPacketReader packet, TagBuilder tags)
     {
-        serial = 0;
-        var packets = new List<byte[]>(2);
-        var current = new MemoryStream();
-        var hasSerial = false;
-        var position = 0L;
-        for (var pageIndex = 0; pageIndex < 4096 && packets.Count < 2; pageIndex++)
+        if (!packet.TryReadLe32(out var vendorLength) || !packet.Skip(vendorLength) || !packet.TryReadLe32(out var count))
         {
-            if (!TryReadOggPage(stream, position, out var page))
+            return;
+        }
+
+        for (uint i = 0; i < count; i++)
+        {
+            if (!packet.TryReadLe32(out var length))
             {
-                break;
+                return;
             }
 
-            position = page.End;
-            if (!hasSerial)
+            // The key decides whether the value is read: "METADATA_BLOCK_PICTURE=" is the longest key that is used.
+            var prefix = packet.Read(Math.Min(length, 32));
+            if (prefix.Length < Math.Min(length, 32))
             {
-                if (!page.IsFirst)
+                return;
+            }
+
+            var equals = Array.IndexOf(prefix, (byte)'=');
+            var isPicture = equals > 0
+                && System.Text.Encoding.ASCII.GetString(prefix, 0, equals).Equals("METADATA_BLOCK_PICTURE", StringComparison.OrdinalIgnoreCase);
+            var wanted = isPicture ? tags.IncludeCoverArt && length <= MaxOggPictureCommentBytes : length <= MaxTextBytes;
+            var rest = length - prefix.Length;
+            if (!wanted)
+            {
+                if (!packet.Skip(rest))
                 {
-                    break; // the file must start with a stream's first page
+                    return;
                 }
 
-                serial = page.Serial;
-                hasSerial = true;
-            }
-            else if (page.Serial != serial)
-            {
                 continue;
             }
 
-            stream.Position = page.BodyStart;
-            var body = ReadUpTo(stream, page.BodyLength);
-            var offset = 0;
-            foreach (var lacing in page.Lacing)
+            var restBytes = packet.Read(rest);
+            if (restBytes.Length < rest)
             {
-                if (offset + lacing > body.Length)
-                {
-                    return packets; // the file ends inside the page
-                }
-
-                var room = packetLimit - (int)current.Length;
-                current.Write(body, offset, Math.Clamp(lacing, 0, Math.Max(0, room)));
-                offset += lacing;
-                if (lacing < 255)
-                {
-                    packets.Add(current.ToArray());
-                    current.SetLength(0);
-                    if (packets.Count == 2)
-                    {
-                        break;
-                    }
-                }
+                return;
             }
 
-            if (current.Length >= packetLimit)
-            {
-                packets.Add(current.ToArray()); // the cut-off comment packet: the comments before the cut are read
-                break;
-            }
+            ApplyVorbisComment([.. prefix, .. restBytes], tags);
         }
-
-        return packets;
     }
 
     /// <summary>The granule position of the last page of the stream, found in the file's last 64 KB. Null when there is none.</summary>
@@ -189,5 +165,132 @@ public static partial class AudioTagReader
             position + OggPageHeaderLength + lacing.Length,
             lacing);
         return true;
+    }
+
+    /// <summary>
+    /// Reads the packets of the file's first logical stream as a byte stream: a packet goes on over the lacing
+    /// segments and pages until a segment shorter than 255 bytes. Pages of other streams are passed over.
+    /// </summary>
+    private sealed class OggPacketReader
+    {
+        private readonly Stream _stream;
+        private byte[] _lacing;
+        private int _segment; // the current lacing segment on the page
+        private int _segmentLeft; // bytes of it that are not read yet
+        private long _position; // in the stream: the next byte of the segment
+        private long _nextPage;
+        private bool _failed; // the file ended or a page was bad: every read gives nothing
+
+        private OggPacketReader(Stream stream, OggPage first)
+        {
+            _stream = stream;
+            Serial = first.Serial;
+            _lacing = first.Lacing;
+            _position = first.BodyStart;
+            _nextPage = first.End;
+            _segment = -1;
+            _failed = !NextSegment();
+        }
+
+        public uint Serial { get; }
+
+        /// <summary>The reader at the first packet, or null when the file does not start with a stream's first page.</summary>
+        public static OggPacketReader? Open(Stream stream) =>
+            TryReadOggPage(stream, 0, out var page) && page.IsFirst ? new OggPacketReader(stream, page) : null;
+
+        /// <summary>Up to <paramref name="count"/> bytes of the current packet. Fewer mean the packet or the file ended.</summary>
+        public byte[] Read(long count)
+        {
+            var result = new MemoryStream((int)Math.Min(count, 64 * 1024));
+            while (count > 0 && Advance(out var take, count))
+            {
+                _stream.Position = _position;
+                var bytes = ReadUpTo(_stream, take);
+                result.Write(bytes);
+                if (bytes.Length < take)
+                {
+                    _failed = true;
+                    break;
+                }
+
+                Consume(take);
+                count -= take;
+            }
+
+            return result.ToArray();
+        }
+
+        /// <summary>Skips <paramref name="count"/> bytes of the current packet. False means the packet or the file ended first.</summary>
+        public bool Skip(long count)
+        {
+            while (count > 0 && Advance(out var take, count))
+            {
+                Consume(take);
+                count -= take;
+            }
+
+            return count == 0;
+        }
+
+        public bool TryReadLe32(out uint value)
+        {
+            var bytes = Read(4);
+            value = bytes.Length == 4 ? BinaryPrimitives.ReadUInt32LittleEndian(bytes) : 0;
+            return bytes.Length == 4;
+        }
+
+        /// <summary>Skips the rest of the current packet and moves to the start of the next one.</summary>
+        public bool NextPacket()
+        {
+            Skip(long.MaxValue);
+            return !_failed && NextSegment();
+        }
+
+        /// <summary>How many bytes can be taken from the current segment now (moving on to the next segment of the same packet).</summary>
+        private bool Advance(out int take, long wanted)
+        {
+            take = 0;
+            while (!_failed && _segmentLeft == 0)
+            {
+                if (_lacing[_segment] < 255 || !NextSegment())
+                {
+                    return false; // the packet ends with this segment
+                }
+            }
+
+            take = (int)Math.Min(_segmentLeft, wanted);
+            return !_failed;
+        }
+
+        private void Consume(int count)
+        {
+            _position += count;
+            _segmentLeft -= count;
+        }
+
+        /// <summary>Moves to the next lacing segment, on the next page of the stream when this page has no more.</summary>
+        private bool NextSegment()
+        {
+            _segment++;
+            while (_segment >= _lacing.Length)
+            {
+                if (!TryReadOggPage(_stream, _nextPage, out var page))
+                {
+                    _failed = true;
+                    return false;
+                }
+
+                _nextPage = page.End;
+                if (page.Serial == Serial)
+                {
+                    _lacing = page.Lacing;
+                    _position = page.BodyStart;
+                    _segment = 0;
+                }
+            }
+
+            _segmentLeft = _lacing[_segment];
+            return true;
+        }
     }
 }

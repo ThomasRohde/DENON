@@ -123,6 +123,33 @@ public sealed class AudioTagReaderFormatTests
         Assert.Null(tags.CoverArt);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Ogg_LargeCoverBeforeTheNumbers_KeepsTheCommentsAfterIt(bool includeCoverArt)
+    {
+        // A 1.5 MB cover over many pages, before the track and disc numbers (as some taggers write it).
+        var image = new byte[1_500_000];
+        Png.CopyTo(image, 0);
+        var head = Concat(Ascii("OpusHead"), [1, 2], Le16(312), Le32(48000), [0, 0, 0]);
+        var comments = Concat(
+            Ascii("OpusTags"),
+            VorbisComments(
+                "TITLE=Big Cover",
+                "METADATA_BLOCK_PICTURE=" + Convert.ToBase64String(FlacPicture(3, "image/png", image)),
+                "TRACKNUMBER=4",
+                "DISCNUMBER=2"));
+        var file = Concat(OggStream(7, head, comments), OggPage(0x04, 48000 + 312, 7, Lacing(10), new byte[10]));
+
+        var tags = Read(file, includeCoverArt);
+
+        Assert.Equal("Big Cover", tags.Title);
+        Assert.Equal(4, tags.TrackNumber);
+        Assert.Equal(2, tags.DiscNumber);
+        Assert.Equal(TimeSpan.FromSeconds(1), tags.Duration);
+        Assert.Equal(includeCoverArt ? image.Length : 0, tags.CoverArt?.Data.Length ?? 0);
+    }
+
     [Fact]
     public void Ogg_OtherCodec_GivesNoFields()
     {
@@ -346,6 +373,37 @@ public sealed class AudioTagReaderFormatTests
 
     private static byte[] OggPage(byte headerType, long granule, uint serial, byte[] lacing, byte[] body) =>
         Concat(Ascii("OggS"), [0, headerType], Le64(granule), Le32((int)serial), Le32(0), Le32(0), [(byte)lacing.Length], lacing, body);
+
+    /// <summary>The packets as pages of one stream, at most 255 lacing values a page (the first page marks the stream start).</summary>
+    private static byte[] OggStream(uint serial, params byte[][] packets)
+    {
+        var segments = new List<(byte Lacing, int Offset)>();
+        var data = Concat(packets);
+        var offset = 0;
+        foreach (var packet in packets)
+        {
+            foreach (var lacing in Lacing(packet.Length))
+            {
+                segments.Add((lacing, offset));
+                offset += lacing;
+            }
+        }
+
+        var pages = new List<byte[]>();
+        for (var start = 0; start < segments.Count; start += 255)
+        {
+            var page = segments.Skip(start).Take(255).ToList();
+            var bodyStart = page[0].Offset;
+            var bodyEnd = page[^1].Offset + page[^1].Lacing;
+            var continued = start > 0 && segments[start - 1].Lacing == 255;
+            var granule = page[^1].Lacing == 255 ? -1 : 0;
+            pages.Add(OggPage(
+                (byte)((start == 0 ? 0x02 : 0) | (continued ? 0x01 : 0)), granule, serial,
+                [.. page.Select(static s => s.Lacing)], data[bodyStart..bodyEnd]));
+        }
+
+        return Concat([.. pages]);
+    }
 
     private static byte[] Lacing(int length)
     {
