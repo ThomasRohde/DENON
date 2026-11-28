@@ -128,9 +128,6 @@ public static partial class InsightsReport
         public DateTimeOffset End => Start.AddSeconds(Duration);
     }
 
-    /// <summary>A session the app's restart cut in two is one session when it starts again this soon.</summary>
-    private static readonly TimeSpan RestartJoin = TimeSpan.FromMinutes(5);
-
     private static readonly HashSet<string> VideoKinds = new(StringComparer.Ordinal)
     {
         "cast", "appletv", "tv_app", "tv_channel", "youtube",
@@ -767,7 +764,7 @@ public static partial class InsightsReport
             DataStr(data, "soundMode"),
             logo,
             // The player, not only the plugin: one Chromecast plugin can log several Cast devices.
-            PlayerOf(Str(ev, "device") ?? "", data),
+            RestartSplitJoiner.PlayerOf(Str(ev, "device") ?? "", data),
             DataStr(data, "reason"),
             Num(data, "avgVolume") is { } avgVolume && avgVolume > 0.5 ? avgVolume : null,
             data.TryGetProperty("coveredBy", out var covered) && covered.ValueKind == JsonValueKind.Array
@@ -846,13 +843,6 @@ public static partial class InsightsReport
         return name.Length > 0 ? $"{KindLabel(kind)} {name}" : KindLabel(kind);
     }
 
-    /// <summary>"chromecast/Stuen 2": the plugin and, when it names one, the player (Cast device, Apple TV, HomePod).</summary>
-    private static string PlayerOf(string device, JsonElement data)
-    {
-        var player = DataStr(data, "castDevice") ?? DataStr(data, "appleTvDevice") ?? DataStr(data, "homepodDevice");
-        return string.IsNullOrWhiteSpace(player) ? device : $"{device}/{player}";
-    }
-
     /// <summary>The average volume of two parts, weighted by their time; a part without a volume does not count.</summary>
     private static double? JoinVolume(Session a, Session b)
     {
@@ -866,71 +856,24 @@ public static partial class InsightsReport
         };
     }
 
-    /// <summary>
-    /// Joins a session that ended only because the app stopped ("app_shutdown") with the same session when it starts
-    /// again within <see cref="RestartJoin"/>: a restart is not a new session. The gap counts as watched, since the
-    /// programme went on while the app was away.
-    /// </summary>
-    private static List<Session> JoinRestartSplits(List<Session> sessions)
-    {
-        var ordered = sessions.OrderBy(static s => s.Start).ToList();
-        var joined = new List<Session>(ordered.Count);
-        var openSplits = new Dictionary<string, int>(StringComparer.Ordinal); // key → index in joined
-        foreach (var session in ordered)
-        {
-            var key = $"{session.Device}|{session.Kind}|{session.App}|{session.Title}"; // Device includes the player
-
-            // Something else on the same device after the restart (a minute of Live TV) means the first session did
-            // not go on: the gap was not continued viewing.
-            foreach (var other in openSplits.Where(o => o.Key != key && joined[o.Value].Device == session.Device).Select(static o => o.Key).ToList())
+    /// <summary>Joins restart splits (<see cref="RestartSplitJoiner"/>), the same way <c>get_watch_time</c> does.</summary>
+    private static List<Session> JoinRestartSplits(List<Session> sessions) =>
+        RestartSplitJoiner.Join(
+            sessions,
+            static s => new RestartSplitJoiner.Part(s.Start, s.Duration, s.Exclusive, s.Device, $"{s.Kind}|{s.App}|{s.Title}", s.Reason),
+            static (before, after, duration, exclusive) => before with
             {
-                openSplits.Remove(other);
-            }
-
-            if (openSplits.TryGetValue(key, out var index))
-            {
-                var before = joined[index];
-                var gap = session.Start - before.End;
-                if (gap >= TimeSpan.Zero && gap <= RestartJoin)
-                {
-                    var gapSeconds = (int)Math.Round(gap.TotalSeconds);
-                    // The gap counts as this session's own time only when nothing covered either part: a receiver
-                    // input under the TV gets the gap in its duration, and the TV (which resumes too) counts it once.
-                    var both = before.Exclusive >= before.Duration - 1 && session.Exclusive >= session.Duration - 1 &&
-                               before.Exclusive > 0 && session.Exclusive > 0;
-                    joined[index] = before with
-                    {
-                        Duration = before.Duration + gapSeconds + session.Duration,
-                        Exclusive = before.Exclusive + session.Exclusive + (both ? gapSeconds : 0),
-                        Reason = session.Reason,
-                        AvgVolume = JoinVolume(before, session),
-                        CoveredSeconds = before.CoveredSeconds is null && session.CoveredSeconds is null
-                            ? null
-                            : (before.CoveredSeconds ?? new Dictionary<string, int>())
-                                .Concat(session.CoveredSeconds ?? new Dictionary<string, int>())
-                                .GroupBy(static c => c.Key, StringComparer.OrdinalIgnoreCase)
-                                .ToDictionary(static g => g.Key, static g => g.Sum(static c => c.Value), StringComparer.OrdinalIgnoreCase),
-                    };
-                    if (session.Reason != "app_shutdown")
-                    {
-                        openSplits.Remove(key);
-                    }
-
-                    continue;
-                }
-
-                openSplits.Remove(key);
-            }
-
-            joined.Add(session);
-            if (session.Reason == "app_shutdown")
-            {
-                openSplits[key] = joined.Count - 1;
-            }
-        }
-
-        return joined;
-    }
+                Duration = duration,
+                Exclusive = exclusive,
+                Reason = after.Reason,
+                AvgVolume = JoinVolume(before, after),
+                CoveredSeconds = before.CoveredSeconds is null && after.CoveredSeconds is null
+                    ? null
+                    : (before.CoveredSeconds ?? new Dictionary<string, int>())
+                        .Concat(after.CoveredSeconds ?? new Dictionary<string, int>())
+                        .GroupBy(static c => c.Key, StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(static g => g.Key, static g => g.Sum(static c => c.Value), StringComparer.OrdinalIgnoreCase),
+            });
 
     /// <summary>A logo file name as the Smart TV plugin caches it ("dr1-dk.png"), or null for anything else.</summary>
     public static string? LogoName(string? file)

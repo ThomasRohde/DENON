@@ -76,6 +76,12 @@ public sealed class VolumePresetItem : ObservableObject
         get => _isActive;
         set => SetProperty(ref _isActive, value);
     }
+
+    /// <summary>
+    /// A preset lights only at its own level: the receiver's half steps (41.5) read as the whole step below (41),
+    /// so a tolerance would light "Normal 42" at 41.
+    /// </summary>
+    public void UpdateActive(int currentLevel) => IsActive = Level == currentLevel;
 }
 
 public sealed class SleepTimerOption : ObservableObject

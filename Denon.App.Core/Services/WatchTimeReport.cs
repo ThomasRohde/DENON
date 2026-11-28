@@ -6,8 +6,9 @@ namespace Denon.App.Core.Services;
 /// <summary>
 /// Watch and listen time from <c>session.ended</c> events on the <c>media</c> stream, without double counting.
 /// Each session counts its <c>exclusiveSec</c> (time not covered by a more specific parallel session, and for casts
-/// not more than the play time). Sessions without exclusiveSec are skipped. A session counts on the local day it
-/// started. Open sessions are not counted.
+/// not more than the play time). Sessions without exclusiveSec are skipped. A session the app's restart cut in two
+/// counts as one (<see cref="RestartSplitJoiner"/>, as in Insights). A session counts on the local day it started.
+/// Open sessions are not counted.
 /// </summary>
 public static class WatchTimeReport
 {
@@ -28,7 +29,8 @@ public static class WatchTimeReport
         IReadOnlyList<Entry> TopTitles,
         string Note);
 
-    private sealed record Session(DateTimeOffset Start, string Kind, string App, string Title, int Seconds);
+    private sealed record Session(
+        DateTimeOffset Start, string Kind, string App, string Title, int Seconds, int Duration, string Device, string? Reason);
 
     /// <summary>
     /// Where to start reading events for the last <paramref name="days"/> local days up to today: midnight of the first
@@ -60,18 +62,23 @@ public static class WatchTimeReport
                 continue;
             }
 
-            var duration = GetInt(data, "durationSec") ?? 0;
-
-            var start = end.AddSeconds(-duration);
-            if (DateOnly.FromDateTime(start.LocalDateTime.Date) < fromDate || seconds <= 0)
-            {
-                continue;
-            }
-
+            var duration = Math.Max(0, GetInt(data, "durationSec") ?? 0);
             var kind = GetString(data, "kind") ?? "unknown";
             var title = GetString(data, "title") ?? "";
-            sessions.Add(new Session(start, kind, AppLabel(kind, data, title), title, seconds));
+            var device = ev.TryGetProperty("device", out var deviceEl) && deviceEl.ValueKind == JsonValueKind.String
+                ? deviceEl.GetString() ?? ""
+                : "";
+            sessions.Add(new Session(end.AddSeconds(-duration), kind, AppLabel(kind, data, title), title, Math.Max(0, seconds),
+                duration, RestartSplitJoiner.PlayerOf(device, data), GetString(data, "reason")));
         }
+
+        // Join restart splits before the window and the zero filter: a covered part still decides the join.
+        sessions = RestartSplitJoiner.Join(
+                sessions,
+                static s => new RestartSplitJoiner.Part(s.Start, s.Duration, s.Seconds, s.Device, $"{s.Kind}|{s.App}|{s.Title}", s.Reason),
+                static (before, after, duration, exclusive) => before with { Duration = duration, Seconds = exclusive, Reason = after.Reason })
+            .Where(s => DateOnly.FromDateTime(s.Start.LocalDateTime.Date) >= fromDate && s.Seconds > 0)
+            .ToList();
 
         var byDay = sessions
             .GroupBy(s => DateOnly.FromDateTime(s.Start.LocalDateTime.Date))

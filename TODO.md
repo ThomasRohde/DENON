@@ -154,8 +154,6 @@ Each one needs the real devices, and most change them or play media, so they wai
 **Telemetry and Insights**
 - [ ] The external plugins' own sessions (Chromecast, Apple TV, HomePod) are lost on a crash; the app saves its own
       every minute (`open-sessions.json`). Same idea, in each plugin.
-- [ ] `WatchTimeReport` (MCP `get_watch_time`) does not join restart splits; Insights does
-      (`InsightsReport.JoinRestartSplits`). Share one helper.
 
 **MCP**
 - [ ] Ask instead of refusing: input-required results (`InputRequiredException` with an elicitation) to confirm a
@@ -168,9 +166,6 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] Mute changes are not sent to plugins (volume changes are).
 - [ ] The Automations editor and the Brain page save at once and have no unsaved-changes banner. If they get a Save
       button, add them to `SettingsEditorAreas`.
-- [ ] Home Assistant: a slow REST poll while the live socket is down? And after a rejected token, a failing REST
-      read can overwrite the host status line.
-- [ ] Chromecast speaker groups (`Google Cast Group`) are skipped.
 - [ ] HomePod: the pair's leader moves; the plugin follows it at the next discovery (10 min). A faster switch could
       follow the `igl` TXT change. "Interrupted" (MRP state 3) shows as paused; check what Siri, a timer or a
       disconnecting AirPlay sender report.
@@ -179,9 +174,6 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] Apple TV: test more apps (Netflix, TV 2 Play, YouTube) for titles and series/episode fields.
 
 **UI**
-- [ ] From the computer-use run (2026-11-24): low contrast of "Synced …" and the version in the status line (Dark);
-      "Normal 42" is highlighted at volume 41; QUICK INPUTS in the tray flyout marks no input; the Brain habits say
-      "Top input: MPLAY" (the raw code).
 - [ ] Settings, Scenes, Stations, Cast and the plugin pages have no screen-reader names yet (the main window has).
 - [ ] An empty state for the YouTube, Stations and Cast pages; full dark ContextMenu templates.
 - [ ] Channel logos: 16 of the 92 Danish cable channel names have no logo in tv-logos. Pin them with
