@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    WPF helpers for plugins with a dashboard: the host's theme brushes and styles, and the skin's spacing, sizes and
+    type, live. The host ships this assembly and shares its own copy with external plugins (like Denon.App.PluginSdk),
+    so a plugin references it compile-only (Private=false, ExcludeAssets=runtime).
+    Its version is the Plugin SDK version.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Version>2.3.0</Version>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Description>WPF theme and skin helpers of the Denon Desktop Plugin SDK.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Denon.App.PluginSdk\Denon.App.PluginSdk.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -285,6 +285,8 @@ public sealed partial class MainViewModel
         RescanPluginsCommand = new AsyncRelayCommand(_ => RescanExternalPluginsAsync());
         OpenExternalPluginsFolderCommand = new RelayCommand(_ => OpenFolder(_pluginHost.ExternalPluginsDirectory));
         ExecutePluginActionCommand = new AsyncRelayCommand(ExecuteSelectedPluginActionAsync);
+        RunPluginActionFormCommand = new AsyncRelayCommand(RunPluginActionFormAsync);
+        CancelPluginActionFormCommand = new RelayCommand(_ => ActivePluginActionForm = null);
 
         _pluginHost.PluginsChanged += () => _ = _dispatcher.InvokeAsync(RefreshPluginsList);
         RefreshPluginsList();
@@ -343,6 +345,14 @@ public sealed partial class MainViewModel
 
     private void RefreshSelectedPluginPresentation()
     {
+        // A form belongs to the plugin it was opened for: close it when another plugin is shown or its action is gone.
+        if (ActivePluginActionForm is { } form &&
+            (!string.Equals(_pluginActionFormPluginId, SelectedPlugin?.Id, StringComparison.OrdinalIgnoreCase) ||
+             SelectedPlugin?.Actions.Any(a => string.Equals(a.ActionId, form.Action.ActionId, StringComparison.OrdinalIgnoreCase)) != true))
+        {
+            ActivePluginActionForm = null;
+        }
+
         SelectedPluginActions.Clear();
         if (SelectedPlugin is null)
         {
@@ -426,17 +436,65 @@ public sealed partial class MainViewModel
             return;
         }
 
-        var required = action.Parameters?.Where(static p => p.Required).Select(static p => p.Name).ToList() ?? [];
-        if (required.Count > 0)
+        // An action that takes input opens its form; Run on the form sends the values.
+        if (action.Parameters is { Count: > 0 })
         {
-            PluginsStatusText = $"{action.DisplayName} needs {string.Join(", ", required)}. Run it from a Smart Scene, an automation or an MCP client.";
+            _pluginActionFormPluginId = SelectedPlugin.Id;
+            ActivePluginActionForm = new PluginActionForm(action);
             return;
         }
 
-        var result = await _pluginHost.ExecuteActionAsync(SelectedPlugin.Id, action.ActionId);
+        await RunPluginActionAsync(action, parameters: null);
+    }
+
+    /// <summary>The form of the action that waits for input on the Plugins page, or null.</summary>
+    public PluginActionForm? ActivePluginActionForm
+    {
+        get => _activePluginActionForm;
+        private set
+        {
+            if (SetProperty(ref _activePluginActionForm, value))
+            {
+                OnPropertyChanged(nameof(HasActivePluginActionForm));
+            }
+        }
+    }
+
+    public bool HasActivePluginActionForm => ActivePluginActionForm is not null;
+
+    public AsyncRelayCommand RunPluginActionFormCommand { get; private set; } = null!;
+
+    public RelayCommand CancelPluginActionFormCommand { get; private set; } = null!;
+
+    private PluginActionForm? _activePluginActionForm;
+    private string? _pluginActionFormPluginId;
+
+    private async Task RunPluginActionFormAsync(object? _)
+    {
+        if (ActivePluginActionForm is not { } form || !form.TryBuild(out var parameters))
+        {
+            return;
+        }
+
+        if (await RunPluginActionAsync(form.Action, parameters) && ReferenceEquals(ActivePluginActionForm, form))
+        {
+            ActivePluginActionForm = null;
+        }
+    }
+
+    /// <summary>Runs an action of the selected plugin and shows the result. True when it worked.</summary>
+    private async Task<bool> RunPluginActionAsync(PluginActionDescriptor action, IReadOnlyDictionary<string, string>? parameters)
+    {
+        if (SelectedPlugin is null)
+        {
+            return false;
+        }
+
+        var result = await _pluginHost.ExecuteActionAsync(SelectedPlugin.Id, action.ActionId, parameters);
         PluginsStatusText = result.Success
             ? $"✓ {action.DisplayName}: {result.Message}"
             : $"⚠ {action.DisplayName}: {result.Message}";
         StatusMessage = result.Message;
+        return result.Success;
     }
 }

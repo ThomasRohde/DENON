@@ -51,9 +51,9 @@ can bind to it by name.
      example the Chromecast and Apple TV pages, which are built in code) a live reference to the same token.
 4. `ThemeManager` sets `MeterPalette.Current` to the skin's set for the new theme. Code that draws with theme
    colors or meter materials listens to `ThemeManager.ThemeChanged` (tray menu, VU dials, LED spectrum).
-5. Plugins need no Plugin SDK change: built-in plugins use the same XAML rules; code-built pages read
-   `HostTheme.Brush(…)` at each use (never cache a brush in a static field) or bind with `HostTheme.Bind`
-   (`SetResourceReference`).
+5. Plugins use the SDK's WPF helpers (`Denon.App.PluginSdk.Wpf`): built-in plugins use the same XAML rules;
+   code-built pages read `HostTheme.Brush(…)` at each use (never cache a brush in a static field) or bind with
+   `HostTheme.Bind` (`SetResourceReference`).
 
 ## How a live skin switch reaches every pixel
 
@@ -70,7 +70,7 @@ can bind to it by name.
    margin or padding, or a literal size above 2 px (thinner sizes are hairlines and stay fixed). Window sizes,
    border thicknesses and stroke widths stay fixed.
 4. The VU dials and the LED spectrum listen to `SkinChanged` and redraw with the new fonts and materials.
-5. Plugins need no Plugin SDK change. Each plugin has a copy of `HostSkin.cs`:
+5. Plugins use `HostSkin` from the SDK's WPF helpers (`Denon.App.PluginSdk.Wpf`):
    - built-in plugins (XAML) use its `{skin:Space}` and `{skin:Size}`, which bind to the host's `SkinMetrics`
      resource by name, and `DynamicResource` for type, radii and fonts;
    - pages built in code (Chromecast, Apple TV) call `HostSkin.Follow(root)` on each element tree they build: it

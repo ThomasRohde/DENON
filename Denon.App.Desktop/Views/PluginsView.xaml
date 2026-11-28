@@ -218,6 +218,11 @@
                 </StackPanel>
             </Expander.Header>
 
+            <!-- The drawer scrolls, so a long action form keeps Run and Cancel in reach in a small window. -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          MaxHeight="{skin:Size 300}"
+                          Focusable="False">
             <StackPanel Margin="{skin:Space 0,6,0,0}">
                 <ItemsControl ItemsSource="{Binding SelectedPluginActions}">
                     <ItemsControl.ItemsPanel>
@@ -241,12 +246,109 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+
+                <!-- The form of an action that takes input (PluginActionDescriptor.Parameters). -->
+                <Border DataContext="{Binding ActivePluginActionForm}"
+                        IsVisibleChanged="OnActionFormVisibleChanged"
+                        Visibility="{Binding DataContext.HasActivePluginActionForm, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource CardElevatedBrush}"
+                        BorderBrush="{DynamicResource Ink12Brush}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource Radius04}"
+                        Padding="{skin:Space 14,12}"
+                        Margin="{skin:Space 0,4,0,8}"
+                        AutomationProperties.Name="Action input">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Title}"
+                                   FontSize="{DynamicResource FontSize07}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Description}"
+                                   FontSize="{DynamicResource FontSize04}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="{skin:Space 0,2,0,10}" />
+                        <ItemsControl ItemsSource="{Binding Fields}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="{skin:Space 0,0,0,8}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="{skin:Size 150}" />
+                                            <ColumnDefinition Width="{skin:Size 220}" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{skin:Space 0,0,10,0}">
+                                            <TextBlock Text="{Binding Label}"
+                                                       FontFamily="{DynamicResource MonoFont}"
+                                                       FontSize="{DynamicResource FontSize05}"
+                                                       Foreground="{DynamicResource TextStrongBrush}" />
+                                            <TextBlock Text="{Binding Hint}"
+                                                       FontSize="{DynamicResource FontSize03}"
+                                                       Foreground="{DynamicResource TextMutedBrush}" />
+                                        </StackPanel>
+                                        <TextBox Grid.Column="1"
+                                                 Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                                                 Visibility="{Binding IsTextEntry, Converter={StaticResource BoolToVis}}"
+                                                 AutomationProperties.Name="{Binding Name}"
+                                                 AutomationProperties.HelpText="{Binding Description}"
+                                                 VerticalAlignment="Center">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasError}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
+                                        <ComboBox Grid.Column="1"
+                                                  ItemsSource="{Binding Choices}"
+                                                  SelectedValuePath="Value"
+                                                  DisplayMemberPath="Label"
+                                                  SelectedValue="{Binding Value}"
+                                                  Visibility="{Binding IsBoolean, Converter={StaticResource BoolToVis}}"
+                                                  AutomationProperties.Name="{Binding Name}"
+                                                  AutomationProperties.HelpText="{Binding Description}"
+                                                  VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding Description}"
+                                                   FontSize="{DynamicResource FontSize04}"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   TextWrapping="Wrap"
+                                                   VerticalAlignment="Center"
+                                                   Margin="{skin:Space 10,0,0,0}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding Error}"
+                                   Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"
+                                   Foreground="{DynamicResource AccentAmberTextBrush}"
+                                   FontSize="{DynamicResource FontSize04}"
+                                   TextWrapping="Wrap"
+                                   Margin="{skin:Space 0,0,0,8}" />
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Run"
+                                    Command="{Binding DataContext.RunPluginActionFormCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    Style="{StaticResource PrimaryButton}"
+                                    Padding="{skin:Space 14,6}"
+                                    Margin="{skin:Space 0,0,8,0}" />
+                            <Button Content="Cancel"
+                                    Command="{Binding DataContext.CancelPluginActionFormCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Padding="{skin:Space 14,6}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <TextBlock Text="{Binding SelectedPlugin.AssemblyPath, StringFormat='Source: {0}'}"
                            FontFamily="{DynamicResource MonoFont}"
                            FontSize="{DynamicResource FontSize03}"
                            Foreground="{DynamicResource TextMutedBrush}"
                            Margin="{skin:Space 0,4,0,0}" />
             </StackPanel>
+            </ScrollViewer>
         </Expander>
     </Grid>
 </UserControl>

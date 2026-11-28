@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using Denon.App.PluginSdk;
+using Denon.App.PluginSdk.Wpf;
 using Denon.Plugin.PhilipsHue.Models;
 using Denon.Plugin.PhilipsHue.Services;
 

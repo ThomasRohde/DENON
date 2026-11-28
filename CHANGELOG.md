@@ -4,6 +4,23 @@ All notable changes to **Denon Desktop** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Plugin actions that need input get a form** (#78). On the Plugins page, under PLUGIN ACTIONS, an action with
+  parameters opens a form with one field per parameter: text, a whole number, a number, or yes/no. Required fields
+  have a `*`. Run checks the values first and says what is wrong; an empty optional field is not sent. Before, such
+  an action could only run from a Smart Scene, an automation or an MCP client.
+- **Plugin SDK WPF helpers** (`Denon.App.PluginSdk.Wpf`, version 2.3.0, #78): `HostTheme` (brushes, live brush
+  bindings, styles), `HostSkin` (live spacing and sizes, `Follow`, `Token`, and the `{skin:Space}` and
+  `{skin:Size}` markup extensions), and the key names `HostBrushes`, `HostStyles` and `HostTypography`. A test keeps
+  the names in step with the host's theme files. The app ships the assembly and shares its copy with external
+  plugins, like the SDK. A plugin that uses it needs this app version.
+
+### Changed
+- The Philips Hue, LG TV and Home Assistant plugins use the SDK WPF helpers instead of their own copies of
+  `HostTheme.cs` and `HostSkin.cs`.
+
 ## [2.10.38] - 2026-11-28
 
 ### Security
