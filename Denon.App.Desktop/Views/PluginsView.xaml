@@ -218,6 +218,11 @@
                 </StackPanel>
             </Expander.Header>
 
+            <!-- The drawer scrolls, so a long action form keeps Run and Cancel in reach in a small window. -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          MaxHeight="{skin:Size 300}"
+                          Focusable="False">
             <StackPanel Margin="{skin:Space 0,6,0,0}">
                 <ItemsControl ItemsSource="{Binding SelectedPluginActions}">
                     <ItemsControl.ItemsPanel>
@@ -244,6 +249,7 @@
 
                 <!-- The form of an action that takes input (PluginActionDescriptor.Parameters). -->
                 <Border DataContext="{Binding ActivePluginActionForm}"
+                        IsVisibleChanged="OnActionFormVisibleChanged"
                         Visibility="{Binding DataContext.HasActivePluginActionForm, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"
                         Background="{DynamicResource CardElevatedBrush}"
                         BorderBrush="{DynamicResource Ink12Brush}"
@@ -342,6 +348,7 @@
                            Foreground="{DynamicResource TextMutedBrush}"
                            Margin="{skin:Space 0,4,0,0}" />
             </StackPanel>
+            </ScrollViewer>
         </Expander>
     </Grid>
 </UserControl>
