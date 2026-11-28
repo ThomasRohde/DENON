@@ -202,6 +202,31 @@ internal static class HomePodGroups
         }
     }
 
+    /// <summary>
+    /// True when one HomePod's AirPlay TXT record (an mDNS announcement) says that the leader of a saved stereo pair
+    /// is now another HomePod: it is a member and says <c>igl=1</c>, or it is the saved leader and no longer does.
+    /// The plugin then runs discovery at once instead of at the next pass. A record without <c>igl</c>, or from a
+    /// HomePod of no saved pair, says nothing. The HomePod is found by its <c>deviceid</c>, else by its address.
+    /// </summary>
+    public static bool LeaderMoved(IEnumerable<HomePodSpeakerConfig> saved, IReadOnlyDictionary<string, string> airPlayTxt, string senderAddress)
+    {
+        if (!airPlayTxt.TryGetValue("igl", out var igl) || string.IsNullOrWhiteSpace(igl))
+        {
+            return false;
+        }
+
+        var key = airPlayTxt.TryGetValue("deviceid", out var id) && !string.IsNullOrWhiteSpace(id) ? id.Trim() : senderAddress;
+        var pair = saved.FirstOrDefault(s => s.IsStereoPair && Keys(s).Contains(key, StringComparer.OrdinalIgnoreCase));
+        if (pair is null)
+        {
+            return false;
+        }
+
+        var saysLeader = igl.Trim() == "1";
+        var isLeader = pair.Id.Equals(key, StringComparison.OrdinalIgnoreCase);
+        return saysLeader != isLeader;
+    }
+
     /// <summary>"HomePod Left" + "HomePod Right" → "HomePod Left + Right"; without a shared first word "A + B".</summary>
     public static string PairName(IReadOnlyList<string> names)
     {

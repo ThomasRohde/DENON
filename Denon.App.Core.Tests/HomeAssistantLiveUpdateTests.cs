@@ -922,6 +922,12 @@ public sealed class HomeAssistantLiveUpdateTests
         {
         }
 
+        public void RecordEvent(string eventName, IReadOnlyDictionary<string, object?>? data, string? stream, string origin, DateTimeOffset occurredAt)
+        {
+        }
+
+        public bool IsEnabled => true;
+
         public IPluginSecrets Secrets => Denon.App.Core.Infrastructure.DpapiSecretProtector.Instance;
 
         public Task<T> LoadConfigAsync<T>(Func<T> defaultFactory, CancellationToken cancellationToken = default) where T : class =>

@@ -2,6 +2,16 @@
 
 Released separately from Denon Desktop with tags `appletv-vX.Y.Z`.
 
+## [Unreleased]
+
+Needs the next Denon Desktop release (Plugin SDK 2.4). An older Denon Desktop does not load it and says why.
+
+### Changed
+- **Sessions survive a crash.** The plugin saves its open watch sessions (and a session end that waits for standby) to `open-sessions.json` in its data folder every
+  minute, and at once after one starts or ends, and deletes the file on a clean stop. After a crash or a kill, the
+  next start closes them with `reason: "app_crashed"` at the time they were last seen (shared
+  `WatchSessionCheckpoint`). Nothing is saved while event logging is off.
+
 ## [0.8.0] - 2026-11-28
 
 Needs Denon Desktop **2.10.39** or later (Plugin SDK 2.3). An older Denon Desktop does not load it and says why.

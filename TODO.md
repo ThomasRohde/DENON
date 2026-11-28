@@ -48,11 +48,22 @@ Each one needs the real devices, and most change them or play media, so they wai
       discovery pass and check the pair keeps its name and link.
 - [ ] HomePod: a full listening session in Insights (play for more than 15 s), Apple Music started on the HomePod
       itself, and Play/Pause/Next.
+- [ ] HomePod stereo pair, leader move (after the next HomePod plugin release): make the other HomePod the leader
+      (restart the leading HomePod, or play to the pair from another device), and check the log says "a stereo
+      pair's leader moved (mDNS announcement); discovering now" within a minute and the card stays linked. If the
+      log instead says "not listening to mDNS announcements", note the reason. The installed app has an inbound
+      UDP firewall rule; a fresh install without it would hear no announcements.
+- [ ] Plugin sessions after a crash (after the next plugin releases): while an Apple TV, Chromecast or HomePod
+      session runs (more than 15 s), end Denon Desktop in Task Manager, start it again, and check the log line "Did
+      not stop cleanly last time … Closed n open session(s)" and the `session.ended` with `reason: "app_crashed"`
+      (Insights or the `media` event log) at the time of the kill (within a minute).
 
 **Hue and Home Assistant**
 - [ ] Hue Music Sync on, restart the app: the log says "Started 50 Hz Hue Entertainment DTLS stream", and Hue moves
       to the station that plays on.
 - [ ] Hue Entertainment area picker: with two areas, pick the other one while Music Sync streams.
+- [ ] Home Assistant with a webhook: mute the receiver; the webhook gets `MuteChanged` at once (not a
+      `VolumeChanged` 400 ms later) and the HA sensor's `muted` follows.
 - [ ] Home Assistant against a real server: the Input Booleans pill filters the tiles; a light switched in HA
       changes its tile at once (live updates); a wrong token shows "Home Assistant rejected the token" with no
       retry loop; a restarted HA server is picked up again.
@@ -152,10 +163,10 @@ Each one needs the real devices, and most change them or play media, so they wai
       LAME tag if gapless timing is ever needed.
 
 **Telemetry and Insights**
-- [ ] The external plugins' own sessions (Chromecast, Apple TV, HomePod) are lost on a crash; the app saves its own
-      every minute (`open-sessions.json`). Same idea, in each plugin.
 - [ ] `WatchTimeReport` (MCP `get_watch_time`) does not join restart splits; Insights does
       (`InsightsReport.JoinRestartSplits`). Share one helper.
+- [ ] The app's own crash recovery (`EventTelemetryMonitorService.FromJson`) reads every JSON number as a double
+      (`cond ? long : double`); the plugins' checkpoint keeps whole numbers. Harmless in the log today.
 
 **MCP**
 - [ ] Ask instead of refusing: input-required results (`InputRequiredException` with an elicitation) to confirm a
@@ -165,15 +176,13 @@ Each one needs the real devices, and most change them or play media, so they wai
 
 **Automations and plugins**
 - [ ] A node that two branches reach runs once per branch. A "join" node would need run state.
-- [ ] Mute changes are not sent to plugins (volume changes are).
 - [ ] The Automations editor and the Brain page save at once and have no unsaved-changes banner. If they get a Save
       button, add them to `SettingsEditorAreas`.
 - [ ] Home Assistant: a slow REST poll while the live socket is down? And after a rejected token, a failing REST
       read can overwrite the host status line.
 - [ ] Chromecast speaker groups (`Google Cast Group`) are skipped.
-- [ ] HomePod: the pair's leader moves; the plugin follows it at the next discovery (10 min). A faster switch could
-      follow the `igl` TXT change. "Interrupted" (MRP state 3) shows as paused; check what Siri, a timer or a
-      disconnecting AirPlay sender report.
+- [ ] HomePod: "Interrupted" (MRP state 3) shows as paused; check what Siri, a timer or a disconnecting AirPlay
+      sender report.
 - [ ] HomePod next: volume (MRP output device volume), artwork for the dashboard and Insights, and the HomePod in
       Insights' RIGHT NOW.
 - [ ] Apple TV: test more apps (Netflix, TV 2 Play, YouTube) for titles and series/episode fields.

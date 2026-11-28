@@ -20,6 +20,9 @@ internal sealed class HomePodListenLog(Action<string, Dictionary<string, object?
 
     private readonly WatchSessionLog _log = new(record, Kind);
 
+    /// <summary>The shared log, for the crash checkpoint.</summary>
+    internal WatchSessionLog Sessions => _log;
+
     /// <summary>Call on every state change of a speaker.</summary>
     public void Update(HomePodSpeakerConfig speaker, HomePodState state, DateTimeOffset now) =>
         _log.Update(

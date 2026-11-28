@@ -117,6 +117,7 @@ internal sealed class WatchItem
 /// - With an app-ended event: one summary per app run, with the titles seen (at most 50).
 /// - With a standby grace period: an <c>app_closed</c> end waits; when the device reports sleep in time it is
 ///   <c>standby</c>, and <c>endedAt</c> keeps the real end time.
+/// - <see cref="OpenEnds"/> gives the ends that a crash would lose, for <see cref="WatchSessionCheckpoint"/>.
 /// </summary>
 internal sealed class WatchSessionLog
 {
@@ -131,11 +132,61 @@ internal sealed class WatchSessionLog
     private readonly Dictionary<string, Slot> _slots = new(StringComparer.OrdinalIgnoreCase);
     private readonly Action<string, Dictionary<string, object?>> _record;
     private readonly WatchSessionKind _kind;
+    private int _version;
 
     public WatchSessionLog(Action<string, Dictionary<string, object?>> record, WatchSessionKind kind)
     {
-        _record = record;
+        _record = (name, data) =>
+        {
+            Interlocked.Increment(ref _version);
+            record(name, data);
+        };
         _kind = kind;
+    }
+
+    /// <summary>Goes up when a session starts or ends, or an end is deferred: the open ends changed.</summary>
+    public int Version => Volatile.Read(ref _version);
+
+    /// <summary>
+    /// The events that would close what is open now, without closing it: each logged session's
+    /// <c>session.ended</c> and each app run's summary with <paramref name="reason"/> at <paramref name="now"/>, and
+    /// the deferred ends as they are, at their own end time. Items that are not logged yet (within the dwell) are left
+    /// out. Play time is counted up to <paramref name="now"/>.
+    /// </summary>
+    public IReadOnlyList<WatchSessionEnd> OpenEnds(DateTimeOffset now, string reason)
+    {
+        lock (_gate)
+        {
+            var ends = new List<WatchSessionEnd>();
+            foreach (var slot in _slots.Values)
+            {
+                slot.Accumulate(now);
+                if (slot.DeferredSessionEnd is { } deferredSession)
+                {
+                    ends.Add(new WatchSessionEnd("session.ended", new(deferredSession.Data, StringComparer.OrdinalIgnoreCase), deferredSession.EndedUtc));
+                }
+
+                if (slot.Active is { } active)
+                {
+                    ends.Add(new WatchSessionEnd("session.ended", BuildSessionEnd(slot, active, now, reason, deferred: false), now));
+                }
+
+                if (_kind.AppEndedEvent is { } appEnded)
+                {
+                    if (slot.DeferredAppRunEnd is { } deferredRun)
+                    {
+                        ends.Add(new WatchSessionEnd(appEnded, new(deferredRun.Data, StringComparer.OrdinalIgnoreCase), deferredRun.EndedUtc));
+                    }
+
+                    if (slot.AppRun is { } run && BuildAppRunEnd(slot, run, now, reason) is { } runData)
+                    {
+                        ends.Add(new WatchSessionEnd(appEnded, runData, now));
+                    }
+                }
+            }
+
+            return ends;
+        }
     }
 
     /// <summary>Call on every state change of a device.</summary>
@@ -190,6 +241,7 @@ internal sealed class WatchSessionLog
                 if (reason == "app_closed" && _kind.StandbyGracePeriod > TimeSpan.Zero)
                 {
                     slot.DeferredSessionEnd = new DeferredEnd(now, SessionEndData(slot, now, reason, deferred: true));
+                    Interlocked.Increment(ref _version);
                 }
                 else
                 {
@@ -359,13 +411,32 @@ internal sealed class WatchSessionLog
         }
 
         slot.AppRun = null;
-        var duration = (now - run.StartedUtc).TotalSeconds;
-        if (duration < DwellSeconds)
+        if (BuildAppRunEnd(slot, run, now, reason) is not { } data)
         {
             return;
         }
 
-        var data = new Dictionary<string, object?>
+        if (defer)
+        {
+            slot.DeferredAppRunEnd = new DeferredEnd(now, data);
+            Interlocked.Increment(ref _version);
+        }
+        else
+        {
+            _record(appEnded, data);
+        }
+    }
+
+    /// <summary>The app run's summary, or null for a run shorter than the dwell.</summary>
+    private Dictionary<string, object?>? BuildAppRunEnd(Slot slot, AppRun run, DateTimeOffset now, string reason)
+    {
+        var duration = (now - run.StartedUtc).TotalSeconds;
+        if (duration < DwellSeconds)
+        {
+            return null;
+        }
+
+        return new Dictionary<string, object?>
         {
             [_kind.DeviceKey] = slot.Name,
             ["app"] = run.AppName,
@@ -376,15 +447,6 @@ internal sealed class WatchSessionLog
             ["receiverInput"] = run.ReceiverInput,
             ["reason"] = reason,
         };
-
-        if (defer)
-        {
-            slot.DeferredAppRunEnd = new DeferredEnd(now, data);
-        }
-        else
-        {
-            _record(appEnded, data);
-        }
     }
 
     /// <summary>Closes the open session and gives its <c>session.ended</c> payload.</summary>
@@ -392,6 +454,11 @@ internal sealed class WatchSessionLog
     {
         var active = slot.Active!;
         slot.Active = null;
+        return BuildSessionEnd(slot, active, now, reason, deferred);
+    }
+
+    private Dictionary<string, object?> BuildSessionEnd(Slot slot, Session active, DateTimeOffset now, string reason, bool deferred)
+    {
         var item = active.Item;
         var wall = (now - item.StartedUtc).TotalSeconds;
         var data = Payload(slot, item);

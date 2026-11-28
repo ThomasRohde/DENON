@@ -4,6 +4,25 @@ All notable changes to **Denon Desktop** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Plugin SDK 2.4.0.** `MuteChanged` is a receiver event of its own: a mute or unmute reaches the plugins at once.
+  Before, it came only as a `VolumeChanged` 400 ms later. The built-in Home Assistant plugin pushes the new mute
+  state and, with a webhook, sends `MuteChanged`. `Events.RecordEvent(…, occurredAt)` writes an event later than
+  it happened, with its own time, and `Events.IsEnabled` tells a plugin whether event logging is on. A plugin
+  built for SDK 2.4 needs this app version; the released plugins (SDK 2.3) still load.
+
+### Changed
+- **The external plugins' sessions survive a crash** (shared code for the next Apple TV, HomePod and Chromecast
+  releases). Each plugin saves its open sessions to `open-sessions.json` in its data folder every minute, and at
+  once after a session starts or ends, and deletes the file on a clean stop. After a crash or a kill, the next
+  start closes them with `reason: "app_crashed"` at the time they were last seen, as the app does for its own
+  sessions. Nothing is saved while event logging is off.
+- **The HomePod plugin follows a stereo pair's new leader within seconds** (next HomePod release). It listens to
+  the HomePods' mDNS announcements: when the `igl` key says the other HomePod leads now, discovery runs at once
+  instead of at the next pass (10 minutes).
+
 ## [2.10.40] - 2026-11-28
 
 ### Added

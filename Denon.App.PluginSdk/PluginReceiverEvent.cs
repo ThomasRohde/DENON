@@ -8,6 +8,9 @@ public enum PluginReceiverEventType
     SoundModeChanged = 3,
     SceneActivated = 4,
     VolumeChanged = 5,
+
+    /// <summary>The receiver was muted or unmuted (sent at once, not held back like <see cref="VolumeChanged"/>).</summary>
+    MuteChanged = 6,
 }
 
 public sealed record PluginReceiverSnapshot(

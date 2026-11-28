@@ -418,7 +418,7 @@ internal static class DnsSdBrowser
         }
     }
 
-    private static IEnumerable<IPAddress> GetLocalIPv4Addresses(Func<IPAddress, bool> isLanAddress)
+    internal static IEnumerable<IPAddress> GetLocalIPv4Addresses(Func<IPAddress, bool> isLanAddress)
     {
         foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
         {

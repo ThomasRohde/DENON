@@ -26,6 +26,9 @@ internal sealed class AppleTvWatchLog
 
     private readonly WatchSessionLog _log;
 
+    /// <summary>The shared log, for the crash checkpoint.</summary>
+    internal WatchSessionLog Sessions => _log;
+
     public AppleTvWatchLog(Action<string, Dictionary<string, object?>> record, TimeSpan? standbyGracePeriod = null) =>
         _log = new WatchSessionLog(
             record,

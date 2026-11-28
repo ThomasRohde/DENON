@@ -47,7 +47,8 @@ reads this line for the now-playing hero. Keep the format stable.
 `session.started` / `session.ended` on the `media` stream with `kind: "appletv"`, `title`, `app`, `appId`,
 `appleTvDevice`, `appleTvModel`, `hasTitle`, `subtitle`, `season`/`episode`, `receiverInput`, `durationSec`,
 `watchedSec`, `avgVolume` and `reason` (`switched`, `app_closed`, `standby`, `paused`, `disconnected`,
-`plugin_stopped`, `app_shutdown`, `device_disabled`). One `appletv.app_ended` summary per app run.
+`plugin_stopped`, `app_shutdown`, `device_disabled`, `app_crashed`: closed at the next start, at the time it was last
+seen, after Denon Desktop did not stop cleanly). One `appletv.app_ended` summary per app run.
 
 ## Build and probe
 

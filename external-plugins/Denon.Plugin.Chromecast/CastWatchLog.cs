@@ -21,6 +21,9 @@ internal sealed class CastWatchLog(Action<string, Dictionary<string, object?>> r
 
     private readonly WatchSessionLog _log = new(record, Kind);
 
+    /// <summary>The shared log, for the crash checkpoint.</summary>
+    internal WatchSessionLog Sessions => _log;
+
     /// <summary>Call on every device state change.</summary>
     public void Update(CastDeviceConfig device, CastDeviceState state, PluginReceiverSnapshot receiver, DateTimeOffset now) =>
         _log.Update(

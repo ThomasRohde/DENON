@@ -20,6 +20,24 @@ public interface IPluginEventLogger
         IReadOnlyDictionary<string, object?>? data = null,
         string? stream = null,
         string origin = "plugin");
+
+    /// <summary>
+    /// Like <see cref="RecordEvent(string, IReadOnlyDictionary{string, object?}?, string?, string)"/>, for an event
+    /// written later than it happened (a session that a crash left open, closed at the next start). The event gets
+    /// <paramref name="occurredAt"/> as its time.
+    /// </summary>
+    void RecordEvent(
+        string eventName,
+        IReadOnlyDictionary<string, object?>? data,
+        string? stream,
+        string origin,
+        DateTimeOffset occurredAt);
+
+    /// <summary>
+    /// False while the user has event logging turned off: the host writes no events then, and a plugin should keep no
+    /// viewing or listening activity in its own files either.
+    /// </summary>
+    bool IsEnabled { get; }
 }
 
 public interface IPluginStorage
