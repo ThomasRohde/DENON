@@ -40,8 +40,7 @@ public sealed class RoomIntelligenceService
     private string _lastActiveReceiverId = string.Empty;
     private DateTimeOffset _lastHabitSampleAt = DateTimeOffset.MinValue;
     private DateTimeOffset _lastHabitSaveAt = DateTimeOffset.MinValue;
-    private AcousticStatus? _cachedAcoustics;
-    private DateTimeOffset _lastAcousticsRefreshUtc = DateTimeOffset.MinValue;
+    private readonly AcousticsCheckSchedule _acousticsCheck = new();
     private int _acousticsRefreshInFlight;
     private DateTimeOffset _lastHueMovieDimAt = DateTimeOffset.MinValue;
     private IReadOnlyList<RoomInsight> _currentInsights = [];
@@ -291,16 +290,6 @@ public sealed class RoomIntelligenceService
         RecomputeInsights();
     }
 
-    public void UpdateCachedAcoustics(AcousticStatus acoustics)
-    {
-        lock (_sync)
-        {
-            _cachedAcoustics = acoustics;
-            _lastAcousticsRefreshUtc = DateTimeOffset.UtcNow;
-        }
-
-        RecomputeInsights();
-    }
 
     public IReadOnlyList<RoomInsight> DiagnoseRoom()
     {
@@ -366,12 +355,11 @@ public sealed class RoomIntelligenceService
                     FixActionKey: "avr.late_night_comfort"));
             }
 
-            // 3b. Acoustic intelligence (using lazily cached Telnet acoustics)
-            AcousticStatus? acoustics;
+            // 3b. Acoustic intelligence: the kept acoustics, which the receiver's PS/DIM pushes keep current.
+            var acoustics = snap.Acoustics;
             DateTimeOffset lastHueDim;
             lock (_sync)
             {
-                acoustics = _cachedAcoustics;
                 lastHueDim = _lastHueMovieDimAt;
             }
 
@@ -600,26 +588,13 @@ public sealed class RoomIntelligenceService
                 return (true, "Ran Fix Silent Audio (powered ON, unmuted, set audible volume).");
 
             case "avr.dim_panel":
+                // The set reads the acoustics back into the kept state: the insight goes with that change.
                 await _receiverController.SetDimmerAsync("DAR", ct);
-                lock (_sync)
-                {
-                    if (_cachedAcoustics is not null)
-                    {
-                        _cachedAcoustics = _cachedAcoustics with { Dimmer = "DAR" };
-                    }
-                }
                 RecomputeInsights();
                 return (true, "Dimmed Denon front panel display to Dark.");
 
             case "avr.dynvol_off":
                 await _receiverController.SetDynamicVolumeAsync("OFF", ct);
-                lock (_sync)
-                {
-                    if (_cachedAcoustics is not null)
-                    {
-                        _cachedAcoustics = _cachedAcoustics with { DynamicVolume = "OFF" };
-                    }
-                }
                 RecomputeInsights();
                 return (true, "Turned Audyssey Dynamic Volume OFF for full musical dynamics.");
 
@@ -679,11 +654,7 @@ public sealed class RoomIntelligenceService
         var plugins = _pluginHost.GetPlugins();
         var insights = DiagnoseRoom();
         var queue = _queueService.Snapshot.Queue;
-        AcousticStatus? acoustics;
-        lock (_sync)
-        {
-            acoustics = _cachedAcoustics;
-        }
+        var acoustics = snap.Acoustics;
 
         var resolvedNowPlaying = st is null
             ? null
@@ -970,26 +941,26 @@ public sealed class RoomIntelligenceService
                 RecordLiveObservation(st);
             }
 
-            // A HEOS-only speaker has no acoustics on port 23. The read is 10 queries and waits for the command
-            // gate first: 8 s, so a poll in progress does not cancel it half way (which reset the Telnet link).
+            // A HEOS-only speaker has no acoustics on port 23. The PS/DIM pushes keep the kept acoustics current, so
+            // the full read runs only when the schedule says (see AcousticsCheckSchedule). It is 10 queries and waits
+            // for the command gate first: 8 s, so a poll in progress does not cancel it half way (which reset the link).
             if (_receiverController.IsAvrProtocolAvailable &&
-                (now - _lastAcousticsRefreshUtc) >= TimeSpan.FromSeconds(90) &&
+                _acousticsCheck.IsDue(now, snap.Acoustics is not null, _receiverController.AvrLinkGeneration, st.InputSource) &&
                 Interlocked.CompareExchange(ref _acousticsRefreshInFlight, 1, 0) == 0)
             {
+                _acousticsCheck.Started(now);
                 _ = Task.Run(async () =>
                 {
                     try
                     {
                         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-                        var acoustics = await _receiverController.GetAcousticStatusAsync(cts.Token);
-                        UpdateCachedAcoustics(acoustics);
+                        // The read goes into the kept state; the state change recomputes the insights.
+                        await _receiverController.GetAcousticStatusAsync(cts.Token);
+                        _acousticsCheck.Read(_receiverController.AvrLinkGeneration, _stateStore.Snapshot.Status?.InputSource);
                     }
                     catch
                     {
-                        lock (_sync)
-                        {
-                            _lastAcousticsRefreshUtc = DateTimeOffset.UtcNow;
-                        }
+                        // Tried: the next try waits the minimum gap.
                     }
                     finally
                     {
