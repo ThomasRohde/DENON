@@ -18,11 +18,15 @@ public sealed record SavedLocalTrack(
     bool TagsRead = false,
     DateTime? FileModifiedUtc = null);
 
-/// <summary>The Jukebox queue as it is saved between app runs.</summary>
+/// <summary>
+/// The Jukebox queue as it is saved between app runs. <paramref name="PlayingTrackId"/>: the track that was casting
+/// when this was saved (null when none was), so a restart can cast it again.
+/// </summary>
 public sealed record SavedJukeboxQueue(
     IReadOnlyList<SavedLocalTrack> Tracks,
     bool IsShuffleEnabled,
-    YouTubeRepeatMode RepeatMode);
+    YouTubeRepeatMode RepeatMode,
+    string? PlayingTrackId = null);
 
 /// <summary>A YouTube queue entry as it is saved between app runs.</summary>
 public sealed record SavedYouTubeTrack(
