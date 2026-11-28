@@ -19,7 +19,9 @@ picks the set (`SkinInfo.MetersFor`). Labels around the meters (the panel, the s
 panel and take theme colors.
 
 Control templates and page layouts are the same in every skin (decision 1 below): `Themes/Styles.xaml` and
-`Themes/Icons.xaml` are shared.
+`Themes/Icons.xaml` are shared. The menus have full templates there (`ContextMenu`, `MenuItem` in all four roles,
+separators, submenus, the disabled state), so none falls back to the light Windows menu; `MenuTemplateTests` builds
+one in every theme and skin. The empty-state card of the YouTube, Stations and Cast pages is `EmptyStateCard`.
 
 ## Resource stack
 

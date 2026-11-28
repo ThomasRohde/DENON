@@ -80,7 +80,7 @@
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
-                            <TextBlock Text="{Binding StatusMessage}"
+                            <TextBlock skin:LiveRegion.Polite="True" Text="{Binding StatusMessage}"
                                        FontSize="{DynamicResource FontSize05}"
                                        Foreground="{DynamicResource AccentCyanBrightBrush}"
                                        TextWrapping="Wrap"
@@ -106,7 +106,7 @@
                         <StackPanel>
                             <WrapPanel VerticalAlignment="Center">
                                 <TextBlock Text="BRIDGE IP" Style="{StaticResource HueSectionLabel}" VerticalAlignment="Center" Margin="{skin:Space 0,0,10,6}" />
-                                <TextBox Text="{Binding BridgeIpInput, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource HueTextBox}" Tag="192.168.1.42" Width="{skin:Size 152}" Margin="{skin:Space 0,0,8,6}" ToolTip="Local LAN IP of your Philips Hue Bridge (e.g. 192.168.1.42)" />
+                                <TextBox AutomationProperties.Name="Bridge IP address" Text="{Binding BridgeIpInput, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource HueTextBox}" Tag="192.168.1.42" Width="{skin:Size 152}" Margin="{skin:Space 0,0,8,6}" ToolTip="Local LAN IP of your Philips Hue Bridge (e.g. 192.168.1.42)" />
                                 <Button Content="Auto-Discover" Command="{Binding DiscoverBridgeCommand}" Style="{StaticResource HueButton}" Padding="{skin:Space 10,6}" Margin="{skin:Space 0,0,6,6}" />
                                 <Button Content="Press Bridge Button &amp; Pair" Command="{Binding StartPairingCommand}" Style="{StaticResource HuePrimaryButton}" Padding="{skin:Space 11,6}" Margin="{skin:Space 0,0,6,6}" />
                                 <Button Content="Cancel" Command="{Binding CancelPairingCommand}" Style="{StaticResource HueButton}" Padding="{skin:Space 10,6}" Visibility="{Binding IsPairing, Converter={StaticResource HueBoolToVis}}" Margin="{skin:Space 0,0,6,6}" />
@@ -125,7 +125,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Command="{Binding DataContext.SelectDiscoveredBridgeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        <Button AutomationProperties.Name="{Binding IpAddress, StringFormat='Use bridge {0}'}" Command="{Binding DataContext.SelectDiscoveredBridgeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}"
                                                 Style="{StaticResource HueButton}"
                                                 Padding="{skin:Space 10,4}"
@@ -291,7 +291,7 @@
                                         <TextBlock Text="SENSITIVITY" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" />
                                         <TextBlock Text="{Binding MusicSyncSensitivityLabel}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource AccentAmberBrush}" HorizontalAlignment="Right" />
                                     </DockPanel>
-                                    <Slider Minimum="0.5" Maximum="2.5" SmallChange="0.1" LargeChange="0.25" Value="{Binding MusicSyncSensitivity}" Margin="{skin:Space 0,4,0,0}" />
+                                    <Slider AutomationProperties.Name="Music sync sensitivity" Minimum="0.5" Maximum="2.5" SmallChange="0.1" LargeChange="0.25" Value="{Binding MusicSyncSensitivity}" Margin="{skin:Space 0,4,0,0}" />
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="2">
@@ -299,7 +299,7 @@
                                         <TextBlock Text="MIN BRIGHT" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" />
                                         <TextBlock Text="{Binding MusicSyncMinBrightness, StringFormat='{}{0}%'}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextSoftBrush}" HorizontalAlignment="Right" />
                                     </DockPanel>
-                                    <Slider Minimum="5" Maximum="80" Value="{Binding MusicSyncMinBrightness}" Margin="{skin:Space 0,4,0,0}" />
+                                    <Slider AutomationProperties.Name="Music sync minimum brightness" Minimum="5" Maximum="80" Value="{Binding MusicSyncMinBrightness}" Margin="{skin:Space 0,4,0,0}" />
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="4">
@@ -307,7 +307,7 @@
                                         <TextBlock Text="MAX BRIGHT" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" />
                                         <TextBlock Text="{Binding MusicSyncMaxBrightness, StringFormat='{}{0}%'}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextSoftBrush}" HorizontalAlignment="Right" />
                                     </DockPanel>
-                                    <Slider Minimum="25" Maximum="100" Value="{Binding MusicSyncMaxBrightness}" Margin="{skin:Space 0,4,0,0}" />
+                                    <Slider AutomationProperties.Name="Music sync maximum brightness" Minimum="25" Maximum="100" Value="{Binding MusicSyncMaxBrightness}" Margin="{skin:Space 0,4,0,0}" />
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
@@ -388,9 +388,9 @@
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Button Content="All On" Command="{Binding AllLightsOnCommand}" Style="{StaticResource HueButton}" Padding="{skin:Space 10,4}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,5,0}" />
                                 <Button Content="All Off" Command="{Binding AllLightsOffCommand}" Style="{StaticResource HueButton}" Padding="{skin:Space 10,4}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,8,0}" />
-                                <Button Content="15%" Command="{Binding SetAllBrightnessCommand}" CommandParameter="15" Style="{StaticResource HueButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,4,0}" />
-                                <Button Content="50%" Command="{Binding SetAllBrightnessCommand}" CommandParameter="50" Style="{StaticResource HueButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,4,0}" />
-                                <Button Content="100%" Command="{Binding SetAllBrightnessCommand}" CommandParameter="100" Style="{StaticResource HueButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" />
+                                <Button AutomationProperties.Name="All lights to 15 percent" Content="15%" Command="{Binding SetAllBrightnessCommand}" CommandParameter="15" Style="{StaticResource HueButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,4,0}" />
+                                <Button AutomationProperties.Name="All lights to 50 percent" Content="50%" Command="{Binding SetAllBrightnessCommand}" CommandParameter="50" Style="{StaticResource HueButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,4,0}" />
+                                <Button AutomationProperties.Name="All lights to 100 percent" Content="100%" Command="{Binding SetAllBrightnessCommand}" CommandParameter="100" Style="{StaticResource HueButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" />
                             </StackPanel>
                         </DockPanel>
 
@@ -403,7 +403,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Command="{Binding DataContext.SelectRoomCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    <Button AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.SelectRoomCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
                                             Margin="{skin:Space 0,0,8,8}"
                                             Cursor="Hand">
@@ -462,7 +462,7 @@
                                         <ColumnDefinition Width="{skin:Size 42}" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="DIMMER" Style="{StaticResource HueSectionLabel}" VerticalAlignment="Center" Margin="{skin:Space 0,0,10,0}" />
-                                    <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding SelectedRoomBrightness}" VerticalAlignment="Center" />
+                                    <Slider AutomationProperties.Name="Room brightness" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding SelectedRoomBrightness}" VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="2" Text="{Binding SelectedRoomBrightness, StringFormat='{}{0}%'}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize06}" Foreground="{DynamicResource AccentAmberBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                 </Grid>
 
@@ -475,7 +475,7 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Button Command="{Binding DataContext.ApplyMoodPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            <Button AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.ApplyMoodPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}"
                                                     Style="{StaticResource HueButton}"
                                                     Padding="{skin:Space 9,5}"
@@ -542,28 +542,28 @@
                             </DockPanel>
                         </Border>
 
-                        <CheckBox IsChecked="{Binding SyncWithSmartScenes}" Style="{StaticResource HueCheckBox}">
+                        <CheckBox AutomationProperties.Name="Sync with Denon Smart Scenes" IsChecked="{Binding SyncWithSmartScenes}" Style="{StaticResource HueCheckBox}">
                             <StackPanel>
                                 <TextBlock Text="Sync with Denon Smart Scenes" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Movie Night → Cinema Dim • Late Night → Candlelight • Party → Neon" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </CheckBox>
 
-                        <CheckBox IsChecked="{Binding TurnOnWithReceiverPower}" Style="{StaticResource HueCheckBox}" Margin="{skin:Space 0,8,0,4}">
+                        <CheckBox AutomationProperties.Name="Turn on Hue lights when Denon powers on" IsChecked="{Binding TurnOnWithReceiverPower}" Style="{StaticResource HueCheckBox}" Margin="{skin:Space 0,8,0,4}">
                             <StackPanel>
                                 <TextBlock Text="Turn on Hue lights when Denon powers ON" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Brings up room ambiance automatically with your receiver" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </CheckBox>
 
-                        <CheckBox IsChecked="{Binding TurnOffWithReceiverStandby}" Style="{StaticResource HueCheckBox}" Margin="{skin:Space 0,6,0,4}">
+                        <CheckBox AutomationProperties.Name="Turn off Hue lights when Denon enters standby" IsChecked="{Binding TurnOffWithReceiverStandby}" Style="{StaticResource HueCheckBox}" Margin="{skin:Space 0,6,0,4}">
                             <StackPanel>
                                 <TextBlock Text="Turn off Hue lights when Denon enters Standby" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="One-button room shutdown when you turn off your AVR" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </CheckBox>
 
-                        <CheckBox IsChecked="{Binding CinemaPauseLights}" Style="{StaticResource HueCheckBox}" Margin="{skin:Space 0,6,0,10}">
+                        <CheckBox AutomationProperties.Name="Cinema pause lights" IsChecked="{Binding CinemaPauseLights}" Style="{StaticResource HueCheckBox}" Margin="{skin:Space 0,6,0,10}">
                             <StackPanel>
                                 <TextBlock Text="Cinema Pause Lights (Play / Pause sync)" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Gently brightens to 55% on Pause, dims back to 18% on Resume" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
@@ -655,7 +655,7 @@
                                                 <ColumnDefinition Width="{skin:Size 38}" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Grid.Column="0" Text="BRIGHT" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" />
-                                            <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding BrightnessPercent}" VerticalAlignment="Center" />
+                                            <Slider AutomationProperties.Name="{Binding Name, StringFormat='{}{0} brightness'}" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding BrightnessPercent}" VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="2" Text="{Binding BrightnessPercent, StringFormat='{}{0}%'}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextSoftBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                         </Grid>
 
@@ -667,7 +667,7 @@
                                                 <ColumnDefinition Width="{skin:Size 46}" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Grid.Column="0" Text="WARMTH" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" />
-                                            <Slider Grid.Column="1" Minimum="153" Maximum="500" Value="{Binding ColorTempMirek}" VerticalAlignment="Center" />
+                                            <Slider AutomationProperties.Name="{Binding Name, StringFormat='{}{0} warmth'}" Grid.Column="1" Minimum="153" Maximum="500" Value="{Binding ColorTempMirek}" VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="2" Text="{Binding ColorTempKelvinLabel}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource AccentAmberTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                         </Grid>
 
@@ -681,7 +681,7 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Button Command="{Binding DataContext.ApplySwatchCommand, RelativeSource={RelativeSource AncestorType=Border}}"
+                                                    <Button AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.ApplySwatchCommand, RelativeSource={RelativeSource AncestorType=Border}}"
                                                             CommandParameter="{Binding}"
                                                             ToolTip="{Binding Name}"
                                                             Width="{skin:Size 20}"

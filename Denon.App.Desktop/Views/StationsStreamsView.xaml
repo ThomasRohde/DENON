@@ -3,6 +3,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:skin="clr-namespace:Denon.App.Desktop.Infrastructure.Theming"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sdk="clr-namespace:Denon.App.PluginSdk.Wpf;assembly=Denon.App.PluginSdk.Wpf"
              xmlns:infra="clr-namespace:Denon.App.Desktop.Infrastructure"
              xmlns:controls="clr-namespace:Denon.App.Desktop.Controls">
     <Grid>
@@ -52,7 +53,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBox Grid.Column="0"
+                        <TextBox AutomationProperties.Name="Stream address" Grid.Column="0"
                                  Text="{Binding CustomStreamUrl, UpdateSourceTrigger=PropertyChanged}"
                                  Tag="Enter stream URL (e.g. http://live-icy.dr.dk/A/A08L.mp3)..."
                                  ToolTip="Enter any HTTP/HTTPS MP3, AAC, or Icecast stream URL" />
@@ -76,7 +77,7 @@
                                   Style="{StaticResource ToggleSwitchStyle}" />
                     </StackPanel>
 
-                    <TextBlock Text="{Binding CustomStreamProbeStatus}"
+                    <TextBlock sdk:LiveRegion.Polite="True" Text="{Binding CustomStreamProbeStatus}"
                                Foreground="{Binding CustomStreamProbeSuccess, Converter={StaticResource NullableBoolToBrush}}"
                                FontSize="{DynamicResource FontSize06}"
                                FontFamily="{DynamicResource MonoFont}"
@@ -97,7 +98,7 @@
                     <DockPanel Grid.Row="0" Margin="{skin:Space 0,0,0,12}">
                         <TextBlock Text="PRESET STATIONS" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <TextBox Width="{skin:Size 210}"
+                            <TextBox AutomationProperties.Name="Filter stations" Width="{skin:Size 210}"
                                      Text="{Binding StationSearchText, UpdateSourceTrigger=PropertyChanged}"
                                      Tag="Filter stations..."
                                      ToolTip="Filter stations by name, alias, or URL"
@@ -132,7 +133,7 @@
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled"
                                   Padding="{skin:Space 0,0,6,0}">
-                        <ItemsControl ItemsSource="{Binding FilteredStationPresets}">
+                        <ItemsControl x:Name="StationPresetList" ItemsSource="{Binding FilteredStationPresets}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Background="{DynamicResource CardElevatedBrush}"
@@ -163,40 +164,40 @@
                                                     <TextBlock Text="{Binding Monogram}" FontSize="{DynamicResource FontSize06}" FontWeight="Black" Foreground="{Binding BadgeForegroundBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
 
-                                                <TextBox Grid.Column="1" Text="{Binding Alias, UpdateSourceTrigger=PropertyChanged}" ToolTip="Alias" Padding="{skin:Space 8,6}" />
-                                                <TextBox Grid.Column="3" Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Display Name" Padding="{skin:Space 8,6}" />
-                                                <TextBox Grid.Column="5" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" ToolTip="Stream URL" Padding="{skin:Space 8,6}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize06}" />
+                                                <TextBox AutomationProperties.Name="Station alias" Grid.Column="1" Text="{Binding Alias, UpdateSourceTrigger=PropertyChanged}" ToolTip="Alias" Padding="{skin:Space 8,6}" />
+                                                <TextBox AutomationProperties.Name="Station display name" Grid.Column="3" Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Display Name" Padding="{skin:Space 8,6}" />
+                                                <TextBox AutomationProperties.Name="Station stream URL" Grid.Column="5" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" ToolTip="Stream URL" Padding="{skin:Space 8,6}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize06}" />
 
                                                 <StackPanel Grid.Column="7" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Button Content="▶"
+                                                    <Button AutomationProperties.Name="{Binding DisplayName, StringFormat='Play {0}'}" Content="▶"
                                                             Command="{Binding DataContext.PlayPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                             CommandParameter="{Binding}"
                                                             Style="{StaticResource PrimaryButton}"
                                                             Padding="{skin:Space 10,6}"
                                                             Margin="{skin:Space 0,0,5,0}"
                                                             ToolTip="Play Station" />
-                                                    <Button Content="Test"
+                                                    <Button AutomationProperties.Name="{Binding DisplayName, StringFormat='Test {0}'}" Content="Test"
                                                             Command="{Binding DataContext.TestPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                             CommandParameter="{Binding}"
                                                             Style="{StaticResource SecondaryButton}"
                                                             Padding="{skin:Space 9,6}"
                                                             Margin="{skin:Space 0,0,5,0}"
                                                             ToolTip="Verify Stream HTTP Health &amp; Bitrate" />
-                                                    <Button Content="↑"
+                                                    <Button AutomationProperties.Name="{Binding DisplayName, StringFormat='Move {0} up'}" Content="↑"
                                                             Command="{Binding DataContext.MoveStationUpCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                             CommandParameter="{Binding}"
                                                             Style="{StaticResource SecondaryButton}"
                                                             Padding="{skin:Space 8,6}"
                                                             Margin="{skin:Space 0,0,4,0}"
                                                             ToolTip="Move Up" />
-                                                    <Button Content="↓"
+                                                    <Button AutomationProperties.Name="{Binding DisplayName, StringFormat='Move {0} down'}" Content="↓"
                                                             Command="{Binding DataContext.MoveStationDownCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                             CommandParameter="{Binding}"
                                                             Style="{StaticResource SecondaryButton}"
                                                             Padding="{skin:Space 8,6}"
                                                             Margin="{skin:Space 0,0,4,0}"
                                                             ToolTip="Move Down" />
-                                                    <Button Content="✕"
+                                                    <Button AutomationProperties.Name="{Binding DisplayName, StringFormat='Remove {0}'}" Content="✕"
                                                             Command="{Binding DataContext.RemoveStationCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                             CommandParameter="{Binding}"
                                                             Style="{StaticResource DangerButton}"
@@ -216,13 +217,13 @@
                                                            Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSize05}" />
                                                 <TextBox Grid.Column="1" Text="{Binding LogoUrl, UpdateSourceTrigger=PropertyChanged, Delay=400}"
                                                          ToolTip="The station's own logo: an https address or the full path of an image file on this PC. Empty uses the TuneIn logo."
-                                                         AutomationProperties.Name="Station logo address"
+                                                         AutomationProperties.Name="{Binding DisplayName, StringFormat='Logo address for {0}'}"
                                                          Padding="{skin:Space 8,4}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize05}" />
-                                                <CheckBox Grid.Column="2" Content="Look up on TuneIn" IsChecked="{Binding TuneInLogo}" VerticalAlignment="Center"
+                                                <CheckBox AutomationProperties.Name="{Binding DisplayName, StringFormat='Look up the logo of {0} on TuneIn'}" Grid.Column="2" Content="Look up on TuneIn" IsChecked="{Binding TuneInLogo}" VerticalAlignment="Center"
                                                           Margin="{skin:Space 10,0,0,0}" Foreground="{DynamicResource TextStrongBrush}"
                                                           ToolTip="Search TuneIn's directory for a logo by the station's name when it has no own logo. Off: no TuneIn search." />
                                             </Grid>
-                                            <TextBlock Text="{Binding LogoProblem}"
+                                            <TextBlock sdk:LiveRegion.Polite="True" Text="{Binding LogoProblem}"
                                                        Foreground="{DynamicResource AccentAmberBrush}"
                                                        FontSize="{DynamicResource FontSize04}"
                                                        Margin="{skin:Space 44,4,0,0}"
@@ -241,6 +242,59 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
+
+                    <!-- Empty state: no stations saved yet. -->
+                    <Border Grid.Row="2">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource EmptyStateCard}">
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding HasItems, ElementName=StationPresetList}" Value="False" />
+                                            <Condition Binding="{Binding IsStationFilterActive}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="No stations saved yet" Style="{StaticResource EmptyStateTitle}" />
+                            <TextBlock Text="Find one among more than 40,000 live stations in the Radio Explorer and press + Save. It shows up here, ready to play."
+                                       Style="{StaticResource EmptyStateText}" />
+                            <Button Content="Find a Station"
+                                    Command="{Binding SetStationsSubTabCommand}"
+                                    CommandParameter="Explorer"
+                                    Style="{StaticResource PrimaryButton}"
+                                    HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Empty state: the filter hides every station. -->
+                    <Border Grid.Row="2">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource EmptyStateCard}">
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding HasItems, ElementName=StationPresetList}" Value="False" />
+                                            <Condition Binding="{Binding IsStationFilterActive}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="No station matches the filter" Style="{StaticResource EmptyStateTitle}" />
+                            <TextBlock Text="None of your stations has that name, alias or address."
+                                       Style="{StaticResource EmptyStateText}" />
+                            <Button Content="Clear Filter"
+                                    Command="{Binding ClearStationSearchCommand}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 
@@ -255,7 +309,7 @@
                                 Style="{StaticResource SecondaryButton}"
                                 Padding="{skin:Space 12,6}" />
                     </DockPanel>
-                    <TextBlock Text="{Binding FavoritesStatusText}" FontSize="{DynamicResource FontSize06}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="{skin:Space 0,0,0,8}" />
+                    <TextBlock sdk:LiveRegion.Polite="True" Text="{Binding FavoritesStatusText}" FontSize="{DynamicResource FontSize06}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="{skin:Space 0,0,0,8}" />
 
                     <ScrollViewer MaxHeight="{skin:Size 110}"
                                   VerticalScrollBarVisibility="Auto"
@@ -268,7 +322,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Command="{Binding DataContext.PlayFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    <Button AutomationProperties.Name="{Binding Name, StringFormat='Play favorite {0}'}" Command="{Binding DataContext.PlayFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                             CommandParameter="{Binding}"
                                             Style="{StaticResource HardwareChipButton}"
                                             Margin="{skin:Space 0,0,8,8}"
@@ -309,9 +363,9 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBox Grid.Column="0" Text="{Binding RadioBrowserQuery, UpdateSourceTrigger=PropertyChanged}" KeyDown="RadioBrowserSearch_KeyDown" Tag="Station name (e.g. BBC, SomaFM, Paradise)..." />
-                        <TextBox Grid.Column="2" Text="{Binding RadioBrowserTag, UpdateSourceTrigger=PropertyChanged}" KeyDown="RadioBrowserSearch_KeyDown" Tag="Genre / Tag (jazz, lofi)..." />
-                        <TextBox Grid.Column="4" Text="{Binding RadioBrowserCountry, UpdateSourceTrigger=PropertyChanged}" KeyDown="RadioBrowserSearch_KeyDown" Tag="Country (Denmark, UK)..." />
+                        <TextBox AutomationProperties.Name="Station name" Grid.Column="0" Text="{Binding RadioBrowserQuery, UpdateSourceTrigger=PropertyChanged}" KeyDown="RadioBrowserSearch_KeyDown" Tag="Station name (e.g. BBC, SomaFM, Paradise)..." />
+                        <TextBox AutomationProperties.Name="Genre or tag" Grid.Column="2" Text="{Binding RadioBrowserTag, UpdateSourceTrigger=PropertyChanged}" KeyDown="RadioBrowserSearch_KeyDown" Tag="Genre / Tag (jazz, lofi)..." />
+                        <TextBox AutomationProperties.Name="Country" Grid.Column="4" Text="{Binding RadioBrowserCountry, UpdateSourceTrigger=PropertyChanged}" KeyDown="RadioBrowserSearch_KeyDown" Tag="Country (Denmark, UK)..." />
                         <Button Grid.Column="6" Content="Search Directory" Command="{Binding SearchRadioBrowserCommand}" Style="{StaticResource PrimaryButton}" />
                     </Grid>
 
@@ -329,13 +383,13 @@
                         <CheckBox HorizontalAlignment="Right" Content="Hi-Res (256k+ / FLAC) only" IsChecked="{Binding RadioBrowserHiResOnly}" Style="{StaticResource ToggleSwitchStyle}" Margin="0" />
                     </DockPanel>
 
-                    <TextBlock Text="{Binding RadioBrowserStatusText}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentCyanBrightBrush}" Margin="{skin:Space 0,8,0,0}" />
+                    <TextBlock sdk:LiveRegion.Polite="True" Text="{Binding RadioBrowserStatusText}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentCyanBrightBrush}" Margin="{skin:Space 0,8,0,0}" />
                 </StackPanel>
             </Border>
 
             <Border Grid.Row="1" Style="{StaticResource SurfaceCard}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="{skin:Space 0,0,6,0}">
-                    <ItemsControl ItemsSource="{Binding RadioBrowserResults}">
+                    <ItemsControl x:Name="RadioBrowserList" ItemsSource="{Binding RadioBrowserResults}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource Ink11Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius04}" Padding="{skin:Space 10,8}" Margin="{skin:Space 0,0,0,7}">
@@ -373,14 +427,14 @@
                                         </Border>
 
                                         <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Content="▶ Play"
+                                            <Button AutomationProperties.Name="{Binding Name, StringFormat='Play {0}'}" Content="▶ Play"
                                                     Command="{Binding DataContext.PlayRadioBrowserStationCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}"
                                                     Style="{StaticResource PrimaryButton}"
                                                     Padding="{skin:Space 10,6}"
                                                     FontSize="{DynamicResource FontSize04}"
                                                     Margin="{skin:Space 0,0,5,0}" />
-                                            <Button Content="+ Save"
+                                            <Button AutomationProperties.Name="{Binding Name, StringFormat='Save {0} as a preset'}" Content="+ Save"
                                                     Command="{Binding DataContext.SaveRadioBrowserStationCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}"
                                                     Style="{StaticResource SecondaryButton}"
@@ -393,6 +447,33 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+            </Border>
+
+            <!-- Empty state: a search found nothing (hidden while it runs). -->
+            <Border Grid.Row="1" Margin="{skin:Space 16}">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource EmptyStateCard}">
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding HasItems, ElementName=RadioBrowserList}" Value="False" />
+                                    <Condition Binding="{Binding IsSearchingRadioBrowser}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="No stations found" Style="{StaticResource EmptyStateTitle}" />
+                    <TextBlock Text="Search by name, genre or country above, or start with the stations that stream in hi-res."
+                               Style="{StaticResource EmptyStateText}" />
+                    <Button Content="Show Hi-Res Stations"
+                            Command="{Binding QuickRadioTagCommand}"
+                            CommandParameter="FLAC"
+                            Style="{StaticResource PrimaryButton}"
+                            HorizontalAlignment="Center" />
+                </StackPanel>
             </Border>
         </Grid>
     </Grid>
