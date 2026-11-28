@@ -1266,11 +1266,13 @@ public sealed partial class MainViewModel : ObservableObject
                 ? _youtubeQueueService.Snapshot.CurrentTrack
                 : null;
 
-            // The logo of a saved station: from the file on this PC, else one search (not in screenshot mode).
-            var stationLogoUrl = _stationLogos.TryGet(activeStation?.DisplayName);
-            if (activeStation is not null && stationLogoUrl is null && !_freezeVuForScreenshots)
+            // The logo of a saved station: its own logo, else TuneIn's from the file on this PC, else one search (not
+            // in screenshot mode, and not for a station whose TuneIn lookup is off).
+            var activeStationModel = activeStation?.ToModel();
+            var stationLogoUrl = _stationLogos.TryGet(activeStationModel);
+            if (activeStationModel is not null && stationLogoUrl is null && !_freezeVuForScreenshots)
             {
-                _ = _stationLogos.EnsureAsync(activeStation.DisplayName);
+                _ = _stationLogos.EnsureAsync(activeStationModel);
             }
 
             var resolved = ApplyHeroCast(NowPlayingResolver.Resolve(

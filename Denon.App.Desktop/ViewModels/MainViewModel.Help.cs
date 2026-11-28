@@ -694,6 +694,7 @@ public sealed partial class MainViewModel
             troubleshooting:
             [
                 new("A station does not play on HEOS?", "Click Test on the preset. It checks the HTTP status and the stream type. Some stations use HTTPS redirects or HLS playlists that older HEOS firmware cannot play. Try a direct MP3, AAC or FLAC stream."),
+                new("A station shows the wrong logo or none?", "The logo comes from one TuneIn search by the station's name. To set your own, put an https address or the full path of an image file on this PC in the preset's Logo box and click Save Changes. Untick 'Look up on TuneIn' to stop the search for that station."),
             ],
             quickJumps:
             [

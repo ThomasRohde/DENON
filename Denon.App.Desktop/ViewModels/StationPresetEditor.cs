@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using Denon.App.Core.Models;
+using Denon.App.Core.Services;
 using Denon.App.Desktop.Infrastructure;
 using Brush = System.Windows.Media.Brush;
 using Color = System.Windows.Media.Color;
@@ -22,6 +23,8 @@ public sealed class StationPresetEditor : ObservableObject
     private string _alias = string.Empty;
     private string _displayName = string.Empty;
     private string _url = string.Empty;
+    private string _logoUrl = string.Empty;
+    private bool _tuneInLogo = true;
     private bool _isCurrentlyPlaying;
     private bool _isProbing;
     private string _probeStatusText = string.Empty;
@@ -68,6 +71,32 @@ public sealed class StationPresetEditor : ObservableObject
         }
     }
 
+    /// <summary>The station's own logo: an https address or an image file on this PC. Empty uses TuneIn's.</summary>
+    public string LogoUrl
+    {
+        get => _logoUrl;
+        set
+        {
+            if (SetProperty(ref _logoUrl, value))
+            {
+                OnPropertyChanged(nameof(LogoProblem));
+            }
+        }
+    }
+
+    /// <summary>Looks the logo up in TuneIn's directory by the station's name (when it has no own logo).</summary>
+    public bool TuneInLogo
+    {
+        get => _tuneInLogo;
+        set => SetProperty(ref _tuneInLogo, value);
+    }
+
+    /// <summary>Why the own logo cannot be used, or empty.</summary>
+    public string LogoProblem =>
+        string.IsNullOrWhiteSpace(LogoUrl) || StationLogoService.OwnLogoAddress(LogoUrl) is not null
+            ? string.Empty
+            : "The logo must be an https address or a PNG, JPEG, GIF or WebP file on this PC; the station shows no logo.";
+
     public bool IsCurrentlyPlaying
     {
         get => _isCurrentlyPlaying;
@@ -113,7 +142,7 @@ public sealed class StationPresetEditor : ObservableObject
         OnPropertyChanged(nameof(BadgeForegroundBrush));
     }
 
-    public StationPreset ToModel() => new(Alias, DisplayName, Url);
+    public StationPreset ToModel() => new(Alias, DisplayName, Url) { LogoUrl = LogoUrl.Trim(), TuneInLogo = TuneInLogo };
 
     public static StationPresetEditor FromModel(StationPreset preset) =>
         new()
@@ -121,6 +150,8 @@ public sealed class StationPresetEditor : ObservableObject
             Alias = preset.Alias,
             DisplayName = preset.DisplayName,
             Url = preset.Url,
+            LogoUrl = preset.LogoUrl,
+            TuneInLogo = preset.TuneInLogo,
         };
 
     private static string BuildMonogram(string displayName, string alias)

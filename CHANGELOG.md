@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **A saved station can have its own logo.** The Stations page has a Logo box per preset (an https address or the
+  full path of a PNG, JPEG, GIF or WebP file on this PC) and a "Look up on TuneIn" switch. The own logo wins over
+  TuneIn's; with the switch off and no own logo, the station sends nothing to TuneIn and shows no logo. A logo that
+  is plain http, a relative path, a network share or a missing file shows a hint and no logo. The Deck, the phone
+  remote and the MCP now-playing card use it. The phone gets an own logo file by its own request
+  (`GET /api/station-logo`, only the playing station's logo, as a data: address), so the file's path never leaves
+  the PC.
+- **The MCP now-playing card shows the station logo** of the playing saved station, sent in the card's data as a
+  data: address (512 KB at most), because the card may not load pictures from other servers.
+- **12 more channel logos for Danish cable.** A shipped table pins tv-logos files that the name rules cannot find:
+  Viaplay Sport 1–3 (the Nordic Viaplay Sport logo), Discovery ID, MyZen TV, HISTORY2, CNBC (Europe), Bloomberg
+  News, Mezzo, France 2, Rai 1 and Blue Hustler. It counts only when the region's own folders have no match, and a
+  pin in `ChannelLogoOverrides` wins over it. Infokanalen, Lokal infokanal, Eventkanalen and Kanal
+  Hovedstaden/Tegnsprog have no logo in tv-logos.
+
+### Changed
+- **TuneIn logos come over https.** TuneIn's logo servers answer over https, so the search results and the addresses
+  already kept in `station-logos.json` are used as https.
+
 ## [2.10.42] - 2026-11-29
 
 ### Added

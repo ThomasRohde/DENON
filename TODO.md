@@ -37,6 +37,8 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] Chromecast speaker groups (#79): a group from the Google Home app shows as "Speaker group"; cast to it and check
       its card, play/pause and volume, and that Insights counts the listening once (not once per speaker).
 - [ ] Netflix on the Chromecast: check if play/pause commands work (it shares only "Netflix" as the title).
+- [ ] Channel logos: after the update, the Smart TV log says "88 of 92 channels matched"; Rai 1, Viaplay Sport 1,
+      HISTORY2 and CNBC show their logos in the hero.
 
 **Apple TV and HomePod**
 - [ ] Pair the Apple TV again (a wrong PIN must refresh the page); now playing and artwork after wake and sleep; a
@@ -84,7 +86,10 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] Uninstall with "Launch at Windows startup" on: the startup entry is gone. The next in-app update downloads,
       starts and shows notes without the download list.
 - [ ] Insights with the real event log on the installed app.
-- [ ] Station logos: the Deck and the phone remote show the TuneIn logo for a saved station (DR P6 Beat).
+- [ ] Station logos: the Deck and the phone remote show the TuneIn logo for a saved station (DR P6 Beat), now over
+      https. Give another station its own logo (an https address, then an image file on this PC) and Save Changes:
+      the Deck, the phone remote and the MCP now-playing card (show_now_playing) show it. Untick "Look up on TuneIn"
+      on a third station without an own logo: it shows no logo, and the log has no TuneIn search for it.
 - [ ] Update the app while a YouTube track casts: after the restart the log says "was casting when the app closed",
       and the Deck shows the track's title and cover again.
 - [ ] Update the app while a Jukebox track casts: after the restart the log says "was casting when the app closed",
@@ -182,11 +187,8 @@ Each one needs the real devices, and most change them or play media, so they wai
 **UI**
 - [ ] Settings, Scenes, Stations, Cast and the plugin pages have no screen-reader names yet (the main window has).
 - [ ] An empty state for the YouTube, Stations and Cast pages; full dark ContextMenu templates.
-- [ ] Channel logos: 16 of the 92 Danish cable channel names have no logo in tv-logos. Pin them with
-      `ChannelLogoOverrides`; a UI to pin a logo is not built.
-- [ ] A station with a wrong or missing TuneIn match cannot set its own logo. Idea: a logo address per station and a
-      switch to turn the TuneIn lookup off. The logo comes over plain http, and the MCP now-playing card does not
-      show it.
+- [ ] A UI to pin a channel logo (today only `ChannelLogoOverrides` in the Smart TV plugin's config.json). Infokanalen,
+      Lokal infokanal, Eventkanalen and Kanal Hovedstaden/Tegnsprog have no logo in tv-logos at all.
 
 **Theming**
 - [ ] Semantic aliases (Success/Warning/Danger/Info/Accent) over the hue families, so a theme can recolor states.

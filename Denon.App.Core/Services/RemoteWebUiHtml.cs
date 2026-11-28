@@ -512,6 +512,20 @@ function applyRoleUi(role) {
   }
 }
 
+let stationLogoKey = null;
+async function loadStationLogo(key) {
+  try {
+    const r = await fetch('/api/station-logo', { headers: authHeaders() });
+    const j = r.ok ? await r.json() : {};
+    const art = document.getElementById('artImg');
+    if (stationLogoKey !== key) return;
+    if (typeof j.dataUri === 'string' && j.dataUri.startsWith('data:image/')) {
+      art.setAttribute('src', j.dataUri);
+      art.style.display = 'block';
+    }
+  } catch (e) { /* no logo: the card shows without one */ }
+}
+
 async function refreshStatus() {
   try {
     const r = await fetch('/api/status', { headers: authHeaders() });
@@ -563,9 +577,17 @@ async function refreshStatus() {
     const art = document.getElementById('artImg');
     // Set the address only when it changes, so the picture is not loaded again on every refresh.
     if (state.artworkUrl) {
+      stationLogoKey = null;
       if (art.getAttribute('src') !== state.artworkUrl) art.setAttribute('src', state.artworkUrl);
       art.style.display = 'block';
-    } else { art.style.display = 'none'; }
+    } else if (state.stationLogoKey) {
+      // The station's own logo file on the PC: fetched once per logo, as a data: address.
+      if (stationLogoKey !== state.stationLogoKey) {
+        stationLogoKey = state.stationLogoKey;
+        art.style.display = 'none';
+        loadStationLogo(stationLogoKey);
+      }
+    } else { stationLogoKey = null; art.style.display = 'none'; }
 
     if (!dragging && pendingVol === null) {
       const freshAck = acknowledgedVol !== null && (Date.now() - acknowledgedVolAt) < 2800;
