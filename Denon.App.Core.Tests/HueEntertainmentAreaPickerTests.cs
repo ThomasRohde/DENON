@@ -203,5 +203,11 @@ public sealed class HueEntertainmentAreaPickerTests
             string origin = "plugin")
         {
         }
+
+        public void RecordEvent(string eventName, IReadOnlyDictionary<string, object?>? data, string? stream, string origin, DateTimeOffset occurredAt)
+        {
+        }
+
+        public bool IsEnabled => true;
     }
 }

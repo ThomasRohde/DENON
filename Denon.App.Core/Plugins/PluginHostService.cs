@@ -104,7 +104,7 @@ public sealed class PluginHostService : IAsyncDisposable
 
     /// <summary>
     /// A volume change waits this long for the next one before plugins hear of it, so a slider drag or a fade is one
-    /// VolumeChanged event, not one per step.
+    /// VolumeChanged event, not one per step. A mute change is not held back (MuteChanged).
     /// </summary>
     internal TimeSpan VolumeEventDelay { get; set; } = TimeSpan.FromMilliseconds(400);
 
@@ -882,12 +882,18 @@ public sealed class PluginHostService : IAsyncDisposable
             return;
         }
 
-        if (previous.IsConnected && (previous.Volume != current.Volume || previous.IsMuted != current.IsMuted))
+        if (previous.IsConnected && previous.Volume != current.Volume)
         {
             ScheduleVolumeChangedEvent();
         }
 
         var eventsToDispatch = new List<PluginReceiverEvent>();
+
+        // A mute is one press, not a drag: it goes out at once.
+        if (previous.IsConnected && previous.IsMuted != current.IsMuted)
+        {
+            eventsToDispatch.Add(new PluginReceiverEvent(PluginReceiverEventType.MuteChanged, current));
+        }
 
         if (previous.IsConnected && previous.IsPoweredOn != current.IsPoweredOn)
         {
@@ -1272,7 +1278,20 @@ public sealed class PluginHostService : IAsyncDisposable
             string eventName,
             IReadOnlyDictionary<string, object?>? data = null,
             string? stream = null,
-            string origin = "plugin")
+            string origin = "plugin") =>
+            Record(eventName, data, stream, origin, at: null);
+
+        public void RecordEvent(
+            string eventName,
+            IReadOnlyDictionary<string, object?>? data,
+            string? stream,
+            string origin,
+            DateTimeOffset occurredAt) =>
+            Record(eventName, data, stream, origin, occurredAt);
+
+        public bool IsEnabled => telemetry.IsEnabled;
+
+        private void Record(string eventName, IReadOnlyDictionary<string, object?>? data, string? stream, string origin, DateTimeOffset? at)
         {
             var defaultDomain = MapPluginToDomain(pluginId);
             var targetStream = !string.IsNullOrWhiteSpace(stream)
@@ -1289,7 +1308,7 @@ public sealed class PluginHostService : IAsyncDisposable
                     ? telemetry.ResolveOrigin(defaultDomain, fallback: "plugin")
                     : origin;
 
-            telemetry.Record(targetStream, pluginId, eventName, resolvedOrigin, data);
+            telemetry.Record(targetStream, pluginId, eventName, resolvedOrigin, data, at: at);
         }
     }
 

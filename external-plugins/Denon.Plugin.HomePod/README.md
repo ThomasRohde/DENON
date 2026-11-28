@@ -37,7 +37,9 @@ log come from `../Shared`, as for the other external plugins. So each exists onc
    `pwsh ./external-plugins/Denon.Plugin.HomePod/install.ps1`. Close Denon Desktop first when you update.
 2. Open **Plugins → HomePod**. The plugin looks for HomePods at the start and every 10 minutes; press
    **Discover now** to look at once. If discovery finds nothing (a network that blocks multicast), type a
-   HomePod's IP address and press **Add by IP**. For a stereo pair, add both HomePods: the second one joins the first.
+   HomePod's IP address and press **Add by IP**. For a stereo pair, add both HomePods: the second one joins the first. A stereo
+   pair's leader can move to the other HomePod: the plugin hears the HomePods announce it and looks again within
+   seconds.
 3. Each speaker card shows what plays and has **Previous**, **Play / Pause** and **Next**. Untick
    **Linked by Denon Desktop** to leave a speaker alone.
 
@@ -64,7 +66,8 @@ otherwise `<n> of <m> HomePod speaker(s) linked • nothing plays.`
 `session.started` / `session.ended` on the `media` stream with `kind: "homepod"`, `title`, `app`, `appId`,
 `artist`, `album`, `homepodDevice`, `homepodModel`, `homepodSpeakers` (a stereo pair's members), `hasTitle`,
 `durationSec`, `watchedSec` (time it played) and `reason` (`switched`, `stopped`, `paused`, `disconnected`,
-`plugin_stopped`, `app_shutdown`, `speaker_disabled`). One session per song, episode or stream; the 15 s dwell starts
+`plugin_stopped`, `app_shutdown`, `speaker_disabled`, `app_crashed`: closed at the next start, at the time it was
+last seen, after Denon Desktop did not stop cleanly). One session per song, episode or stream; the 15 s dwell starts
 at the first Playing; a pause of 10 minutes ends the session. Also `homepod.connected` / `homepod.disconnected` and
 `homepod.paused_by_automation`.
 

@@ -6,6 +6,7 @@ using Denon.Plugin.AppleTv.Discovery;
 using Denon.Plugin.AppleTv.Protocol.Companion;
 using Denon.Plugin.AppleTv.Protocol.Hap;
 using Denon.Plugin.AppleTv.Protocol.Mrp;
+using Denon.Plugin.Shared.Sessions;
 
 namespace Denon.Plugin.AppleTv;
 
@@ -41,6 +42,7 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider
     private Task? _discoveryLoop;
     private Task? _tickLoop;
     private AppleTvWatchLog? _watchLog;
+    private WatchSessionCheckpoint? _checkpoint;
 
     public PluginManifest Manifest { get; } = new(
         Id: "apple-tv",
@@ -73,6 +75,7 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider
         _config = await context.Storage.LoadConfigAsync(static () => new AppleTvConfig(), cancellationToken);
         _config.Devices ??= [];
         _watchLog = new AppleTvWatchLog((name, data) => RecordRaw(name, data, "external"));
+        _checkpoint = WatchSessionCheckpoint.For(context, _watchLog.Sessions);
         context.ReportStatus($"{_config.Devices.Count} Apple TV(s) configured.", PluginHealthState.Idle);
     }
 
@@ -81,6 +84,12 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider
         _lifetime?.Cancel();
         _lifetime?.Dispose();
         _lifetime = new CancellationTokenSource();
+        if (_context is { } context)
+        {
+            // A crash last time left sessions open: close them at the time they were last seen.
+            _checkpoint?.CloseLeftOpen(context, EventStream);
+        }
+
         foreach (var device in SnapshotConfigs().Where(d => d.Enabled && d.IsPaired))
         {
             StartClient(device);
@@ -100,6 +109,7 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
         _watchLog?.EndAll(DateTimeOffset.UtcNow, _context?.IsAppShuttingDown == true ? "app_shutdown" : "plugin_stopped");
+        _checkpoint?.Clear();
         _lifetime?.Cancel();
         foreach (var timer in _sleepTimers.Values)
         {
@@ -1092,7 +1102,9 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider
             {
                 if (_context is { } context)
                 {
-                    _watchLog?.Tick(() => context.Receiver.CurrentSnapshot, DateTimeOffset.UtcNow);
+                    var now = DateTimeOffset.UtcNow;
+                    _watchLog?.Tick(() => context.Receiver.CurrentSnapshot, now);
+                    _checkpoint?.Tick(now);
                 }
             }
         }

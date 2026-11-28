@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Text.Json;
 using Denon.App.PluginSdk;
 using Denon.Plugin.Chromecast.Cast;
+using Denon.Plugin.Shared.Sessions;
 
 namespace Denon.Plugin.Chromecast;
 
@@ -68,6 +69,7 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
     private Task? _discoveryLoop;
     private Task? _tickLoop;
     private CastWatchLog? _watchLog;
+    private WatchSessionCheckpoint? _checkpoint;
     private bool _warnedNoControl;
 
     public PluginManifest Manifest { get; } = new(
@@ -101,6 +103,7 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
         _config = await context.Storage.LoadConfigAsync(static () => new ChromecastConfig(), cancellationToken);
         _config.Devices ??= [];
         _watchLog = new CastWatchLog((name, data) => RecordRaw(name, data, "external"));
+        _checkpoint = WatchSessionCheckpoint.For(context, _watchLog.Sessions);
         context.ReportStatus($"{_config.Devices.Count} device(s) configured.", PluginHealthState.Idle);
     }
 
@@ -110,6 +113,12 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
         _lifetime = new CancellationTokenSource();
         previous?.Cancel();
         previous?.Dispose();
+        if (_context is { } context)
+        {
+            // A crash last time left sessions open: close them at the time they were last seen.
+            _checkpoint?.CloseLeftOpen(context, EventStream);
+        }
+
         List<CastDeviceConfig> devices;
         lock (_gate)
         {
@@ -135,6 +144,7 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
         _watchLog?.EndAll(DateTimeOffset.UtcNow, StopReason());
+        _checkpoint?.Clear();
         _lifetime?.Cancel();
         foreach (var timer in _idleTimers.Values)
         {
@@ -1221,7 +1231,9 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
             {
                 if (_context is { } context)
                 {
-                    _watchLog?.Tick(_ => context.Receiver.CurrentSnapshot, DateTimeOffset.UtcNow);
+                    var now = DateTimeOffset.UtcNow;
+                    _watchLog?.Tick(_ => context.Receiver.CurrentSnapshot, now);
+                    _checkpoint?.Tick(now);
                 }
             }
         }

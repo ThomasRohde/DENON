@@ -10,7 +10,8 @@ namespace Denon.App.Core.Tests;
 
 /// <summary>
 /// The plugin host with fake plugins: a slow plugin does not hold up the others, events keep their order, volume
-/// changes reach plugins as one VolumeChanged (#45), a plugin that did not start is not run, a toggle at the same
+/// changes reach plugins as one VolumeChanged (#45) and a mute change as MuteChanged at once, a plugin's late event
+/// keeps its own time, a plugin that did not start is not run, a toggle at the same
 /// moment starts a plugin once, and all plugins stop at the same time, once (#45). Plus the LAN rule for
 /// self-signed certificates (#64).
 /// </summary>
@@ -22,6 +23,8 @@ public sealed class PluginHostLifecycleTests : IDisposable
     private readonly List<IAsyncDisposable> _disposables = [];
 
     public PluginHostLifecycleTests() => Directory.CreateDirectory(_tempDir);
+
+    private RoomEventBus? Bus { get; set; }
 
     public void Dispose()
     {
@@ -38,7 +41,8 @@ public sealed class PluginHostLifecycleTests : IDisposable
         var log = new AppLogStore(Path.Combine(_tempDir, Guid.NewGuid().ToString("N") + ".log"));
         var store = new AppSettingsStore(log, Path.Combine(_tempDir, Guid.NewGuid().ToString("N") + ".json"));
         await store.InitializeAsync();
-        var telemetry = new EventTelemetryLog(store, log, new RoomEventBus(log), Path.Combine(_tempDir, "events-" + Guid.NewGuid().ToString("N")));
+        Bus = new RoomEventBus(log);
+        var telemetry = new EventTelemetryLog(store, log, Bus, Path.Combine(_tempDir, "events-" + Guid.NewGuid().ToString("N")));
         _disposables.Add(telemetry);
         var state = new ReceiverStateStore();
         var controller = new ReceiverController(new HeosClient(), new DenonAvrClient(), store, state, telemetry, log);
@@ -114,6 +118,49 @@ public sealed class PluginHostLifecycleTests : IDisposable
         await Task.Delay(800); // No second one comes.
         Assert.Equal(before + 1, VolumeEvents());
         Assert.Equal(35, plugin.LastSnapshot?.Volume);
+    }
+
+    [Fact]
+    public async Task A_mute_change_reaches_plugins_at_once_as_mute_changed_not_volume_changed()
+    {
+        var plugin = new FakePlugin("mute");
+        var (host, state) = await CreateHostAsync(plugin);
+        host.VolumeEventDelay = TimeSpan.FromMilliseconds(300);
+        await Task.Delay(500); // Whatever the start-up state sent has arrived.
+        plugin.EventQueue.Clear();
+
+        state.UpdateStatus(Status(power: false, input: "TV", volume: 30, muted: true));
+
+        await WaitUntilAsync(() => plugin.Events.Contains(PluginReceiverEventType.MuteChanged), 250);
+        Assert.Contains(PluginReceiverEventType.MuteChanged, plugin.Events); // Before the 300 ms volume rest.
+        Assert.True(plugin.LastSnapshot?.IsMuted);
+
+        state.UpdateStatus(Status(power: false, input: "TV", volume: 30, muted: false));
+        await WaitUntilAsync(() => plugin.Events.Count(e => e == PluginReceiverEventType.MuteChanged) == 2);
+        await Task.Delay(500);
+        Assert.Equal(2, plugin.Events.Count(e => e == PluginReceiverEventType.MuteChanged));
+        Assert.DoesNotContain(PluginReceiverEventType.VolumeChanged, plugin.Events);
+        Assert.False(plugin.LastSnapshot?.IsMuted);
+    }
+
+    [Fact]
+    public async Task A_plugin_event_written_later_keeps_the_time_it_happened()
+    {
+        var plugin = new FakePlugin("late");
+        await CreateHostAsync(plugin);
+        var seen = new ConcurrentQueue<RoomEvent>();
+        using var _ = Bus!.Subscribe(seen.Enqueue);
+        var at = DateTimeOffset.Now.AddHours(-3);
+
+        Assert.True(plugin.Context!.Events.IsEnabled);
+        plugin.Context.Events.RecordEvent("session.ended", new Dictionary<string, object?> { ["kind"] = "cast", ["durationSec"] = 60 }, "media", "external", at);
+        plugin.Context.Events.RecordEvent("ping", null, null, "plugin");
+
+        await WaitUntilAsync(() => seen.Count >= 2);
+        var late = Assert.Single(seen, e => e.Event == "session.ended");
+        Assert.Equal(at, late.Timestamp);
+        var now = Assert.Single(seen, e => e.Event == "ping");
+        Assert.True(DateTimeOffset.Now - now.Timestamp < TimeSpan.FromMinutes(1));
     }
 
     [Fact]
@@ -207,7 +254,13 @@ public sealed class PluginHostLifecycleTests : IDisposable
         public int Stops;
         public int ActionsRun;
 
-        public Task InitializeAsync(IPluginContext context, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public IPluginContext? Context { get; private set; }
+
+        public Task InitializeAsync(IPluginContext context, CancellationToken cancellationToken = default)
+        {
+            Context = context;
+            return Task.CompletedTask;
+        }
 
         public async Task StartAsync(CancellationToken cancellationToken = default)
         {

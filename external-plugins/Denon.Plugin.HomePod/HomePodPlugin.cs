@@ -4,6 +4,8 @@ using Denon.App.PluginSdk;
 using Denon.Plugin.AppleTv.Discovery;
 using Denon.Plugin.AppleTv.Protocol.Companion;
 using Denon.Plugin.AppleTv.Protocol.Mrp;
+using Denon.Plugin.Shared.Discovery;
+using Denon.Plugin.Shared.Sessions;
 
 namespace Denon.Plugin.HomePod;
 
@@ -17,6 +19,12 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
 {
     private const string EventStream = "media";
     private static readonly TimeSpan DiscoveryInterval = TimeSpan.FromMinutes(10);
+
+    /// <summary>After an announcement that a pair's leader moved: wait for the other HomePod's announcement too.</summary>
+    private static readonly TimeSpan LeaderSettleDelay = TimeSpan.FromSeconds(3);
+
+    /// <summary>The least time between two discovery passes that announcements start.</summary>
+    private static readonly TimeSpan MinAnnouncedPassGap = TimeSpan.FromSeconds(30);
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     private static readonly PluginActionParameter SpeakerParam = new(
@@ -38,8 +46,11 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
     private string? _lastDiscoverySeen;
     private HomePodConfig _config = new();
     private HomePodListenLog? _listenLog;
+    private WatchSessionCheckpoint? _checkpoint;
     private CancellationTokenSource? _lifetime;
     private Task? _discoveryLoop;
+    private DnsSdListener? _announcements;
+    private readonly SemaphoreSlim _discoverSoon = new(0, 1);
     private Task? _tickLoop;
     private string? _lastStatus;
     private string? _lastDetailsKey;
@@ -75,6 +86,7 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
         _config = await context.Storage.LoadConfigAsync(static () => new HomePodConfig(), cancellationToken);
         _config.Speakers ??= [];
         _listenLog = new HomePodListenLog((name, data) => RecordRaw(name, data, "external"));
+        _checkpoint = WatchSessionCheckpoint.For(context, _listenLog.Sessions);
         context.ReportStatus($"{_config.Speakers.Count} HomePod speaker(s) known.", PluginHealthState.Idle);
     }
 
@@ -83,6 +95,12 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
         _lifetime?.Cancel();
         _lifetime?.Dispose();
         _lifetime = new CancellationTokenSource();
+        if (_context is { } context)
+        {
+            // A crash last time left sessions open: close them at the time they were last seen.
+            _checkpoint?.CloseLeftOpen(context, EventStream);
+        }
+
         foreach (var speaker in SnapshotSpeakers().Where(s => s.Enabled))
         {
             StartClient(speaker);
@@ -90,6 +108,12 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
 
         var token = _lifetime.Token;
         _tickLoop = Task.Run(() => TickLoopAsync(token));
+        while (_discoverSoon.Wait(0))
+        {
+            // An announcement heard while the plugin stopped: this start's first pass covers it.
+        }
+
+        StartAnnouncementListener();
         _discoveryLoop = Task.Run(() => DiscoveryLoopAsync(token));
         ReportStatus(force: true);
         return Task.CompletedTask;
@@ -98,7 +122,10 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
         _listenLog?.EndAll(DateTimeOffset.UtcNow, _context?.IsAppShuttingDown == true ? "app_shutdown" : "plugin_stopped");
+        _checkpoint?.Clear();
         _lifetime?.Cancel();
+        _announcements?.Dispose();
+        _announcements = null;
         List<HomePodClient> clients;
         lock (_gate)
         {
@@ -702,7 +729,9 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
         {
             while (await timer.WaitForNextTickAsync(ct))
             {
-                _listenLog?.Tick(DateTimeOffset.UtcNow);
+                var now = DateTimeOffset.UtcNow;
+                _listenLog?.Tick(now);
+                _checkpoint?.Tick(now);
             }
         }
         catch (OperationCanceledException)
@@ -729,11 +758,72 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
                     }
                 }
 
-                await Task.Delay(DiscoveryInterval, ct);
+                await WaitForNextPassAsync(ct);
             }
         }
         catch (OperationCanceledException)
         {
+        }
+    }
+
+    /// <summary>
+    /// Waits for the next discovery pass: <see cref="DiscoveryInterval"/>, or less when an announcement says a stereo
+    /// pair's leader moved (then a short settle time, and never sooner than <see cref="MinAnnouncedPassGap"/> after
+    /// the last pass).
+    /// </summary>
+    private async Task WaitForNextPassAsync(CancellationToken ct)
+    {
+        var passEnded = DateTimeOffset.UtcNow;
+        if (!await _discoverSoon.WaitAsync(DiscoveryInterval, ct))
+        {
+            return;
+        }
+
+        var wait = LeaderSettleDelay;
+        var sinceLast = DateTimeOffset.UtcNow - passEnded;
+        if (sinceLast + wait < MinAnnouncedPassGap)
+        {
+            wait = MinAnnouncedPassGap - sinceLast;
+        }
+
+        await Task.Delay(wait, ct);
+        while (_discoverSoon.CurrentCount > 0 && _discoverSoon.Wait(0))
+        {
+            // The announcements of the settle time are part of this pass.
+        }
+
+        _context?.Logger.Info("HomePod: a stereo pair's leader moved (mDNS announcement); discovering now.");
+    }
+
+    /// <summary>
+    /// Listens to AirPlay announcements: a stereo pair's leader can move (to the other HomePod), and the HomePods
+    /// announce it with their <c>igl</c> TXT key. Without the listener (port or group not available) the leader is
+    /// followed at the next discovery pass.
+    /// </summary>
+    private void StartAnnouncementListener()
+    {
+        _announcements?.Dispose();
+        _announcements = DnsSdListener.Start([AppleServiceTypes.AirPlay], OnAirPlayAnnouncement, out var error);
+        if (_announcements is null)
+        {
+            _context?.Logger.Info($"HomePod: not listening to mDNS announcements ({error}); a stereo pair's new leader is found at the next discovery.");
+        }
+    }
+
+    private void OnAirPlayAnnouncement(DnsSdTxtUpdate update)
+    {
+        if (!_config.AutoDiscover || !HomePodGroups.LeaderMoved(SnapshotSpeakers(), update.Txt, update.Sender.ToString()))
+        {
+            return;
+        }
+
+        try
+        {
+            _discoverSoon.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // A pass is already due.
         }
     }
 }

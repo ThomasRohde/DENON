@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Plugin SDK 2.4.0.** `MuteChanged` is a receiver event of its own: a mute or unmute reaches the plugins at once.
+  Before, it came only as a `VolumeChanged` 400 ms later. The built-in Home Assistant plugin pushes the new mute
+  state and, with a webhook, sends `MuteChanged`. `Events.RecordEvent(…, occurredAt)` writes an event later than
+  it happened, with its own time, and `Events.IsEnabled` tells a plugin whether event logging is on. A plugin
+  built for SDK 2.4 needs this app version; the released plugins (SDK 2.3) still load.
 - **The jukebox reads tags from .ogg, .opus, .wav, .wma and .aac files.** Ogg Vorbis and Opus give the Vorbis
   comments (with a `METADATA_BLOCK_PICTURE` cover) and the length from the last page (Opus: less the pre-skip). WAV
   gives the `id3 ` chunk or LIST INFO and the length from the data chunk (RF64 too). WMA gives the ASF header tags,
@@ -17,6 +22,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   keeps the file-name order, so "01 - Title" names stay right.
 
 ### Changed
+- **The external plugins' sessions survive a crash** (shared code for the next Apple TV, HomePod and Chromecast
+  releases). Each plugin saves its open sessions to `open-sessions.json` in its data folder every minute, and at
+  once after a session starts or ends, and deletes the file on a clean stop. After a crash or a kill, the next
+  start closes them with `reason: "app_crashed"` at the time they were last seen, as the app does for its own
+  sessions. Nothing is saved while event logging is off. The app now closes its own crashed sessions before the
+  plugins start, and its checkpoint also keeps the plugins' open sessions, so neither side counts time twice (a
+  cast behind live TV, a Chromecast on the receiver's input).
+- **The HomePod plugin follows a stereo pair's new leader within seconds** (next HomePod release). It listens to
+  the HomePods' mDNS announcements: when the `igl` key says the other HomePod leads now, discovery runs at once
+  instead of at the next pass (10 minutes).
 - **`get_watch_time` joins restart splits like Insights.** A session that the app's restart cut in two (ended with
   `app_shutdown` and started again within 5 minutes on the same device and player) counts as one session in the MCP
   `get_watch_time` tool too, with the gap counted as watched. Both reports use one helper, so their totals agree.

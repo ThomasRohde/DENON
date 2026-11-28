@@ -9,7 +9,7 @@ See also: [CONTRIBUTING.md](../CONTRIBUTING.md) and [SECURITY.md](../SECURITY.md
 ## The Plugin SDK
 
 - The SDK is the project `Denon.App.PluginSdk`. Its version is `<Version>` in
-  [`Denon.App.PluginSdk.csproj`](../Denon.App.PluginSdk/Denon.App.PluginSdk.csproj) (now 2.3.0).
+  [`Denon.App.PluginSdk.csproj`](../Denon.App.PluginSdk/Denon.App.PluginSdk.csproj) (now 2.4.0).
 - A plugin is a public, non-abstract class that implements `IDenonPlugin` and has a constructor with no
   parameters. The host creates it with `Activator.CreateInstance`. The only SDK attribute is `[PluginSecret]`
   (see [Secrets](#secrets)).
@@ -129,6 +129,11 @@ plugin (see `ReceiverControl` below). Declare the others so that they agree with
 - A disabled plugin is not started. Its actions fail with "Plugin '<name>' is disabled."
 - Use `context.IsAppShuttingDown` in `StopAsync` to tell an app exit from a disable. The real plugins end their
   sessions with the reason `app_shutdown` or `plugin_stopped`.
+- A crash or a kill calls no `StopAsync`. The Apple TV, HomePod and Chromecast plugins keep their open sessions in
+  `open-sessions.json` in their data folder (every minute, and at once after a session starts or ends; never while
+  event logging is off) and delete it on a clean stop. At the next start they close what it holds with
+  `reason: "app_crashed"`, at the time it was last seen (`RecordEvent` with `occurredAt`), as the app does for its
+  own sessions. The shared code is `WatchSessionCheckpoint` in `external-plugins/Shared/Sessions`.
 
 ## The plugin context
 
@@ -138,7 +143,7 @@ plugin (see `ReceiverControl` below). Declare the others so that they agree with
 |---|---|
 | `PluginId` | The manifest id. |
 | `Logger` | `Info`, `Warning`, `Error(message, exception)`. Lines go to the app log with `[Plugin:<id>]`. |
-| `Events` | `RecordEvent(eventName, data, stream, origin)` writes a structured event to the habit event log. Without `stream`, the event goes to `plugin:<id>`. The Apple TV, HomePod and Chromecast plugins write to `media`. |
+| `Events` | `RecordEvent(eventName, data, stream, origin)` writes a structured event to the habit event log. Without `stream`, the event goes to `plugin:<id>`. The Apple TV, HomePod and Chromecast plugins write to `media`. `RecordEvent(eventName, data, stream, origin, occurredAt)` writes an event later than it happened, with that time (SDK 2.4). `IsEnabled` is false while the user has event logging off: keep no viewing or listening activity in your own files then. |
 | `Storage` | `PluginDataDirectory`, `LoadConfigAsync<T>(defaultFactory)`, `SaveConfigAsync<T>(config)`, `Secrets`. |
 | `Receiver` | `CurrentSnapshot`: the current receiver state as a `PluginReceiverSnapshot`. |
 | `ReceiverControl` | Receiver commands. Null when the manifest does not declare `ReceiverControl`. |
@@ -196,12 +201,14 @@ internal sealed class MyDeviceConfig
 `PlayState`, `NowPlayingTitle` and `ModelName`. `Volume` is the receiver's 0–98 number.
 
 `PluginReceiverEvent` has `EventType`, `Snapshot`, `SceneId`, `SceneName` and `Timestamp`. `EventType` is one of
-`PowerChanged`, `InputChanged`, `PlaybackChanged`, `SoundModeChanged`, `SceneActivated` and `VolumeChanged`.
+`PowerChanged`, `InputChanged`, `PlaybackChanged`, `SoundModeChanged`, `SceneActivated`, `VolumeChanged` and
+`MuteChanged` (SDK 2.4).
 
 - The host sends events only to plugins that are enabled and started.
 - Each plugin has its own queue. A plugin gets its events one at a time and in order. A slow plugin does not
   delay the other plugins.
 - A volume change waits 400 ms for the next change. A slider drag is one `VolumeChanged` event.
+- A mute or unmute is one `MuteChanged` event, sent at once. It is not a `VolumeChanged` event.
 - The host drops an event that was queued before the plugin stopped.
 
 The HomePod plugin pauses the HomePods when the receiver turns on:
