@@ -73,4 +73,83 @@ public sealed class WatchTimeReportTests
         Assert.Equal("2026-11-17", report.From);
         Assert.Equal("2026-11-23", report.To);
     }
+
+    private static JsonElement Part(DateTimeOffset end, string device, string kind, string title, int seconds, string? reason, string? castDevice = null) =>
+        Ended(end, device, new { kind, title, app = kind == "cast" ? title : null, durationSec = seconds, exclusiveSec = seconds, reason, castDevice });
+
+    [Fact]
+    public void A_session_the_app_restart_cut_in_two_counts_as_one()
+    {
+        // 19:00–19:40, the app restarts (2 min gap), 19:42–20:30: one sitting of 1 h 30 min. A later session stays apart.
+        var day = Now.AddHours(-2); // 19:00
+        var events = new[]
+        {
+            Part(day.AddMinutes(40), "lg-tv", "tv_app", "Netflix", 40 * 60, "app_shutdown"),
+            Part(day.AddMinutes(90), "lg-tv", "tv_app", "Netflix", 48 * 60, "standby"),
+            // Too long after the restart to be the same sitting.
+            Part(day.AddMinutes(118), "lg-tv", "tv_app", "Netflix", 20 * 60, "standby"),
+        };
+
+        var report = WatchTimeReport.Build(events, Now, days: 1);
+
+        Assert.Equal(2, report.Sessions);
+        Assert.Equal((90 + 20) * 60, report.TotalSeconds);
+        var netflix = Assert.Single(report.ByApp);
+        Assert.Equal(2, netflix.Sessions);
+    }
+
+    [Fact]
+    public void A_gap_longer_than_the_restart_window_keeps_the_parts_apart()
+    {
+        var day = Now.AddHours(-3);
+        var events = new[]
+        {
+            Part(day.AddMinutes(30), "lg-tv", "tv_app", "Netflix", 30 * 60, "app_shutdown"),
+            Part(day.AddMinutes(66), "lg-tv", "tv_app", "Netflix", 30 * 60, "standby"), // 6 min gap
+        };
+
+        var report = WatchTimeReport.Build(events, Now, days: 1);
+
+        Assert.Equal(2, report.Sessions);
+        Assert.Equal(60 * 60, report.TotalSeconds);
+    }
+
+    [Fact]
+    public void Something_else_on_the_device_or_another_player_keeps_the_restart_parts_apart()
+    {
+        var day = Now.AddHours(-3);
+        var events = new[]
+        {
+            // Netflix until the restart, one minute of Live TV, then Netflix again.
+            Part(day.AddMinutes(30), "lg-tv", "tv_app", "Netflix", 30 * 60, "app_shutdown"),
+            Part(day.AddMinutes(32), "lg-tv", "tv_channel", "Live TV (DR1)", 60, "switched"),
+            Part(day.AddMinutes(63), "lg-tv", "tv_app", "Netflix", 30 * 60, "standby"),
+            // The same app on two Cast devices of one plugin: two players, two sessions.
+            Part(day.AddMinutes(30), "chromecast", "cast", "YouTube", 30 * 60, "app_shutdown", castDevice: "Stuen"),
+            Part(day.AddMinutes(62), "chromecast", "cast", "YouTube", 30 * 60, "stopped", castDevice: "Kontor"),
+        };
+
+        var report = WatchTimeReport.Build(events, Now, days: 1);
+
+        Assert.Equal(5, report.Sessions);
+        Assert.Equal((61 + 60) * 60, report.TotalSeconds);
+    }
+
+    [Fact]
+    public void Watch_time_and_insights_join_the_same_restart_split()
+    {
+        var day = Now.AddHours(-2);
+        var events = new[]
+        {
+            Part(day.AddMinutes(40), "lg-tv", "tv_app", "Netflix", 40 * 60, "app_shutdown"),
+            Part(day.AddMinutes(90), "lg-tv", "tv_app", "Netflix", 48 * 60, "standby"),
+        };
+
+        var watch = WatchTimeReport.Build(events, Now, days: 1);
+        var insights = Denon.App.Core.Insights.InsightsReport.Build(events, Now, 1);
+
+        Assert.Equal(1, watch.Sessions);
+        Assert.Equal(insights.Watch.Sessions, watch.Sessions);
+        Assert.Equal(insights.Watch.TotalSeconds, watch.TotalSeconds);
+    }
 }

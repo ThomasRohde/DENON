@@ -22,6 +22,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The HomePod plugin follows a stereo pair's new leader within seconds** (next HomePod release). It listens to
   the HomePods' mDNS announcements: when the `igl` key says the other HomePod leads now, discovery runs at once
   instead of at the next pass (10 minutes).
+- **`get_watch_time` joins restart splits like Insights.** A session that the app's restart cut in two (ended with
+  `app_shutdown` and started again within 5 minutes on the same device and player) counts as one session in the MCP
+  `get_watch_time` tool too, with the gap counted as watched. Both reports use one helper, so their totals agree.
+- **Home Assistant reads the entities every minute while the live socket is down**, so tiles do not go stale while
+  the plugin waits to connect again. There is no poll while the socket is live, after a rejected token, in Demo
+  Mode, or with live updates off.
+
+### Fixed
+- **The status line's "Synced …" time and the app version were hard to read in Dark.** They now use the secondary
+  text colour.
+- **A volume preset lit up one step off** ("Normal 42" at volume 41). A preset now lights only at its own level.
+- **QUICK INPUTS in the tray flyout marked no input.** The tray shows the same input buttons as the Control Deck, so
+  the current input lights up there too.
+- **The Brain habits said "Top input: MPLAY".** They now name the input ("Media Player").
+- **Home Assistant: after a rejected token a failing REST read replaced "Home Assistant rejected the token"** with
+  "HA unreachable: …". The status keeps the reason, and a 401 over REST says the token was rejected too.
 
 ## [2.10.40] - 2026-11-28
 

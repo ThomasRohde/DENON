@@ -904,30 +904,36 @@ public sealed class RoomIntelligenceService
     {
         lock (_sync)
         {
-            if (_habits.TotalObservations == 0)
-            {
-                return "Learning your local listening patterns as you use Denon Desktop (100% local, zero cloud).";
-            }
-
-            var parts = new List<string>();
-            foreach (var block in new[] { "Morning", "Afternoon", "Evening", "LateNight" })
-            {
-                if (_habits.VolumeByTimeBlock.TryGetValue(block, out var b) && b.SampleCount > 0)
-                {
-                    var avg = (int)Math.Round(b.AverageVolume);
-                    parts.Add($"{block}: ~{avg} ({FormatDb(avg)})");
-                }
-            }
-
-            var topInput = _habits.InputUsageCounts.OrderByDescending(kv => kv.Value).FirstOrDefault().Key;
-            var summary = parts.Count > 0 ? string.Join(" • ", parts) : $"{_habits.TotalObservations} observations recorded";
-            if (!string.IsNullOrWhiteSpace(topInput))
-            {
-                summary += $"  |  Top input: {topInput}";
-            }
-
-            return summary;
+            return DescribeHabits(_habits);
         }
+    }
+
+    /// <summary>The Brain page's habits line. The top input shows by name ("Media Player"), not by code (MPLAY).</summary>
+    internal static string DescribeHabits(RoomHabitsMemory habits)
+    {
+        if (habits.TotalObservations == 0)
+        {
+            return "Learning your local listening patterns as you use Denon Desktop (100% local, zero cloud).";
+        }
+
+        var parts = new List<string>();
+        foreach (var block in new[] { "Morning", "Afternoon", "Evening", "LateNight" })
+        {
+            if (habits.VolumeByTimeBlock.TryGetValue(block, out var b) && b.SampleCount > 0)
+            {
+                var avg = (int)Math.Round(b.AverageVolume);
+                parts.Add($"{block}: ~{avg} ({FormatDb(avg)})");
+            }
+        }
+
+        var topInput = habits.InputUsageCounts.OrderByDescending(kv => kv.Value).FirstOrDefault().Key;
+        var summary = parts.Count > 0 ? string.Join(" • ", parts) : $"{habits.TotalObservations} observations recorded";
+        if (!string.IsNullOrWhiteSpace(topInput))
+        {
+            summary += $"  |  Top input: {DenonCatalog.GetFriendlyInputName(topInput)}";
+        }
+
+        return summary;
     }
 
     public static string FormatDb(int volume)
