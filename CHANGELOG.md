@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.42] - 2026-11-29
+
 ### Added
 - **Zone 2 and HEOS groups in the command palette (Ctrl+K).** Zone 2: on/off, volume up and down, mute, and a row
   per source ("Zone 2: TV Audio"). Typing "zone 2 40" (or "z2 vol 40") adds a row that sets the Zone 2 volume to
