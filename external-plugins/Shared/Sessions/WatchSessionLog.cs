@@ -133,18 +133,28 @@ internal sealed class WatchSessionLog
     private readonly Action<string, Dictionary<string, object?>> _record;
     private readonly WatchSessionKind _kind;
     private int _version;
+    private DateTimeOffset _now;
 
     public WatchSessionLog(Action<string, Dictionary<string, object?>> record, WatchSessionKind kind)
     {
+        // What is open changes first, then the event is written: a crash in between loses the event at most, and
+        // never brings an ended session back from the checkpoint.
         _record = (name, data) =>
         {
-            Interlocked.Increment(ref _version);
+            MarkChanged();
             record(name, data);
         };
         _kind = kind;
     }
 
-    /// <summary>Goes up when a session starts or ends, or an end is deferred: the open ends changed.</summary>
+    /// <summary>
+    /// Raised when what is open changes (a session starts or ends, an end is deferred), with the time of the call,
+    /// after the change and before its event is written. It runs inside the log's lock: <see cref="OpenEnds"/> may
+    /// be called from it, nothing that waits for another thread.
+    /// </summary>
+    public event Action<DateTimeOffset>? Changed;
+
+    /// <summary>Goes up when what is open changes (see <see cref="Changed"/>).</summary>
     public int Version => Volatile.Read(ref _version);
 
     /// <summary>
@@ -153,10 +163,15 @@ internal sealed class WatchSessionLog
     /// the deferred ends as they are, at their own end time. Items that are not logged yet (within the dwell) are left
     /// out. Play time is counted up to <paramref name="now"/>.
     /// </summary>
-    public IReadOnlyList<WatchSessionEnd> OpenEnds(DateTimeOffset now, string reason)
+    public IReadOnlyList<WatchSessionEnd> OpenEnds(DateTimeOffset now, string reason) => OpenEnds(now, reason, out _);
+
+    /// <inheritdoc cref="OpenEnds(DateTimeOffset, string)"/>
+    /// <param name="version">The <see cref="Version"/> these ends belong to.</param>
+    public IReadOnlyList<WatchSessionEnd> OpenEnds(DateTimeOffset now, string reason, out int version)
     {
         lock (_gate)
         {
+            version = _version;
             var ends = new List<WatchSessionEnd>();
             foreach (var slot in _slots.Values)
             {
@@ -194,6 +209,7 @@ internal sealed class WatchSessionLog
     {
         lock (_gate)
         {
+            _now = now;
             var slot = GetSlot(device);
             slot.Accumulate(now);
 
@@ -241,7 +257,7 @@ internal sealed class WatchSessionLog
                 if (reason == "app_closed" && _kind.StandbyGracePeriod > TimeSpan.Zero)
                 {
                     slot.DeferredSessionEnd = new DeferredEnd(now, SessionEndData(slot, now, reason, deferred: true));
-                    Interlocked.Increment(ref _version);
+                    MarkChanged();
                 }
                 else
                 {
@@ -267,6 +283,7 @@ internal sealed class WatchSessionLog
     {
         lock (_gate)
         {
+            _now = now;
             foreach (var slot in _slots.Values)
             {
                 slot.Accumulate(now);
@@ -331,6 +348,7 @@ internal sealed class WatchSessionLog
     {
         lock (_gate)
         {
+            _now = now;
             foreach (var slot in _slots.Values.Where(s => deviceId is null || s.DeviceId.Equals(deviceId, StringComparison.OrdinalIgnoreCase)))
             {
                 slot.Accumulate(now);
@@ -343,6 +361,19 @@ internal sealed class WatchSessionLog
                 slot.Pending = null;
                 EndAppRun(slot, now, reason, defer: false);
             }
+        }
+    }
+
+    private void MarkChanged()
+    {
+        Interlocked.Increment(ref _version);
+        try
+        {
+            Changed?.Invoke(_now);
+        }
+        catch
+        {
+            // The checkpoint must never stop the session log.
         }
     }
 
@@ -419,7 +450,7 @@ internal sealed class WatchSessionLog
         if (defer)
         {
             slot.DeferredAppRunEnd = new DeferredEnd(now, data);
-            Interlocked.Increment(ref _version);
+            MarkChanged();
         }
         else
         {

@@ -106,12 +106,49 @@ public sealed class WatchSessionCheckpointTests : IDisposable
         checkpoint.CloseLeftOpen((_, _, _) => { });
         log.Update(Device, Playing(Item("Song")), T0);
         Run(log, checkpoint, T0, 60);
-        log.Update(Device, Playing(null), T0.AddSeconds(62)); // The app closed: session.ended.
-        Run(log, checkpoint, T0.AddSeconds(60), 5); // The next tick saves at once, not a minute later.
+        log.Update(Device, Playing(null), T0.AddSeconds(62)); // The app closed: session.ended. A crash comes now.
 
         Assert.Single(_events, e => e.Name == "session.ended");
-        Assert.False(File.Exists(FilePath)); // Nothing open, so nothing kept.
+        Assert.False(File.Exists(FilePath)); // Saved at once, not at the next tick: nothing open, nothing kept.
         Assert.Null(CloseLeftOpen(NewRun().Checkpoint));
+    }
+
+    [Fact]
+    public void The_file_no_longer_holds_a_session_when_its_end_is_written()
+    {
+        var fileHadIt = new List<bool>();
+        WatchSessionCheckpoint? checkpoint = null;
+        var log = new WatchSessionLog((name, _) =>
+        {
+            if (name == "session.ended")
+            {
+                fileHadIt.Add(File.Exists(FilePath)); // A crash right after this write must not replay it.
+            }
+        }, new WatchSessionKind("test", "testDevice", "testModel", null));
+        checkpoint = new WatchSessionCheckpoint(_dir, log, () => true);
+
+        log.Update(Device, Playing(Item("Song")), T0);
+        Run(log, checkpoint, T0, 30);
+        Assert.True(File.Exists(FilePath));
+        log.Update(Device, Playing(Item("Next song")), T0.AddSeconds(32)); // switched
+
+        Assert.Equal([false], fileHadIt);
+    }
+
+    [Fact]
+    public void A_late_tick_does_not_bring_back_a_session_that_ended_meanwhile()
+    {
+        var (log, checkpoint) = NewRun();
+        log.Update(Device, Playing(Item("Song")), T0);
+        Run(log, checkpoint, T0, 30);
+        var stale = log.OpenEnds(T0.AddSeconds(31), WatchSessionCheckpoint.CrashReason, out var staleVersion);
+        Assert.Single(stale);
+
+        log.Update(Device, Playing(null), T0.AddSeconds(32)); // ended and saved at once
+        checkpoint.Tick(T0.AddSeconds(200)); // a minute later: builds the list again, from the newer state
+
+        Assert.True(log.Version > staleVersion);
+        Assert.False(File.Exists(FilePath));
     }
 
     [Fact]
@@ -163,8 +200,7 @@ public sealed class WatchSessionCheckpointTests : IDisposable
         var (log, checkpoint) = NewRun(grace: TimeSpan.FromSeconds(35));
         log.Update(Device, Playing(Item("Show")), T0);
         Run(log, checkpoint, T0, 60);
-        log.Update(Device, Playing(null), T0.AddSeconds(62));
-        checkpoint.Tick(T0.AddSeconds(65)); // The deferral changed what is open: saved at once.
+        log.Update(Device, Playing(null), T0.AddSeconds(62)); // The deferral changed what is open: saved at once.
 
         var ended = CloseLeftOpen(NewRun(grace: TimeSpan.FromSeconds(35)).Checkpoint);
 

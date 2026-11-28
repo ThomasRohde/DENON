@@ -11,8 +11,9 @@ internal sealed record WatchSessionEnd(string Event, Dictionary<string, object?>
 /// <summary>
 /// Keeps a plugin's open sessions on disk, so a crash does not lose them, the way the app keeps its own
 /// (<c>open-sessions.json</c> in the event log folder):
-/// - <see cref="Tick"/> (every few seconds) saves the events that would close what is open now, once a minute and at
-///   the next tick after a session started or ended (so a session that ended is not closed again from an older file).
+/// - It saves the events that would close what is open now: at once when a session starts or ends (before its event
+///   is written, so a session that ended is never closed again from an older file), and once a minute from
+///   <see cref="Tick"/> (the play time so far).
 /// - A clean stop ends every session and then calls <see cref="Clear"/>: the file is gone.
 /// - So a file at the next start means the plugin did not stop cleanly (the app crashed or was killed).
 ///   <see cref="CloseLeftOpen"/> writes its events, each at the time the plugin last saw it open, with
@@ -45,6 +46,7 @@ internal sealed class WatchSessionCheckpoint
         _path = Path.Combine(directory, FileName);
         _log = log;
         _isLoggingEnabled = isLoggingEnabled;
+        log.Changed += OnLogChanged;
     }
 
     public string FilePath => _path;
@@ -136,34 +138,53 @@ internal sealed class WatchSessionCheckpoint
         }
     }
 
-    /// <summary>Call every few seconds, after the log's own tick.</summary>
+    /// <summary>Call every few seconds, after the log's own tick: saves once a minute.</summary>
     public void Tick(DateTimeOffset now)
     {
         lock (_gate)
         {
-            if (_stopped)
+            if (_stopped || (_isLoggingEnabled() && now - _lastSaveUtc < SaveInterval))
             {
                 return;
             }
-
-            if (!_isLoggingEnabled())
-            {
-                _savedVersion = -1;
-                TryDelete();
-                return;
-            }
-
-            var version = _log.Version;
-            if (version == _savedVersion && now - _lastSaveUtc < SaveInterval)
-            {
-                return;
-            }
-
-            // The ends are built before the version is kept: a change in between is saved at the next tick.
-            _savedVersion = version;
-            _lastSaveUtc = now;
-            Save(_log.OpenEnds(now, CrashReason), now);
         }
+
+        // Built outside this lock: the log calls OnLogChanged with its own lock held, so the order is always the
+        // log's lock, then this one. A change saved meanwhile has a newer version, and this older list is dropped.
+        var ends = _log.OpenEnds(now, CrashReason, out var version);
+        lock (_gate)
+        {
+            if (!_stopped && version >= _savedVersion)
+            {
+                Write(ends, version, now);
+            }
+        }
+    }
+
+    /// <summary>What is open changed (inside the log's lock, before the event is written): save at once.</summary>
+    private void OnLogChanged(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (!_stopped)
+            {
+                var ends = _log.OpenEnds(now, CrashReason, out var version);
+                Write(ends, version, now);
+            }
+        }
+    }
+
+    private void Write(IReadOnlyList<WatchSessionEnd> ends, int version, DateTimeOffset now)
+    {
+        _savedVersion = version;
+        _lastSaveUtc = now;
+        if (!_isLoggingEnabled())
+        {
+            TryDelete(); // No viewing activity on disk while event logging is off.
+            return;
+        }
+
+        Save(ends, now);
     }
 
     /// <summary>
@@ -183,7 +204,11 @@ internal sealed class WatchSessionCheckpoint
     {
         if (ends.Count == 0)
         {
-            TryDelete();
+            if (!TryDelete())
+            {
+                _lastSaveUtc = DateTimeOffset.MinValue; // Try again at the next tick.
+            }
+
             return;
         }
 
@@ -197,19 +222,20 @@ internal sealed class WatchSessionCheckpoint
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            // Next minute.
-            _savedVersion = -1;
+            _lastSaveUtc = DateTimeOffset.MinValue; // Try again at the next tick.
         }
     }
 
-    private void TryDelete()
+    private bool TryDelete()
     {
         try
         {
             File.Delete(_path);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            return false;
         }
     }
 
