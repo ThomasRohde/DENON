@@ -4,15 +4,16 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Markup;
 
-namespace Denon.Plugin.PhilipsHue;
+namespace Denon.App.PluginSdk.Wpf;
 
 /// <summary>
-/// Spacing and sizes from the Denon Desktop skin (docs/theming.md in the host), live, with no Plugin SDK change:
-/// the host puts its skin scales in the application resources as <c>SkinMetrics</c> (an object with
-/// <c>SpaceScale</c> and <c>SizeScale</c> that raises <c>PropertyChanged</c>), and these bind to it by name.
-/// Write values in Default-skin pixels. Without a host (unit tests) the scale is 1.
+/// Spacing, sizes and type from the Denon Desktop skin (docs/theming.md in the host), live. The host puts its skin
+/// scales in the application resources as <c>SkinMetrics</c> (an object with <c>SpaceScale</c> and <c>SizeScale</c>
+/// that raises <c>PropertyChanged</c>), and these bind to it by name. Write values in Default-skin pixels. Without a
+/// host (unit tests) the scale is 1. In XAML: <c>xmlns:skin="clr-namespace:Denon.App.PluginSdk.Wpf;assembly=Denon.App.PluginSdk.Wpf"</c>,
+/// then <c>Margin="{skin:Space 0,0,0,12}"</c> and <c>Width="{skin:Size 32}"</c>.
 /// </summary>
-internal static class HostSkin
+public static class HostSkin
 {
     /// <summary>Binds a <see cref="Thickness"/> property (margin, padding) to the skin's spacing scale.</summary>
     public static void Space(DependencyObject target, DependencyProperty property, params double[] values) =>
@@ -23,8 +24,10 @@ internal static class HostSkin
         BindingOperations.SetBinding(target, property, Binding("SizeScale", [value]));
 
     /// <summary>
-    /// Binds a property to a host token live (<c>FontSize06</c>, <c>Radius04</c>, <c>MonoFont</c>) and returns the
-    /// element, for use after an object initializer: <c>new TextBlock { … }.Token(TextElement.FontSizeProperty, "FontSize10")</c>.
+    /// Binds a property to a skin key live (<see cref="HostTypography.FontSize06"/>, <see cref="HostTypography.Radius04"/>,
+    /// <see cref="HostTypography.MonoFont"/>) and returns the
+    /// element, for use after an object initializer:
+    /// <c>new TextBlock { … }.Token(TextElement.FontSizeProperty, HostTypography.FontSize10)</c>.
     /// </summary>
     public static T Token<T>(this T element, DependencyProperty property, string key)
         where T : FrameworkElement

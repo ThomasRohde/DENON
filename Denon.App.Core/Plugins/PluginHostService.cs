@@ -676,11 +676,21 @@ public sealed class PluginHostService : IAsyncDisposable
 
     private static readonly Version HostSdkVersion = typeof(IDenonPlugin).Assembly.GetName().Version ?? new Version(0, 0);
 
-    /// <summary>The Plugin SDK version a plugin assembly was built against, or null when it does not reference it.</summary>
+    /// <summary>The assemblies the host shares with every plugin: the Plugin SDK and its WPF helpers (same version).</summary>
+    internal const string SdkAssemblyName = "Denon.App.PluginSdk";
+
+    internal const string SdkWpfAssemblyName = "Denon.App.PluginSdk.Wpf";
+
+    /// <summary>
+    /// The Plugin SDK version a plugin assembly was built against (the newer of the SDK and the SDK WPF helpers), or
+    /// null when it references neither.
+    /// </summary>
     internal static Version? RequiredSdkVersion(Assembly assembly) =>
         assembly.GetReferencedAssemblies()
-            .FirstOrDefault(static n => string.Equals(n.Name, "Denon.App.PluginSdk", StringComparison.OrdinalIgnoreCase))
-            ?.Version;
+            .Where(static n => string.Equals(n.Name, SdkAssemblyName, StringComparison.OrdinalIgnoreCase) ||
+                               string.Equals(n.Name, SdkWpfAssemblyName, StringComparison.OrdinalIgnoreCase))
+            .Select(static n => n.Version)
+            .Max();
 
     private async Task<bool> RegisterAndInitEntryAsync(
         IDenonPlugin plugin,
@@ -1137,10 +1147,16 @@ public sealed class PluginHostService : IAsyncDisposable
         {
             // Share the Plugin SDK and host framework assemblies with the default context so
             // IDenonPlugin / WPF types match across the boundary.
-            if (string.Equals(assemblyName.Name, "Denon.App.PluginSdk", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(assemblyName.Name, SdkAssemblyName, StringComparison.OrdinalIgnoreCase))
             {
                 // Return the host's SDK explicitly, so the plugin and the host share one copy of the SDK types.
                 return typeof(IDenonPlugin).Assembly;
+            }
+
+            if (string.Equals(assemblyName.Name, SdkWpfAssemblyName, StringComparison.OrdinalIgnoreCase))
+            {
+                // The WPF helpers come with the app (Core does not reference WPF): the host's copy, by name.
+                return Default.LoadFromAssemblyName(new AssemblyName(SdkWpfAssemblyName));
             }
 
             var assemblyPath = _resolver.ResolveAssemblyToPath(assemblyName);

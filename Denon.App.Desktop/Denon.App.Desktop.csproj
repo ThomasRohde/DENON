@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Denon.App.Core\Denon.App.Core.csproj" />
     <ProjectReference Include="..\Denon.App.PluginSdk\Denon.App.PluginSdk.csproj" />
+    <ProjectReference Include="..\Denon.App.PluginSdk.Wpf\Denon.App.PluginSdk.Wpf.csproj" />
     <ProjectReference Include="..\Denon.Plugin.PhilipsHue\Denon.Plugin.PhilipsHue.csproj" />
     <ProjectReference Include="..\Denon.Plugin.SmartTv\Denon.Plugin.SmartTv.csproj" />
     <ProjectReference Include="..\Denon.Plugin.HomeAssistant\Denon.Plugin.HomeAssistant.csproj" />

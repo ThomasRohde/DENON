@@ -56,6 +56,11 @@ Copy the setup from an external plugin, for example
       <Private>false</Private>
       <ExcludeAssets>runtime</ExcludeAssets>
     </ProjectReference>
+    <!-- Only for a dashboard view: the theme and skin helpers. -->
+    <ProjectReference Include="..\..\Denon.App.PluginSdk.Wpf\Denon.App.PluginSdk.Wpf.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
   </ItemGroup>
 
 </Project>
@@ -68,6 +73,7 @@ Copy the setup from an external plugin, for example
   `Denon.App.PluginSdk.dll` must not be in the plugin's output. The host shares its own SDK assembly with every
   plugin, so `IDenonPlugin` and the other SDK types are the same types in the host and in the plugin.
   `install.ps1` and the release workflows stop with an error when the output contains `Denon.App.PluginSdk.dll`.
+  `Denon.App.PluginSdk.Wpf.dll` must not be in the output either: the app ships it and shares its copy.
 - The plugin's version is `<Version>` in the project file. The real plugins read it into the manifest:
   `typeof(ChromecastPlugin).Assembly.GetName().Version?.ToString(3)`.
 - An external plugin is not part of `DenonDesktop.slnx`. Give it its own `.slnx` with the SDK, the plugin and its
@@ -292,29 +298,36 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
   `Unloaded`, as `ChromecastDashboardView` does.
 - The host catches an exception from `CreateDashboardView` and shows the message instead of the view.
 
-### Theme and skin: HostTheme and HostSkin
+### Theme and skin: Denon.App.PluginSdk.Wpf
 
-A plugin page follows the app's theme and skin with no SDK change (see [theming.md](theming.md)). Copy two files
-from an external plugin into your project and change the namespace:
+A plugin page follows the app's theme and skin with the SDK's WPF helpers (see [theming.md](theming.md)). Reference
+`Denon.App.PluginSdk.Wpf` compile-only (see the project file above) and add
+`using Denon.App.PluginSdk.Wpf;`:
 
-- [`HostTheme.cs`](../external-plugins/Denon.Plugin.Chromecast/HostTheme.cs):
-  - `HostTheme.Brush("TextPrimary")` returns the host brush `TextPrimaryBrush`.
-  - `HostTheme.Style("PrimaryButton")` returns a host style.
-  - Without a host (unit tests), they return a transparent brush and null.
-- [`HostSkin.cs`](../external-plugins/Denon.Plugin.Chromecast/HostSkin.cs):
+- `HostTheme`:
+  - `HostTheme.Brush(HostBrushes.TextPrimary)` returns the host brush `TextPrimaryBrush` now.
+  - `HostTheme.Bind(element, property, HostBrushes.Ink12)` binds a brush property live, so it follows a theme
+    switch.
+  - `HostTheme.Style(HostStyles.PrimaryButton)` returns a host style.
+  - Without a host (unit tests), they give a transparent brush and null.
+- `HostSkin`:
   - It binds sizes and spacing to the host's `SkinMetrics` resource.
   - For a page built in code, call `HostSkin.Follow(root)` on each element tree. It turns literal margins,
     padding and sizes (in Default-skin pixels) into live skin bindings.
-  - For font sizes and radii, use `element.Token(property, "FontSize10")`.
-  - In XAML, use `{skin:Space 0,0,0,12}` and `{skin:Size 32}`.
+  - For font sizes, radii and fonts, use `element.Token(property, HostTypography.FontSize10)`.
+  - In XAML, declare `xmlns:skin="clr-namespace:Denon.App.PluginSdk.Wpf;assembly=Denon.App.PluginSdk.Wpf"`, then
+    use `{skin:Space 0,0,0,12}` and `{skin:Size 32}`.
+- `HostBrushes`, `HostStyles` and `HostTypography` hold the names of the host's theme and skin keys. A test in the
+  app checks that they match the host's theme files, so a name that compiles is a key that exists. The methods
+  also take a plain string.
 
 Rules for a page built in code:
 
 - Read a brush at each use. Do not keep a brush in a static field. The Chromecast page uses properties:
 
   ```csharp
-  private static Brush TitleBrush => HostTheme.Brush("TextPrimary");
-  private static Brush MutedBrush => HostTheme.Brush("TextMuted");
+  private static Brush TitleBrush => HostTheme.Brush(HostBrushes.TextPrimary);
+  private static Brush MutedBrush => HostTheme.Brush(HostBrushes.TextMuted);
   ```
 
 - Build the layout, then call `HostSkin.Follow`:
@@ -327,7 +340,7 @@ Rules for a page built in code:
 
   ```csharp
   new TextBlock { Text = "Google Cast devices", Foreground = TitleBrush }
-      .Token(TextElement.FontSizeProperty, "FontSize11");
+      .Token(TextElement.FontSizeProperty, HostTypography.FontSize11);
   ```
 
 The HomePod plugin compiles in the Apple TV plugin's `HostTheme.cs` and `HostSkin.cs` with `<Compile Include=...

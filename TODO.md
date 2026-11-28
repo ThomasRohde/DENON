@@ -82,6 +82,9 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] #63 first start after the update that encrypts: the receiver, Hue (also Music Sync), the LG TV and Home
       Assistant still connect; the phone remote and an MCP client still work with the old tokens; `settings.json`,
       `settings.json.bak` and `plugins\data\*\config.json` show `dpapi:v1:` values and no plain token.
+- [ ] #78 Plugins page: run an action with input from its form (for example Chromecast `set_volume` with a level), a
+      wrong value shows the message, and Cancel closes the form. The Hue, LG TV and Home Assistant pages look as before
+      in Dark and Light and in each skin.
 
 ## Decisions
 
@@ -107,8 +110,8 @@ Each one needs the real devices, and most change them or play media, so they wai
 
 ## Features (GitHub issues)
 
-- [ ] #78: shared plugin foundation: SDK WPF theming and skin helpers, a parameter form on the Plugins page for
-      actions that need input, and shared DNS-SD and session logging for the external plugins.
+- [ ] #78 rest: the Apple TV, HomePod and Chromecast plugins move to the SDK WPF helpers, one shared DNS-SD
+      discovery (with unicast fallback) and one shared watch/listen session log.
 - [ ] #63 rest: the Apple TV plugin saves its HAP credentials (with the `ltsk` private key) with `[PluginSecret]`.
 - [ ] #79 rest: artwork on the Apple TV and HomePod dashboard cards, and `includeImage` on their now-playing actions.
 - [ ] #75 follow-ups: Zone 2 volume, source and mute and the group actions in the command palette (it has Zone 2 power
@@ -190,5 +193,5 @@ Each one needs the real devices, and most change them or play media, so they wai
 
 **Theming**
 - [ ] Semantic aliases (Success/Warning/Danger/Info/Accent) over the hue families, so a theme can recolor states.
-- [ ] A Plugin SDK theme API (`ThemeChanged`, token list) if a plugin ever draws with theme colors in code (see #78).
+- [ ] A Plugin SDK `ThemeChanged` event, if a plugin ever draws with theme colors in code (the key names are in the SDK WPF helpers).
 - [ ] The meters' drawn text sizes are literal (the dials scale as a whole, so skins do not need them).

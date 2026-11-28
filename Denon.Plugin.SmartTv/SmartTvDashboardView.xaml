@@ -1,6 +1,6 @@
 <UserControl x:Class="Denon.Plugin.SmartTv.SmartTvDashboardView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:skin="clr-namespace:Denon.Plugin.SmartTv"
+             xmlns:skin="clr-namespace:Denon.App.PluginSdk.Wpf;assembly=Denon.App.PluginSdk.Wpf"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Foreground="{DynamicResource TextPrimaryBrush}"
              FontFamily="{DynamicResource DisplayFont}">
