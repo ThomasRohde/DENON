@@ -40,6 +40,18 @@ public sealed class DiscoveryMergeTests
     }
 
     [Fact]
+    public void An_ip_names_the_speaker_never_a_group_on_it()
+    {
+        var speaker = new CastDeviceConfig { Id = "abc", Name = "Køkken", Host = "192.168.1.20" };
+        var group = new CastDeviceConfig { Id = "grp", Name = "Hele huset", Model = "Google Cast Group", Host = "192.168.1.20", Port = 32187 };
+
+        Assert.True(ChromecastPlugin.MatchesDeviceKey(speaker, "192.168.1.20"));
+        Assert.False(ChromecastPlugin.MatchesDeviceKey(group, "192.168.1.20"));
+        Assert.True(ChromecastPlugin.MatchesDeviceKey(group, "hele huset"));
+        Assert.True(ChromecastPlugin.MatchesDeviceKey(group, "grp"));
+    }
+
+    [Fact]
     public void Is_group_comes_from_the_model_and_is_not_saved()
     {
         var group = new CastDeviceConfig { Id = "grp", Model = "google cast group" };

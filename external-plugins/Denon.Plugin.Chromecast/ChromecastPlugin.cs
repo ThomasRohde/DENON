@@ -1121,14 +1121,8 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
         }
         else
         {
-            // A speaker and a group can share an address: the IP names the speaker.
-            match = views
-                .Where(v =>
-                    v.Config.Name.Equals(key, StringComparison.OrdinalIgnoreCase) ||
-                    v.Config.Id.Equals(key, StringComparison.OrdinalIgnoreCase) ||
-                    v.Config.Host == key)
-                .OrderBy(v => v.Config.Host == key && v.Config.IsGroup)
-                .FirstOrDefault();
+            // A speaker and a group can share an address: an IP names the speaker only, never a group on it.
+            match = views.FirstOrDefault(v => MatchesDeviceKey(v.Config, key));
             if (match?.Config is null)
             {
                 match = views.FirstOrDefault(v => v.Config.Name.Contains(key, StringComparison.OrdinalIgnoreCase));
@@ -1295,6 +1289,15 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
 
     private Task SaveConfigCoreAsync(CancellationToken ct) =>
         _context?.Storage.SaveConfigAsync(_config, ct) ?? Task.CompletedTask;
+
+    /// <summary>
+    /// True when <paramref name="key"/> is the device's name or id, or its IP address. A speaker group matches by
+    /// name or id only: it runs on a speaker's address, and the IP names that speaker.
+    /// </summary>
+    internal static bool MatchesDeviceKey(CastDeviceConfig config, string key) =>
+        config.Name.Equals(key, StringComparison.OrdinalIgnoreCase) ||
+        config.Id.Equals(key, StringComparison.OrdinalIgnoreCase) ||
+        (!config.IsGroup && config.Host == key);
 
     private static string? Param(IReadOnlyDictionary<string, string>? parameters, string key) =>
         parameters is not null && parameters.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)
