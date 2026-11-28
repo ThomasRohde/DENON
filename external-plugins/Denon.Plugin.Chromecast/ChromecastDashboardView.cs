@@ -61,7 +61,7 @@ internal sealed class ChromecastDashboardView : UserControl
         title.Children.Add(new TextBlock { Text = "Google Cast devices", FontWeight = FontWeights.SemiBold, Foreground = TitleBrush }.Token(TextElement.FontSizeProperty, "FontSize11"));
         title.Children.Add(new TextBlock
         {
-            Text = "Found by mDNS, speaker groups too. Each device can drive the Denon when an app starts or stops.",
+            Text = "Devices and speaker groups are found by mDNS. Each one can drive the Denon when an app starts or stops.",
             Foreground = DimBrush,
             TextWrapping = TextWrapping.Wrap,
         });
