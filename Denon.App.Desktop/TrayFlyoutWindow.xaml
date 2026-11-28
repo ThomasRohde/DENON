@@ -152,13 +152,29 @@
 
             <!-- Quick Input Pills -->
             <TextBlock Text="QUICK INPUTS" Style="{StaticResource SectionLabelStyle}" Margin="{skin:Space 2,0,0,6}" />
-            <WrapPanel Margin="{skin:Space 0,0,0,10}">
-                <Button Content="HEOS" Command="{Binding SelectInputCommand}" CommandParameter="NET" Style="{StaticResource HardwareChipButton}" Padding="{skin:Space 10,5}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,6,6}" />
-                <Button Content="TV" Command="{Binding SelectInputCommand}" CommandParameter="TV" Style="{StaticResource HardwareChipButton}" Padding="{skin:Space 10,5}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,6,6}" />
-                <Button Content="Game" Command="{Binding SelectInputCommand}" CommandParameter="GAME" Style="{StaticResource HardwareChipButton}" Padding="{skin:Space 10,5}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,6,6}" />
-                <Button Content="Blu-ray" Command="{Binding SelectInputCommand}" CommandParameter="BD" Style="{StaticResource HardwareChipButton}" Padding="{skin:Space 10,5}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,6,6}" />
-                <Button Content="BT" Command="{Binding SelectInputCommand}" CommandParameter="BT" Style="{StaticResource HardwareChipButton}" Padding="{skin:Space 10,5}" FontSize="{DynamicResource FontSize04}" Margin="{skin:Space 0,0,0,6}" />
-            </WrapPanel>
+            <!-- The same items as the Control Deck's inputs: the current input lights up here too. -->
+            <ItemsControl ItemsSource="{Binding QuickInputSources}" Margin="{skin:Space 0,0,0,10}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Command="{Binding DataContext.SelectInputCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource ChipButton}"
+                                infra:Chip.IsActive="{Binding IsActive}"
+                                Padding="{skin:Space 10,5}"
+                                FontSize="{DynamicResource FontSize04}"
+                                Margin="{skin:Space 0,0,6,6}"
+                                ToolTip="{Binding DisplayName}"
+                                AutomationProperties.Name="{Binding DisplayName}">
+                            <TextBlock Text="{Binding DisplayName}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <!-- Quick Stations (Internally Scrollable) -->
             <TextBlock Text="PRESET STATIONS" Style="{StaticResource SectionLabelStyle}" Margin="{skin:Space 2,0,0,6}" />

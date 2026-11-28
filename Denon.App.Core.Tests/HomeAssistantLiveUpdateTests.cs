@@ -592,6 +592,100 @@ public sealed class HomeAssistantLiveUpdateTests
         await plugin.DisposeAsync();
     }
 
+    [Fact]
+    public async Task While_the_socket_is_down_a_slow_rest_poll_keeps_the_tiles_current()
+    {
+        const string offJson = """[{"entity_id":"input_boolean.guest_mode","state":"off","attributes":{"friendly_name":"Guest Mode"}}]""";
+        const string onJson = """[{"entity_id":"input_boolean.guest_mode","state":"on","attributes":{"friendly_name":"Guest Mode"}}]""";
+        await using var server = new FakeHaServer { RefuseSockets = true, StatesJson = offJson };
+        server.Start();
+        var context = new FakeContext(new HomeAssistantConfig { BaseUrl = server.BaseUrl, AccessToken = TestToken });
+        var plugin = new HomeAssistantPlugin { LiveOptions = FastOptions(), RestPollInterval = TimeSpan.FromMilliseconds(150) };
+        await plugin.InitializeAsync(context);
+        await plugin.StartAsync();
+        var vm = plugin.ViewModel!;
+
+        await WaitUntil(() => vm.GetEntity("input_boolean.guest_mode") is { IsOn: false });
+        await WaitUntil(() => server.SocketCount >= 1 && plugin.IsLiveDown);
+
+        // Home Assistant changes while the socket is down: the poll picks it up without a Refresh.
+        server.StatesJson = onJson;
+        await WaitUntil(() => vm.GetEntity("input_boolean.guest_mode") is { IsOn: true });
+        Assert.False(plugin.IsLive);
+
+        await plugin.StopAsync();
+        var afterStop = server.StatesRequests;
+        await Task.Delay(500);
+        Assert.Equal(afterStop, server.StatesRequests);
+        await plugin.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task While_the_socket_is_live_there_is_no_rest_poll()
+    {
+        await using var server = new FakeHaServer { HoldOpen = TimeSpan.FromSeconds(30) };
+        server.Start();
+        var context = new FakeContext(new HomeAssistantConfig { BaseUrl = server.BaseUrl, AccessToken = TestToken });
+        var plugin = new HomeAssistantPlugin { LiveOptions = FastOptions(), RestPollInterval = TimeSpan.FromMilliseconds(100) };
+        await plugin.InitializeAsync(context);
+        await plugin.StartAsync();
+
+        await WaitUntil(() => plugin.IsLive);
+        await WaitUntil(() => server.StatesRequests >= 2); // The start read and the read when the socket went live.
+        await Task.Delay(100);
+        var requests = server.StatesRequests;
+        await Task.Delay(600);
+        Assert.Equal(requests, server.StatesRequests);
+
+        await plugin.StopAsync();
+        await plugin.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task After_a_rejected_token_a_failing_rest_read_keeps_the_rejected_status()
+    {
+        // The socket refuses the token; the REST read that started with it answers late, with a server error.
+        await using var server = new FakeHaServer { AcceptToken = false, StatesStatusCode = 500 };
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.BeforeStatesReply = () => release.Task;
+        server.Start();
+        var context = new FakeContext(new HomeAssistantConfig { BaseUrl = server.BaseUrl, AccessToken = TestToken });
+        var plugin = new HomeAssistantPlugin { LiveOptions = FastOptions() };
+        await plugin.InitializeAsync(context);
+        await plugin.StartAsync();
+
+        await WaitUntil(() => plugin.LiveState == HaLiveState.AuthRejected);
+        await WaitUntil(() => context.Statuses.LastOrDefault() == "Home Assistant rejected the token");
+        await WaitUntil(() => server.StatesRequests >= 1);
+        var statusCount = context.Statuses.Count;
+        release.SetResult();
+
+        await WaitUntil(() => context.Statuses.Count > statusCount);
+        Assert.Equal("Home Assistant rejected the token", context.Statuses.Last());
+        Assert.DoesNotContain(context.Statuses, s => s.StartsWith("HA unreachable", StringComparison.Ordinal));
+
+        await plugin.StopAsync();
+        await plugin.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_401_over_rest_says_the_token_was_rejected()
+    {
+        await using var server = new FakeHaServer { StatesStatusCode = 401 };
+        server.Start();
+        var context = new FakeContext(new HomeAssistantConfig());
+        var plugin = new HomeAssistantPlugin { LiveOptions = FastOptions() };
+        await plugin.InitializeAsync(context);
+        await plugin.StartAsync();
+
+        var error = await plugin.SaveConfigAsync(new HomeAssistantConfig { BaseUrl = server.BaseUrl, AccessToken = TestToken, LiveUpdates = false });
+
+        Assert.Equal("Home Assistant rejected the token.", error);
+        Assert.Equal("Home Assistant rejected the token", context.Statuses.Last());
+        await plugin.StopAsync();
+        await plugin.DisposeAsync();
+    }
+
     // ---------------------------------------------------------------- Helpers
 
     private static HaWsMessage Parse(string json) => HomeAssistantWebSocketProtocol.Parse(json);
@@ -663,6 +757,12 @@ public sealed class HomeAssistantLiveUpdateTests
 
         public bool AnswerPings { get; init; } = true;
 
+        /// <summary>Answers /api/websocket with 503, so the socket stays down while REST works.</summary>
+        public bool RefuseSockets { get; init; }
+
+        /// <summary>When set, /api/states answers with this status instead of the list.</summary>
+        public int? StatesStatusCode { get; set; }
+
         public TimeSpan HoldOpen { get; init; } = TimeSpan.FromMilliseconds(500);
 
         public string StatesJson { get; set; } = "[]";
@@ -727,6 +827,14 @@ public sealed class HomeAssistantLiveUpdateTests
                 var path = ctx.Request.Url!.AbsolutePath;
                 if (path == "/api/websocket" && ctx.Request.IsWebSocketRequest)
                 {
+                    if (RefuseSockets)
+                    {
+                        Interlocked.Increment(ref _socketCount);
+                        ctx.Response.StatusCode = 503;
+                        ctx.Response.Close();
+                        return;
+                    }
+
                     Interlocked.Increment(ref _socketCount);
                     var wsContext = await ctx.AcceptWebSocketAsync(null);
                     await RunSocketAsync(wsContext.WebSocket);
@@ -756,6 +864,11 @@ public sealed class HomeAssistantLiveUpdateTests
                     }
 
                     reply = json;
+                    if (StatesStatusCode is { } code)
+                    {
+                        ctx.Response.StatusCode = code;
+                        reply = "{}";
+                    }
                 }
                 else if (path.StartsWith("/api/services/", StringComparison.Ordinal))
                 {

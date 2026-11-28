@@ -200,6 +200,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         InputSources = new ObservableCollection<InputSourceItem>(
             DenonCatalog.InputSources.Select(static opt => new InputSourceItem(opt.Code, opt.DisplayName, opt.ShortLabel)));
+        QuickInputSources = SelectQuickInputs(InputSources);
 
         SoundModes = new ObservableCollection<SoundModeItem>(
             DenonCatalog.SoundModes.Select(static opt => new SoundModeItem(opt.Code, opt.DisplayName, opt.ReceiverChooses)));
@@ -364,6 +365,20 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<HeosFavoriteItem> HeosFavorites { get; }
     public ObservableCollection<DiscoveredReceiver> DiscoveredReceivers { get; }
     public ObservableCollection<InputSourceItem> InputSources { get; }
+
+    /// <summary>
+    /// The tray flyout's QUICK INPUTS: the same items as <see cref="InputSources"/>, so the current input lights up
+    /// there too.
+    /// </summary>
+    public IReadOnlyList<InputSourceItem> QuickInputSources { get; }
+
+    private static readonly string[] QuickInputCodes = ["NET", "TV", "GAME", "BD", "BT"];
+
+    internal static IReadOnlyList<InputSourceItem> SelectQuickInputs(IEnumerable<InputSourceItem> inputs)
+    {
+        var byCode = inputs.ToDictionary(static i => i.Code, StringComparer.OrdinalIgnoreCase);
+        return QuickInputCodes.Where(byCode.ContainsKey).Select(code => byCode[code]).ToArray();
+    }
     public ObservableCollection<SoundModeItem> SoundModes { get; }
 
     /// <summary>The modes the receiver plays as named (Stereo, Multi-Ch Stereo, Direct, Pure Direct).</summary>
@@ -1443,7 +1458,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         foreach (var item in VolumePresets)
         {
-            item.IsActive = Math.Abs(item.Level - currentLevel) <= 1;
+            item.UpdateActive(currentLevel);
         }
     }
 
