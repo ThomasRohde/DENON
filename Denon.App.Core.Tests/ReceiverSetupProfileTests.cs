@@ -582,11 +582,13 @@ public sealed class ReceiverSetupProfileTests : IDisposable
         {
             using (client)
             {
-                var stream = client.GetStream();
                 var buffer = new byte[1024];
                 var pending = new StringBuilder();
                 try
                 {
+                    // Inside the try: Dispose can close the client before this thread starts, and an exception on a
+                    // raw thread would end the test host.
+                    var stream = client.GetStream();
                     while (!_stop.IsCancellationRequested)
                     {
                         var read = stream.Read(buffer);
