@@ -178,7 +178,7 @@ public sealed class StationLogoService
                 using var response = await _httpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode && response.Content.Headers.ContentLength is null or <= MaxLogoBytes)
                 {
-                    bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+                    bytes = await ReadAtMostAsync(response.Content, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -207,6 +207,25 @@ public sealed class StationLogoService
         }
 
         return dataUri;
+    }
+
+    /// <summary>
+    /// The body when it is at most 512 KB, else null. The read stops past the limit, so a server that sends no length
+    /// (a chunked answer) cannot make the app hold a large download.
+    /// </summary>
+    private static async Task<byte[]?> ReadAtMostAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        var buffer = new byte[MaxLogoBytes + 1];
+        var total = 0;
+        int read;
+        while (total < buffer.Length &&
+               (read = await stream.ReadAsync(buffer.AsMemory(total), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            total += read;
+        }
+
+        return total > MaxLogoBytes ? null : buffer[..total];
     }
 
     /// <summary>The picture type by its first bytes; null when it is not a PNG, JPEG, GIF or WebP picture.</summary>

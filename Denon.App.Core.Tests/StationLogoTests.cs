@@ -274,6 +274,34 @@ public sealed class StationLogoTests : IDisposable
         Assert.Equal("image/jpeg", StationLogoService.ImageMimeType([0xFF, 0xD8, 0xFF, 0xE0]));
     }
 
+    /// <summary>A body without a length, as a chunked answer sends it.</summary>
+    private sealed class UnknownLengthContent(byte[] body) : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context) => stream.WriteAsync(body).AsTask();
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
+    private sealed class NoLengthServer(byte[] body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new UnknownLengthContent(body) });
+    }
+
+    [Fact]
+    public async Task A_logo_without_a_length_is_held_only_up_to_the_limit()
+    {
+        var small = Service(new NoLengthServer(Png));
+        Assert.Equal("data:image/png;base64," + Convert.ToBase64String(Png), await small.GetDataUriAsync("https://example.com/small.png"));
+
+        var large = Service(new NoLengthServer([.. Png, .. new byte[600 * 1024]]));
+        Assert.Null(await large.GetDataUriAsync("https://example.com/large.png"));
+    }
+
     [Fact]
     public async Task The_phone_remote_gets_an_own_logo_file_by_its_own_request_and_never_its_path()
     {
