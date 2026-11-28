@@ -447,11 +447,22 @@ internal sealed class WatchSessionLog
 
     private static void AddMissingDetails(WatchItem current, WatchItem next)
     {
+        // A detail that is missing, or null so far (a season without its episode yet), takes the later value.
         foreach (var detail in next.Details)
         {
-            if (!current.Details.Any(d => string.Equals(d.Key, detail.Key, StringComparison.OrdinalIgnoreCase)))
+            if (detail.Value is null)
+            {
+                continue;
+            }
+
+            var index = current.Details.FindIndex(d => string.Equals(d.Key, detail.Key, StringComparison.OrdinalIgnoreCase));
+            if (index < 0)
             {
                 current.Details.Add(detail);
+            }
+            else if (current.Details[index].Value is null)
+            {
+                current.Details[index] = detail;
             }
         }
     }

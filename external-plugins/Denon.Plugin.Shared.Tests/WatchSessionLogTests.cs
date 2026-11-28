@@ -128,6 +128,20 @@ public sealed class WatchSessionLogTests
     }
 
     [Fact]
+    public void A_null_detail_takes_the_value_that_arrives_later()
+    {
+        var log = NewLog();
+        log.Update(Device, Playing(Item("Episode", details: [("season", 2), ("episode", null)])), T0);
+        log.Update(Device, Playing(Item("Episode", details: [("season", 2), ("episode", 5)])), T0.AddSeconds(2));
+        log.Update(Device, Playing(Item("Episode", details: [("season", 2), ("episode", null)])), T0.AddSeconds(4));
+        TickEvery5s(log, T0, 20);
+
+        var started = Assert.Single(Events("session.started"));
+        Assert.Equal(2, started["season"]);
+        Assert.Equal(5, started["episode"]);
+    }
+
+    [Fact]
     public void A_long_pause_ends_the_session_and_playing_again_starts_a_new_one()
     {
         var log = NewLog();
