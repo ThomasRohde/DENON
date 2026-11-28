@@ -27,13 +27,13 @@
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Border Background="{DynamicResource AccentCyanSubtleBgDeepBrush}" BorderBrush="{DynamicResource AccentCyanBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 8,3}" Margin="{skin:Space 0,0,8,0}">
-                            <TextBlock Text="{Binding RelayCodecBadge}" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource AccentCyanBrush}" />
+                        <Border Background="{DynamicResource AccentBgDeepBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 8,3}" Margin="{skin:Space 0,0,8,0}">
+                            <TextBlock Text="{Binding RelayCodecBadge}" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource AccentBrush}" />
                         </Border>
                         <TextBlock Text="{Binding RelayStreamStateText}"
                                    FontSize="{DynamicResource FontSize04}"
                                    FontFamily="{DynamicResource MonoFont}"
-                                   Foreground="{DynamicResource AccentEmeraldBrush}"
+                                   Foreground="{DynamicResource SuccessBrush}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                 </DockPanel>
@@ -322,8 +322,8 @@
                                                 <Setter Property="BorderBrush" Value="{DynamicResource ControlHoverBrush}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgDeepBrush}" />
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
+                                                        <Setter Property="Background" Value="{DynamicResource AccentBgDeepBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -341,7 +341,7 @@
                                                        FontSize="{DynamicResource FontSize04}"
                                                        FontWeight="Bold"
                                                        FontFamily="{DynamicResource MonoFont}"
-                                                       Foreground="{DynamicResource AccentCyanBrush}"
+                                                       Foreground="{DynamicResource AccentBrush}"
                                                        VerticalAlignment="Center" />
 
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="{skin:Space 0,0,6,0}">

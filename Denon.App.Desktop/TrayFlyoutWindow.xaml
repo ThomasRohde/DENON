@@ -64,7 +64,7 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{skin:Space 0,0,10,0}">
-                        <TextBlock Text="{Binding InputSourceDisplay}" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
+                        <TextBlock Text="{Binding InputSourceDisplay}" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
                         <TextBlock Text="{Binding NowPlayingTitle}" FontSize="{DynamicResource FontSize09}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="{skin:Space 0,2,0,0}" />
                         <TextBlock Text="{Binding NowPlayingDetail}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" Margin="{skin:Space 0,1,0,0}" />
                     </StackPanel>
@@ -79,14 +79,14 @@
                                 ToolTipService.ShowOnDisabled="True">
                             <Grid>
                                 <Path Data="{DynamicResource IconPlay}"
-                                      Fill="{DynamicResource AccentCyanInkBrush}"
+                                      Fill="{DynamicResource AccentInkBrush}"
                                       Width="{skin:Size 14}"
                                       Height="{skin:Size 14}"
                                       Margin="{skin:Space 2,0,0,0}"
                                       Stretch="Uniform"
                                       Visibility="{Binding IsTransportPlaying, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
                                 <Path Data="{DynamicResource IconPause}"
-                                      Fill="{DynamicResource AccentCyanInkBrush}"
+                                      Fill="{DynamicResource AccentInkBrush}"
                                       Width="{skin:Size 13}"
                                       Height="{skin:Size 13}"
                                       Stretch="Uniform"
@@ -130,9 +130,9 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsMuted}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource AccentCrimsonBgStrongBrush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentCrimsonBrush}" />
-                                                <Setter Property="Foreground" Value="{DynamicResource AccentCrimsonTextBrush}" />
+                                                <Setter Property="Background" Value="{DynamicResource DangerBgStrongBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>

@@ -22,8 +22,8 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="Plugins &amp; Extensions" FontSize="{DynamicResource FontSize10}" FontWeight="Bold" VerticalAlignment="Center" />
-                        <Border Background="{DynamicResource Ink08Brush}" BorderBrush="{DynamicResource AccentBlueSubtleBgBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,1.5}" Margin="{skin:Space 9,0,0,0}" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding PluginSdkBadgeText}" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrightBrush}" />
+                        <Border Background="{DynamicResource Ink08Brush}" BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,1.5}" Margin="{skin:Space 9,0,0,0}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PluginSdkBadgeText}" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}" />
                         </Border>
                         <TextBlock Text="{Binding PluginsStatusText}"
                                    FontSize="{DynamicResource FontSize04}"
@@ -102,7 +102,7 @@
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                                 <Setter Property="Background" Value="{DynamicResource Ink08Brush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -182,7 +182,7 @@
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Text" Value="Enable this plugin to activate its dashboard, AVR event hooks, and actions." />
-                                <Setter Property="Foreground" Value="{DynamicResource AccentAmberBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding SelectedPlugin.IsEnabled}" Value="True">
                                         <Setter Property="Text" Value="This plugin has no dashboard. Its actions are under Plugin Actions below." />
@@ -239,7 +239,7 @@
                                     Margin="{skin:Space 0,0,6,6}"
                                     ToolTip="{Binding Description}">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="▶ " Foreground="{DynamicResource AccentCyanBrush}" FontSize="{DynamicResource FontSize02}" VerticalAlignment="Center" />
+                                    <TextBlock Text="▶ " Foreground="{DynamicResource AccentBrush}" FontSize="{DynamicResource FontSize02}" VerticalAlignment="Center" />
                                     <TextBlock Text="{Binding DisplayName}" FontSize="{DynamicResource FontSize05}" />
                                 </StackPanel>
                             </Button>
@@ -296,7 +296,7 @@
                                                 <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding HasError}" Value="True">
-                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource WarningBorderBrush}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -324,7 +324,7 @@
                         </ItemsControl>
                         <TextBlock Text="{Binding Error}"
                                    Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"
-                                   Foreground="{DynamicResource AccentAmberTextBrush}"
+                                   Foreground="{DynamicResource WarningTextBrush}"
                                    FontSize="{DynamicResource FontSize04}"
                                    TextWrapping="Wrap"
                                    Margin="{skin:Space 0,0,0,8}" />

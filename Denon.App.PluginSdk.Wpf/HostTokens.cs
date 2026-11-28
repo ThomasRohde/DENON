@@ -2,9 +2,16 @@ namespace Denon.App.PluginSdk.Wpf;
 
 // The host's theme and skin keys (Denon.App.Desktop/Themes). Keep in step with the host: a test checks both ways.
 
-/// <summary>Brush tokens for <see cref="HostTheme.Brush(string)"/> and <see cref="HostTheme.Bind"/> (the key without "Brush").</summary>
+/// <summary>
+/// Brush tokens for <see cref="HostTheme.Brush(string)"/> and <see cref="HostTheme.Bind"/> (the key without "Brush").
+/// For a state use the aliases (<see cref="Success"/>, <see cref="Warning"/>, <see cref="Danger"/>, <see cref="Info"/>,
+/// <see cref="Accent"/> and their <c>Text</c>, <c>Bg</c> and <c>Border</c> variants), not the hue families
+/// (<c>AccentEmerald…</c>), so a host theme can recolor the state.
+/// </summary>
 public static class HostBrushes
 {
+    public const string Accent = "Accent";
+
     public const string AccentAmber = "AccentAmber";
 
     public const string AccentAmberBg = "AccentAmberBg";
@@ -19,6 +26,10 @@ public static class HostBrushes
 
     public const string AccentAmberText = "AccentAmberText";
 
+    public const string AccentBg = "AccentBg";
+
+    public const string AccentBgDeep = "AccentBgDeep";
+
     public const string AccentBlueBorder = "AccentBlueBorder";
 
     public const string AccentBlueBorderSoft = "AccentBlueBorderSoft";
@@ -28,6 +39,12 @@ public static class HostBrushes
     public const string AccentBlueText = "AccentBlueText";
 
     public const string AccentBlueTextSoft = "AccentBlueTextSoft";
+
+    public const string AccentBorder = "AccentBorder";
+
+    public const string AccentBorderStrong = "AccentBorderStrong";
+
+    public const string AccentBright = "AccentBright";
 
     public const string AccentCrimson = "AccentCrimson";
 
@@ -67,6 +84,10 @@ public static class HostBrushes
 
     public const string AccentCyanVivid = "AccentCyanVivid";
 
+    public const string AccentDeep = "AccentDeep";
+
+    public const string AccentDim = "AccentDim";
+
     public const string AccentEmerald = "AccentEmerald";
 
     public const string AccentEmeraldBorder = "AccentEmeraldBorder";
@@ -83,6 +104,8 @@ public static class HostBrushes
 
     public const string AccentEmeraldText = "AccentEmeraldText";
 
+    public const string AccentGlow = "AccentGlow";
+
     public const string AccentIndigo = "AccentIndigo";
 
     public const string AccentIndigoDeep = "AccentIndigoDeep";
@@ -90,6 +113,10 @@ public static class HostBrushes
     public const string AccentIndigoSubtleBg = "AccentIndigoSubtleBg";
 
     public const string AccentIndigoText = "AccentIndigoText";
+
+    public const string AccentInk = "AccentInk";
+
+    public const string AccentMid = "AccentMid";
 
     public const string AccentPink = "AccentPink";
 
@@ -105,6 +132,8 @@ public static class HostBrushes
 
     public const string AccentTeal = "AccentTeal";
 
+    public const string AccentText = "AccentText";
+
     public const string AccentViolet = "AccentViolet";
 
     public const string AccentVioletBorder = "AccentVioletBorder";
@@ -112,6 +141,8 @@ public static class HostBrushes
     public const string AccentVioletSubtleBg = "AccentVioletSubtleBg";
 
     public const string AccentVioletText = "AccentVioletText";
+
+    public const string AccentVivid = "AccentVivid";
 
     public const string BorderHairline = "BorderHairline";
 
@@ -126,6 +157,32 @@ public static class HostBrushes
     public const string ControlBg = "ControlBg";
 
     public const string ControlHover = "ControlHover";
+
+    public const string Danger = "Danger";
+
+    public const string DangerBg = "DangerBg";
+
+    public const string DangerBgDeep = "DangerBgDeep";
+
+    public const string DangerBgStrong = "DangerBgStrong";
+
+    public const string DangerBorder = "DangerBorder";
+
+    public const string DangerBright = "DangerBright";
+
+    public const string DangerDeep = "DangerDeep";
+
+    public const string DangerText = "DangerText";
+
+    public const string Info = "Info";
+
+    public const string InfoBg = "InfoBg";
+
+    public const string InfoBorder = "InfoBorder";
+
+    public const string InfoText = "InfoText";
+
+    public const string InfoTextSoft = "InfoTextSoft";
 
     public const string Ink00 = "Ink00";
 
@@ -173,6 +230,18 @@ public static class HostBrushes
 
     public const string SidebarBg = "SidebarBg";
 
+    public const string Success = "Success";
+
+    public const string SuccessBg = "SuccessBg";
+
+    public const string SuccessBgDeep = "SuccessBgDeep";
+
+    public const string SuccessBorder = "SuccessBorder";
+
+    public const string SuccessBright = "SuccessBright";
+
+    public const string SuccessText = "SuccessText";
+
     public const string TextDisabled = "TextDisabled";
 
     public const string TextFaint = "TextFaint";
@@ -190,6 +259,20 @@ public static class HostBrushes
     public const string TextSoft = "TextSoft";
 
     public const string TextStrong = "TextStrong";
+
+    public const string Warning = "Warning";
+
+    public const string WarningBg = "WarningBg";
+
+    public const string WarningBgDeep = "WarningBgDeep";
+
+    public const string WarningBgStrong = "WarningBgStrong";
+
+    public const string WarningBorder = "WarningBorder";
+
+    public const string WarningBright = "WarningBright";
+
+    public const string WarningText = "WarningText";
 }
 
 /// <summary>Control styles for <see cref="HostTheme.Style(string)"/> (the host's window chrome styles are left out).</summary>

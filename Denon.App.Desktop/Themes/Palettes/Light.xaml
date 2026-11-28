@@ -110,4 +110,56 @@
     <Color x:Key="TextOnScrimColor">#F1F5F9</Color>
     <Color x:Key="OverlayScrimColor">#990F172A</Color>
 
+    <!--
+        State aliases. Views and code use these, never the hue families above for a state (test: ThemeAliasTests),
+        so a theme can recolor a state (for example a color-blind theme) by pointing an alias at another color.
+        The comment after an alias names the hue it stands for, and the alias keeps that hue's color (test). To
+        recolor a state, give the alias another color and drop or change the comment. (Not a StaticResource alias:
+        in a compiled palette that reads back as null.)
+    -->
+    <!-- The accent: selection, focus, primary buttons, links, highlights. -->
+    <Color x:Key="AccentColor">#087A9C</Color> <!-- AccentCyan -->
+    <Color x:Key="AccentVividColor">#06B6D4</Color> <!-- AccentCyanVivid -->
+    <Color x:Key="AccentBrightColor">#0E7490</Color> <!-- AccentCyanBright -->
+    <Color x:Key="AccentMidColor">#0EA5E9</Color> <!-- AccentSky -->
+    <Color x:Key="AccentDeepColor">#0369A1</Color> <!-- AccentSkyDeep -->
+    <Color x:Key="AccentTextColor">#0E7490</Color> <!-- AccentCyanText -->
+    <Color x:Key="AccentDimColor">#D3EEF6</Color> <!-- AccentCyanDim -->
+    <Color x:Key="AccentBgColor">#E0F3F9</Color> <!-- AccentCyanSubtleBg -->
+    <Color x:Key="AccentBgDeepColor">#EDF8FB</Color> <!-- AccentCyanSubtleBgDeep -->
+    <Color x:Key="AccentBorderColor">#A6DBEA</Color> <!-- AccentCyanBorder -->
+    <Color x:Key="AccentBorderStrongColor">#7CC8DF</Color> <!-- AccentCyanBorderStrong -->
+    <Color x:Key="AccentGlowColor">#33087A9C</Color> <!-- AccentCyanGlow -->
+    <Color x:Key="AccentInkColor">#FFFFFF</Color> <!-- AccentCyanInk -->
+    <!-- Success: on, connected, passed, saved. -->
+    <Color x:Key="SuccessColor">#047F5E</Color> <!-- AccentEmerald -->
+    <Color x:Key="SuccessBrightColor">#047F5E</Color> <!-- AccentEmeraldBright -->
+    <Color x:Key="SuccessTextColor">#047857</Color> <!-- AccentEmeraldText -->
+    <Color x:Key="SuccessBgColor">#E2F5EC</Color> <!-- AccentEmeraldSubtleBg -->
+    <Color x:Key="SuccessBgDeepColor">#EEF9F4</Color> <!-- AccentEmeraldSubtleBgDeep -->
+    <Color x:Key="SuccessBorderColor">#A7DFC6</Color> <!-- AccentEmeraldBorder -->
+    <!-- Warning: needs attention, standby, unsaved changes. -->
+    <Color x:Key="WarningColor">#A84D07</Color> <!-- AccentAmber -->
+    <Color x:Key="WarningBrightColor">#D97706</Color> <!-- AccentAmberBright -->
+    <Color x:Key="WarningTextColor">#92400E</Color> <!-- AccentAmberText -->
+    <Color x:Key="WarningBgColor">#FDF2D8</Color> <!-- AccentAmberSubtleBg -->
+    <Color x:Key="WarningBgDeepColor">#FEF8EA</Color> <!-- AccentAmberSubtleBgDeep -->
+    <Color x:Key="WarningBgStrongColor">#FCE9C0</Color> <!-- AccentAmberBg -->
+    <Color x:Key="WarningBorderColor">#A84D07</Color> <!-- AccentAmber -->
+    <!-- Danger: errors, failed, offline, destructive actions. -->
+    <Color x:Key="DangerColor">#C81E1E</Color> <!-- AccentCrimson -->
+    <Color x:Key="DangerBrightColor">#C81E1E</Color> <!-- AccentCrimsonBright -->
+    <Color x:Key="DangerDeepColor">#B91C1C</Color> <!-- AccentCrimsonDeep -->
+    <Color x:Key="DangerTextColor">#B91C1C</Color> <!-- AccentCrimsonText -->
+    <Color x:Key="DangerBgColor">#FDE6E6</Color> <!-- AccentCrimsonBg -->
+    <Color x:Key="DangerBgDeepColor">#FEF0F0</Color> <!-- AccentCrimsonBgDeep -->
+    <Color x:Key="DangerBgStrongColor">#FBD3D3</Color> <!-- AccentCrimsonBgStrong -->
+    <Color x:Key="DangerBorderColor">#F3A5A5</Color> <!-- AccentCrimsonBorder -->
+    <!-- Info: neutral news, running checks, info badges. -->
+    <Color x:Key="InfoColor">#0E7490</Color> <!-- AccentCyanBright -->
+    <Color x:Key="InfoBgColor">#E0F3F9</Color> <!-- AccentCyanSubtleBg -->
+    <Color x:Key="InfoTextColor">#1D4ED8</Color> <!-- AccentBlueText -->
+    <Color x:Key="InfoTextSoftColor">#1E3A8A</Color> <!-- AccentBlueTextSoft -->
+    <Color x:Key="InfoBorderColor">#BFD7F5</Color> <!-- AccentBlueSubtleBg -->
+
 </ResourceDictionary>

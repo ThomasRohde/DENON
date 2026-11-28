@@ -189,6 +189,6 @@ Each one needs the real devices, and most change them or play media, so they wai
       show it.
 
 **Theming**
-- [ ] Semantic aliases (Success/Warning/Danger/Info/Accent) over the hue families, so a theme can recolor states.
-- [ ] A Plugin SDK `ThemeChanged` event, if a plugin ever draws with theme colors in code (the key names are in the SDK WPF helpers).
-- [ ] The meters' drawn text sizes are literal (the dials scale as a whole, so skins do not need them).
+- [ ] The browser pages (Insights, the automation editor) and the built-in plugins still color states with the hue
+      variables and keys (`--accent-emerald`, `AccentEmeraldBrush` …). Move them to the state aliases (`--success`,
+      `SuccessBrush` …; docs/theming.md), the plugins with their next release (they need SDK 2.5).

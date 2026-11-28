@@ -100,7 +100,7 @@
                                             <TextBlock Text="{Binding Summary}" FontSize="{DynamicResource FontSize06}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,2,0,0}" />
                                             <TextBlock Text="{Binding Advice, StringFormat='Tip: {0}'}"
                                                        FontSize="{DynamicResource FontSize05}"
-                                                       Foreground="{DynamicResource AccentAmberBrush}"
+                                                       Foreground="{DynamicResource WarningBrush}"
                                                        TextWrapping="Wrap"
                                                        Margin="{skin:Space 0,4,0,0}"
                                                        Visibility="{Binding Advice, Converter={StaticResource StringToVis}}" />
@@ -288,7 +288,7 @@
                                  IsReadOnly="True"
                                  BorderThickness="0"
                                  Background="Transparent"
-                                 Foreground="{DynamicResource AccentCyanBrightBrush}"
+                                 Foreground="{DynamicResource AccentBrightBrush}"
                                  FontFamily="{DynamicResource MonoFont}"
                                  FontSize="{DynamicResource FontSize05}"
                                  TextWrapping="Wrap"

@@ -32,9 +32,9 @@
                             infra:Chip.IsActive="{Binding AcousticsSubTab, Converter={StaticResource EqualityConverter}, ConverterParameter=Automations}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Automation Rules" VerticalAlignment="Center" />
-                            <Border Background="{DynamicResource Ink08Brush}" BorderBrush="{DynamicResource AccentBlueSubtleBgBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 6,1}" Margin="{skin:Space 8,0,0,0}" VerticalAlignment="Center"
+                            <Border Background="{DynamicResource Ink08Brush}" BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 6,1}" Margin="{skin:Space 8,0,0,0}" VerticalAlignment="Center"
                                     ToolTip="Rules switched on, of all rules">
-                                <TextBlock Text="{Binding EnabledAutomationsBadge}" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource AccentEmeraldBrush}" />
+                                <TextBlock Text="{Binding EnabledAutomationsBadge}" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" />
                             </Border>
                         </StackPanel>
                     </Button>
@@ -149,7 +149,7 @@
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="{skin:Space 0,0,10,0}">
                                                 <TextBlock Text="{Binding Name}" FontSize="{DynamicResource FontSize08}" FontWeight="Bold" />
                                                 <TextBlock Text="{Binding Description}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,2,0,3}" />
-                                                <TextBlock Text="{Binding SummaryLine}" FontSize="{DynamicResource FontSize03}" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource AccentCyanBrightBrush}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding SummaryLine}" FontSize="{DynamicResource FontSize03}" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource AccentBrightBrush}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
 
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -413,15 +413,15 @@
                                                         <StackPanel Margin="{skin:Space 0,0,0,6}">
                                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{skin:Space 0,0,0,2}">
                                                                 <TextBlock Text="{Binding Name}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize03}" FontWeight="SemiBold" Foreground="{DynamicResource TextStrongBrush}" VerticalAlignment="Center" />
-                                                                <Border Background="{DynamicResource AccentAmberSubtleBgBrush}"
-                                                                        BorderBrush="{DynamicResource AccentAmberBrush}"
+                                                                <Border Background="{DynamicResource WarningBgBrush}"
+                                                                        BorderBrush="{DynamicResource WarningBorderBrush}"
                                                                         BorderThickness="1"
                                                                         CornerRadius="{DynamicResource Radius01}"
                                                                         Padding="{skin:Space 5,0.5}"
                                                                         Margin="{skin:Space 6,0,0,0}"
                                                                         VerticalAlignment="Center"
                                                                         Visibility="{Binding Required, Converter={StaticResource BoolToVis}}">
-                                                                    <TextBlock Text="REQUIRED" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource AccentAmberTextBrush}" />
+                                                                    <TextBlock Text="REQUIRED" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource WarningTextBrush}" />
                                                                 </Border>
                                                             </StackPanel>
                                                             <TextBlock Text="{Binding Description}"
@@ -479,12 +479,12 @@
                                                                                     Visibility="{Binding Required, Converter={StaticResource BoolToVis}}">
                                                                                 <Border.Style>
                                                                                     <Style TargetType="Border">
-                                                                                        <Setter Property="Background" Value="{DynamicResource AccentEmeraldSubtleBgBrush}" />
-                                                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentEmeraldBorderBrush}" />
+                                                                                        <Setter Property="Background" Value="{DynamicResource SuccessBgBrush}" />
+                                                                                        <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorderBrush}" />
                                                                                         <Style.Triggers>
                                                                                             <DataTrigger Binding="{Binding IsMissingRequired}" Value="True">
-                                                                                                <Setter Property="Background" Value="{DynamicResource AccentCrimsonBgBrush}" />
-                                                                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentCrimsonBrush}" />
+                                                                                                <Setter Property="Background" Value="{DynamicResource DangerBgBrush}" />
+                                                                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
                                                                                             </DataTrigger>
                                                                                         </Style.Triggers>
                                                                                     </Style>
@@ -492,10 +492,10 @@
                                                                                 <TextBlock Text="REQUIRED" FontSize="{DynamicResource FontSize00}" FontWeight="Bold">
                                                                                     <TextBlock.Style>
                                                                                         <Style TargetType="TextBlock">
-                                                                                            <Setter Property="Foreground" Value="{DynamicResource AccentEmeraldTextBrush}" />
+                                                                                            <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}" />
                                                                                             <Style.Triggers>
                                                                                                 <DataTrigger Binding="{Binding IsMissingRequired}" Value="True">
-                                                                                                    <Setter Property="Foreground" Value="{DynamicResource AccentCrimsonTextBrush}" />
+                                                                                                    <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}" />
                                                                                                 </DataTrigger>
                                                                                             </Style.Triggers>
                                                                                         </Style>
@@ -539,7 +539,7 @@
                         <TextBlock Text="LIVE ACOUSTIC TUNING &amp; AUDYSSEY" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding AcousticsStatusText, StringFormat='  •  {0}'}"
                                    FontSize="{DynamicResource FontSize05}"
-                                   Foreground="{DynamicResource AccentCyanBrightBrush}"
+                                   Foreground="{DynamicResource AccentBrightBrush}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -753,7 +753,7 @@
                                         </StackPanel>
                                     </DockPanel>
                                     <DockPanel Grid.Column="2">
-                                        <TextBlock Text="{Binding TrebleDisplay, StringFormat='Treble {0}'}" FontSize="{DynamicResource FontSize05}" FontWeight="SemiBold" Foreground="{DynamicResource AccentCyanBrightBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding TrebleDisplay, StringFormat='Treble {0}'}" FontSize="{DynamicResource FontSize05}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrightBrush}" VerticalAlignment="Center" />
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                             <Button Content="-1" Command="{Binding StepTrebleCommand}" CommandParameter="-1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" Margin="{skin:Space 0,0,3,0}" />
                                             <Button Content="+1" Command="{Binding StepTrebleCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 8,4}" FontSize="{DynamicResource FontSize03}" />
@@ -824,7 +824,7 @@
                                             <StackPanel VerticalAlignment="Center" Margin="{skin:Space 0,0,10,0}">
                                                 <StackPanel Orientation="Horizontal" Margin="{skin:Space 0,0,0,3}">
                                                     <Border Background="{DynamicResource Ink11Brush}" BorderBrush="{DynamicResource Ink14Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 6,1.5}" Margin="{skin:Space 0,0,8,0}">
-                                                        <TextBlock Text="{Binding TriggerBadge}" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrightBrush}" />
+                                                        <TextBlock Text="{Binding TriggerBadge}" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}" />
                                                     </Border>
                                                     <TextBlock Text="{Binding Name}" FontSize="{DynamicResource FontSize08}" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                                 </StackPanel>
@@ -849,7 +849,7 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" Margin="{skin:Space 0,0,0,6}">
                         <TextBlock Text="AUTOMATION ACTIVITY LOG" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding AutomationsStatusText}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource AccentCyanBrightBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding AutomationsStatusText}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource AccentBrightBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </DockPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding AutomationActivityLog}">
@@ -889,7 +889,7 @@
                 </DockPanel>
 
                 <TextBlock Grid.Row="1" Text="{Binding VolumeMemoryNowText}" FontSize="{DynamicResource FontSize05}" FontWeight="SemiBold"
-                           Foreground="{DynamicResource AccentCyanBrightBrush}" Margin="{skin:Space 0,0,0,10}" />
+                           Foreground="{DynamicResource AccentBrightBrush}" Margin="{skin:Space 0,0,0,10}" />
 
                 <Grid Grid.Row="2">
                     <TextBlock Text="Nothing learned yet. Volume memory learns while you listen: after a few minutes of a channel or app, its level shows here."
@@ -921,14 +921,14 @@
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
                                                 <Border Grid.Column="0" Background="{DynamicResource Ink11Brush}" BorderBrush="{DynamicResource Ink14Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 6,1.5}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding KindLabel}" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrightBrush}" />
+                                                    <TextBlock Text="{Binding KindLabel}" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}" />
                                                 </Border>
                                                 <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="{DynamicResource FontSize07}" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" />
-                                                <TextBlock Grid.Column="2" Text="{Binding LevelText}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize06}" Foreground="{DynamicResource AccentEmeraldBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2" Text="{Binding LevelText}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize06}" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
                                                 <TextBlock Grid.Column="3" Text="{Binding HeardText}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                                                <Border Grid.Column="4" Background="{DynamicResource AccentEmeraldSubtleBgBrush}" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 6,1.5}" Margin="{skin:Space 12,0,0,0}" VerticalAlignment="Center"
+                                                <Border Grid.Column="4" Background="{DynamicResource SuccessBgBrush}" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 6,1.5}" Margin="{skin:Space 12,0,0,0}" VerticalAlignment="Center"
                                                         Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="PLAYING NOW" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource AccentEmeraldBrush}" />
+                                                    <TextBlock Text="PLAYING NOW" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" />
                                                 </Border>
                                             </Grid>
                                         </DockPanel>
@@ -955,7 +955,7 @@
                     <TextBlock Text="RECEIVER SETUP CHECK" Style="{StaticResource SectionLabelStyle}" />
                     <TextBlock FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,3,0,0}"
                                Text="Compares the receiver with the recommended settings for its model. A check only reads. Settings that belong to one input are read and set for the input that is selected now: the app never switches input, so check each input you care about. Speaker sizes, crossover, distances and HDMI settings cannot be read or set over the network, so they are listed as advice only." />
-                    <TextBlock Text="{Binding SetupProfileText}" FontSize="{DynamicResource FontSize05}" FontWeight="SemiBold" Foreground="{DynamicResource AccentCyanBrightBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,8,0,0}" />
+                    <TextBlock Text="{Binding SetupProfileText}" FontSize="{DynamicResource FontSize05}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrightBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,8,0,0}" />
                 </StackPanel>
 
                 <DockPanel Grid.Row="1" Margin="{skin:Space 0,0,0,10}" LastChildFill="False">
@@ -993,15 +993,15 @@
                 <StackPanel Grid.Row="2">
                     <TextBlock Text="{Binding SetupStatusText}" FontSize="{DynamicResource FontSize05}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,0,0,8}"
                                AutomationProperties.LiveSetting="Polite" />
-                    <Border Background="{DynamicResource AccentAmberSubtleBgBrush}" BorderBrush="{DynamicResource AccentAmberBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius04}" Padding="{skin:Space 12,8}" Margin="{skin:Space 0,0,0,8}"
+                    <Border Background="{DynamicResource WarningBgBrush}" BorderBrush="{DynamicResource WarningBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius04}" Padding="{skin:Space 12,8}" Margin="{skin:Space 0,0,0,8}"
                             Visibility="{Binding HasSetupNotice, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="{Binding SetupNoticeText}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource AccentAmberTextBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding SetupNoticeText}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource WarningTextBrush}" TextWrapping="Wrap" />
                     </Border>
-                    <Border Background="{DynamicResource AccentCrimsonBgBrush}" BorderBrush="{DynamicResource AccentCrimsonBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius04}" Padding="{skin:Space 12,8}" Margin="{skin:Space 0,0,0,8}"
+                    <Border Background="{DynamicResource DangerBgBrush}" BorderBrush="{DynamicResource DangerBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius04}" Padding="{skin:Space 12,8}" Margin="{skin:Space 0,0,0,8}"
                             Visibility="{Binding HasSetupProblems, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
-                            <TextBlock Text="Profile files that were not used" FontSize="{DynamicResource FontSize04}" FontWeight="Bold" Foreground="{DynamicResource AccentCrimsonTextBrush}" />
-                            <TextBlock Text="{Binding SetupProblemsText}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource AccentCrimsonTextBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="Profile files that were not used" FontSize="{DynamicResource FontSize04}" FontWeight="Bold" Foreground="{DynamicResource DangerTextBrush}" />
+                            <TextBlock Text="{Binding SetupProblemsText}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource DangerTextBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -1042,10 +1042,10 @@
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding StateKind}" Value="ok"><Setter Property="Foreground" Value="{DynamicResource AccentEmeraldBrush}" /></DataTrigger>
-                                                                <DataTrigger Binding="{Binding StateKind}" Value="differs"><Setter Property="Foreground" Value="{DynamicResource AccentAmberBrush}" /></DataTrigger>
-                                                                <DataTrigger Binding="{Binding StateKind}" Value="warn"><Setter Property="Foreground" Value="{DynamicResource AccentAmberBrush}" /></DataTrigger>
-                                                                <DataTrigger Binding="{Binding StateKind}" Value="error"><Setter Property="Foreground" Value="{DynamicResource AccentCrimsonBrush}" /></DataTrigger>
+                                                                <DataTrigger Binding="{Binding StateKind}" Value="ok"><Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" /></DataTrigger>
+                                                                <DataTrigger Binding="{Binding StateKind}" Value="differs"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></DataTrigger>
+                                                                <DataTrigger Binding="{Binding StateKind}" Value="warn"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></DataTrigger>
+                                                                <DataTrigger Binding="{Binding StateKind}" Value="error"><Setter Property="Foreground" Value="{DynamicResource DangerBrush}" /></DataTrigger>
                                                                 <DataTrigger Binding="{Binding StateKind}" Value="blocked"><Setter Property="Foreground" Value="{DynamicResource AccentVioletBrush}" /></DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
@@ -1058,7 +1058,7 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="4" Margin="{skin:Space 0,0,8,0}">
                                                 <TextBlock Text="RECOMMENDED" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
-                                                <TextBlock Text="{Binding RecommendedText}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentEmeraldBrush}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding RecommendedText}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="5" Text="{Binding Reason}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
                                         </Grid>

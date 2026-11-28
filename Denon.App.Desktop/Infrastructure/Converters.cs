@@ -66,9 +66,9 @@ public sealed class EqualityToVisibilityConverter : IValueConverter
 
 public sealed class LogLevelToBrushConverter : IValueConverter
 {
-    private static Brush InfoBrush => ThemeResources.Brush("AccentCyanBright");
-    private static Brush WarningBrush => ThemeResources.Brush("AccentAmber");
-    private static Brush ErrorBrush => ThemeResources.Brush("AccentCrimsonBright");
+    private static Brush InfoBrush => ThemeResources.Brush("Info");
+    private static Brush WarningBrush => ThemeResources.Brush("Warning");
+    private static Brush ErrorBrush => ThemeResources.Brush("DangerBright");
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
         value switch
@@ -84,8 +84,8 @@ public sealed class LogLevelToBrushConverter : IValueConverter
 
 public sealed class NullableBoolToBrushConverter : IValueConverter
 {
-    private static Brush SuccessBrush => ThemeResources.Brush("AccentEmerald");
-    private static Brush FailureBrush => ThemeResources.Brush("AccentCrimsonBright");
+    private static Brush SuccessBrush => ThemeResources.Brush("Success");
+    private static Brush FailureBrush => ThemeResources.Brush("DangerBright");
     private static Brush NeutralBrush => ThemeResources.Brush("TextMuted");
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>

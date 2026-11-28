@@ -140,11 +140,11 @@ public sealed class PluginCardViewModel : ObservableObject
 
     public Brush HealthBadgeBrush => Health switch
     {
-        PluginHealthState.Connected => ThemeResources.Brush("AccentEmerald"),
-        PluginHealthState.Warning => ThemeResources.Brush("AccentAmber"),
-        PluginHealthState.Error => ThemeResources.Brush("AccentCrimson"),
+        PluginHealthState.Connected => ThemeResources.Brush("Success"),
+        PluginHealthState.Warning => ThemeResources.Brush("Warning"),
+        PluginHealthState.Error => ThemeResources.Brush("Danger"),
         PluginHealthState.Disabled => ThemeResources.Brush("TextFaint"),
-        _ => ThemeResources.Brush("AccentCyanBright"),
+        _ => ThemeResources.Brush("Info"),
     };
 
     public void UpdateFrom(PluginRecordSnapshot snapshot)

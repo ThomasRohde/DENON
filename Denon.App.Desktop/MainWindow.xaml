@@ -83,7 +83,7 @@
                             <TextBlock Text="{Binding DetectedModelBadge}"
                                        FontSize="{DynamicResource FontSize01}"
                                        FontWeight="Bold"
-                                       Foreground="{DynamicResource AccentCyanBrightBrush}" />
+                                       Foreground="{DynamicResource AccentBrightBrush}" />
                         </Border>
                     </StackPanel>
 
@@ -122,15 +122,15 @@
                                            Foreground="{DynamicResource TextMutedBrush}"
                                            Visibility="{Binding FirmwareVersion, Converter={StaticResource StringToVis}}"
                                            VerticalAlignment="Center" />
-                                <Border Background="{DynamicResource AccentEmeraldSubtleBgBrush}"
-                                        BorderBrush="{DynamicResource AccentEmeraldBrush}"
+                                <Border Background="{DynamicResource SuccessBgBrush}"
+                                        BorderBrush="{DynamicResource SuccessBrush}"
                                         BorderThickness="1"
                                         CornerRadius="{DynamicResource Radius02}"
                                         Padding="{skin:Space 6,1.5}"
                                         Margin="{skin:Space 9,0,0,0}"
                                         ToolTip="Subscribed to real-time HEOS change events (&lt;50ms zero-lag volume &amp; play state sync)"
                                         Visibility="{Binding IsLivePushConnected, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="LIVE PUSH" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource AccentEmeraldBrush}" />
+                                    <TextBlock Text="LIVE PUSH" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" />
                                 </Border>
                             </StackPanel>
                         </Border>
@@ -153,13 +153,13 @@
                                             <Setter Property="Fill" Value="{DynamicResource TextFaintBrush}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsMcpRunning}" Value="True">
-                                                    <Setter Property="Fill" Value="{DynamicResource AccentEmeraldBrush}" />
+                                                    <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </Ellipse.Style>
                                 </Ellipse>
-                                <TextBlock Text="{Binding McpTitleBarBadge}" Foreground="{DynamicResource AccentEmeraldBrush}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding McpTitleBarBadge}" Foreground="{DynamicResource SuccessBrush}" FontWeight="SemiBold" />
                             </StackPanel>
                         </Button>
                         <Button AutomationProperties.Name="Phone Remote QR code" Command="{Binding ShowPhoneQrCommand}"
@@ -169,7 +169,7 @@
                                 FontSize="{DynamicResource FontSize04}"
                                 Margin="{skin:Space 0,0,6,0}"
                                 ToolTip="Open Couch Phone Remote QR Code, PC Audio Cast &amp; Local FLAC Jukebox">
-                            <TextBlock Text="Phone QR" Foreground="{DynamicResource AccentCyanBrightBrush}" FontWeight="SemiBold" />
+                            <TextBlock Text="Phone QR" Foreground="{DynamicResource AccentBrightBrush}" FontWeight="SemiBold" />
                         </Button>
                         <Button AutomationProperties.Name="Refresh receiver" Command="{Binding RefreshCommand}"
                                 Style="{StaticResource TitleBarButton}"
@@ -228,9 +228,9 @@
                                     </Setter>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding PowerStateLabel}" Value="ACTIVE">
-                                            <Setter Property="Background" Value="{DynamicResource AccentEmeraldSubtleBgBrush}" />
-                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentEmeraldBrush}" />
-                                            <Setter Property="Foreground" Value="{DynamicResource AccentEmeraldBrush}" />
+                                            <Setter Property="Background" Value="{DynamicResource SuccessBgBrush}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -400,7 +400,7 @@
                                     <TextBlock Text="{Binding ActivePluginsBadgeText}"
                                                FontSize="{DynamicResource FontSize00}"
                                                FontWeight="Bold"
-                                               Foreground="{DynamicResource AccentAmberBrush}" />
+                                               Foreground="{DynamicResource WarningBrush}" />
                                 </Border>
                             </Grid>
                         </RadioButton>
@@ -636,11 +636,11 @@
                                        Foreground="{DynamicResource TextSecondaryBrush}" />
                             <TextBlock Text="{Binding StatusMessage, StringFormat='   ·   {0}'}"
                                        FontSize="{DynamicResource FontSize03}"
-                                       Foreground="{DynamicResource AccentCyanBrightBrush}"
+                                       Foreground="{DynamicResource InfoBrush}"
                                        TextTrimming="CharacterEllipsis" />
                             <TextBlock Text="{Binding LastError, StringFormat='   ·   {0}'}"
                                        FontSize="{DynamicResource FontSize03}"
-                                       Foreground="{DynamicResource AccentCrimsonBrush}"
+                                       Foreground="{DynamicResource DangerBrush}"
                                        TextTrimming="CharacterEllipsis"
                                        Visibility="{Binding LastError, Converter={StaticResource StringToVis}}" />
                         </StackPanel>
@@ -678,7 +678,7 @@
                         <StackPanel DockPanel.Dock="Bottom">
                             <TextBlock Text="{Binding UpdateProgressText}"
                                        FontSize="{DynamicResource FontSize05}"
-                                       Foreground="{DynamicResource AccentCyanTextBrush}"
+                                       Foreground="{DynamicResource AccentTextBrush}"
                                        TextWrapping="Wrap"
                                        Margin="{skin:Space 0,12,0,0}"
                                        Visibility="{Binding UpdateProgressText, Converter={StaticResource StringToVis}}" />
@@ -755,7 +755,7 @@
                                                                                Foreground="{DynamicResource TextPrimaryBrush}" />
                                                                     <TextBlock Text="{Binding VersionSummary}"
                                                                                FontSize="{DynamicResource FontSize03}"
-                                                                               Foreground="{DynamicResource AccentCyanTextBrush}" />
+                                                                               Foreground="{DynamicResource AccentTextBrush}" />
                                                                 </StackPanel>
                                                             </DockPanel>
                                                             <TextBlock Text="{Binding ReleaseNotesText}"

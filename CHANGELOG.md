@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **State aliases in the themes: Success, Warning, Danger, Info and Accent** (docs/theming.md). Each has the
+  variants the app uses (`SuccessText`, `WarningBg`, `DangerBorder`, `InfoBorder`, `AccentBright` …), defined as
+  colors in every palette over the hue families. Views and code now color states through them: status dots, error
+  and warning text, badges, the setup check's verdicts, the status line, the buttons and the accent. A theme can
+  recolor a state (for example a color-blind theme) by changing the alias, and the pages look as before. A test
+  checks that every theme and skin gives every alias a color and that no view or code uses a hue that has an alias
+  for a state (brand and display colors such as YouTube's red are listed with a reason).
+- **Plugin SDK 2.5.0:** `HostBrushes` has the state aliases, for plugin pages that color a state. A plugin built
+  for SDK 2.5 needs this app version; the released plugins still load.
+
+### Changed
+- `CyanAccentGradient` is now `AccentGradient`, built from the accent aliases like the volume track.
+
 ## [2.10.42] - 2026-11-29
 
 ### Added

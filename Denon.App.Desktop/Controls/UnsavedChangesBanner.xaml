@@ -6,8 +6,8 @@
              xmlns:skin="clr-namespace:Denon.App.Desktop.Infrastructure.Theming"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Name="Root">
-    <Border Background="{DynamicResource AccentAmberSubtleBgBrush}"
-            BorderBrush="{DynamicResource AccentAmberBrush}"
+    <Border Background="{DynamicResource WarningBgBrush}"
+            BorderBrush="{DynamicResource WarningBorderBrush}"
             BorderThickness="1"
             CornerRadius="{DynamicResource Radius03}"
             Padding="{skin:Space 12,8}">
@@ -19,7 +19,7 @@
             <TextBlock x:Name="MessageText"
                        Grid.Column="0"
                        Text="{Binding Message, ElementName=Root}"
-                       Foreground="{DynamicResource AccentAmberTextBrush}"
+                       Foreground="{DynamicResource WarningTextBrush}"
                        FontSize="{DynamicResource FontSize05}"
                        TextWrapping="Wrap"
                        VerticalAlignment="Center"
