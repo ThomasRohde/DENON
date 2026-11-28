@@ -502,17 +502,20 @@ public sealed class YouTubeQueueService : IDisposable
             track = _queue[index];
         }
 
+        // Registering stops the relay's other streams: a resume that another cast replaced stops here.
+        cancellationToken.ThrowIfCancellationRequested();
+
         string relayUrl;
         string token;
+        string? ownToken = null;
         try
         {
-            // Registering stops the relay's other streams: a resume that another cast replaced stops here.
-            cancellationToken.ThrowIfCancellationRequested();
             relayUrl = await _relayServer.RegisterTrackAsync(track, cancellationToken);
             token = ExtractTokenFromUrl(relayUrl) ?? string.Empty;
 
             lock (_sync)
             {
+                ownToken = token;
                 _activeRelayToken = token;
                 _clockAccumulated = TimeSpan.Zero;
                 _clockRunningSinceUtc = null;
@@ -524,11 +527,16 @@ public sealed class YouTubeQueueService : IDisposable
         catch
         {
             // Roll back pending state if relay registration or receiver cast failed so UI & history remain truthful.
+            // Undo only what this call set, and only while no newer play replaced it (a cancelled restart resume can end
+            // after the play that cancelled it): before the relay stream was registered, nothing was set.
             lock (_sync)
             {
-                _currentIndex = prevIndex;
-                _isActive = prevActive;
-                _activeRelayToken = prevToken;
+                if (ownToken is not null && string.Equals(_activeRelayToken, ownToken, StringComparison.Ordinal))
+                {
+                    _currentIndex = prevIndex;
+                    _isActive = prevActive;
+                    _activeRelayToken = prevToken;
+                }
             }
 
             NotifyChanged();

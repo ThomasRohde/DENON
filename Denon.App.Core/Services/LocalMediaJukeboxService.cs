@@ -530,13 +530,16 @@ public sealed class LocalMediaJukeboxService : IDisposable
             track = _tracks.Find(t => string.Equals(t.TrackId, trackId, StringComparison.Ordinal)) ?? track;
         }
 
+        // Registering stops the relay's other streams: a resume that another cast replaced stops here.
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string? ownToken = null;
         try
         {
-            // Registering stops the relay's other streams: a resume that another cast replaced stops here.
-            cancellationToken.ThrowIfCancellationRequested();
             var (relayUrl, token) = await _relayServer.RegisterLocalTrackAsync(track, cancellationToken);
             lock (_sync)
             {
+                ownToken = token;
                 _activeRelayToken = token;
                 _clock.Reset();
             }
@@ -561,11 +564,16 @@ public sealed class LocalMediaJukeboxService : IDisposable
         }
         catch
         {
+            // Undo only what this call set, and only while no newer play replaced it (a cancelled restart resume can end
+            // after the play that cancelled it): before the relay stream was registered, nothing was set.
             lock (_sync)
             {
-                _currentIndex = prevIndex;
-                _isActive = prevActive;
-                _activeRelayToken = prevToken;
+                if (ownToken is not null && string.Equals(_activeRelayToken, ownToken, StringComparison.Ordinal))
+                {
+                    _currentIndex = prevIndex;
+                    _isActive = prevActive;
+                    _activeRelayToken = prevToken;
+                }
             }
 
             NotifyChanged();
