@@ -194,7 +194,7 @@
                             </ItemsControl>
 
                             <!-- Track / Video Results -->
-                            <ItemsControl ItemsSource="{Binding YouTubeSearchResults}">
+                            <ItemsControl x:Name="YouTubeResultList" ItemsSource="{Binding YouTubeSearchResults}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource Ink11Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius04}" Padding="{skin:Space 9}" Margin="{skin:Space 0,0,0,8}">
@@ -258,6 +258,34 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+
+                            <!-- Empty state: no results and no playlists yet (hidden while a search runs). -->
+                            <Border>
+                                <Border.Style>
+                                    <Style TargetType="Border" BasedOn="{StaticResource EmptyStateCard}">
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding HasItems, ElementName=YouTubeResultList}" Value="False" />
+                                                    <Condition Binding="{Binding IsPlaylistResultsVisible}" Value="False" />
+                                                    <Condition Binding="{Binding IsSearchingYouTube}" Value="False" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="Nothing to play yet" Style="{StaticResource EmptyStateTitle}" />
+                                    <TextBlock Text="Search for a song, an artist or a playlist above. Or copy a YouTube link and paste it here."
+                                               Style="{StaticResource EmptyStateText}" />
+                                    <Button Content="Paste &amp; Go"
+                                            Command="{Binding PasteAndSearchYouTubeCommand}"
+                                            Style="{StaticResource PrimaryButton}"
+                                            HorizontalAlignment="Center"
+                                            ToolTip="Search for the link or words on the clipboard" />
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
@@ -312,7 +340,7 @@
 
                     <!-- Queue List -->
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="{skin:Space 0,0,4,0}">
-                        <ItemsControl ItemsSource="{Binding YouTubeQueue}">
+                        <ItemsControl x:Name="YouTubeQueueList" ItemsSource="{Binding YouTubeQueue}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border CornerRadius="{DynamicResource Radius03}" Padding="{skin:Space 8,7}" Margin="{skin:Space 0,0,0,6}" BorderThickness="1">
@@ -389,6 +417,15 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
+
+                    <!-- An empty queue says how it fills. -->
+                    <TextBlock Grid.Row="2"
+                               Text="Up Next is empty. Press + Q on a track to line it up, or Play All to queue the results."
+                               FontSize="{DynamicResource FontSize05}"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Top"
+                               Visibility="{Binding HasItems, ElementName=YouTubeQueueList, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
 
                     <!-- Recent Played YouTube Tracks -->
                     <StackPanel Grid.Row="3" Margin="{skin:Space 0,10,0,0}" Visibility="{Binding HasYouTubeHistory, Converter={StaticResource BoolToVis}}">

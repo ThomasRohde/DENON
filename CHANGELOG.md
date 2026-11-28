@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Empty states on the YouTube, Stations and Cast pages.** An empty list now says what is missing and offers the
+  one action that fills it: YouTube shows "Nothing to play yet" with Paste & Go (and Up Next says how to queue a
+  track); the station presets offer Find a Station (the Radio Explorer), or Clear Filter when the filter hides every
+  station; the Radio Explorer offers the hi-res stations after a search that finds nothing; the Cast jukebox offers
+  + Add Folder. Each hides while a search runs.
+- **Screen-reader names on Settings, Scenes, Stations, Cast, Plugins and the Hue, Smart TV and Home Assistant
+  pages.** Every field, list, slider and symbol button has a name (a row's buttons say which station, track or light
+  they act on, for example "Move DR P6 Beat up"), and each page's status line is a polite live region, so Narrator
+  reads it when it changes. A test scans these pages for any control without a name.
+
+### Changed
+- **Dark menus everywhere.** The right-click menus (text boxes included) have full templates in every theme and
+  skin: menu, items, check marks, shortcut text, separators, submenus and greyed-out disabled items, with the app's
+  colors, fonts and corners instead of the light Windows menu.
+
 ## [2.10.42] - 2026-11-29
 
 ### Added

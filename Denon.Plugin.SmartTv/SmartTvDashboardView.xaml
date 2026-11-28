@@ -221,7 +221,7 @@
                         </Border>
                     </Grid>
 
-                    <TextBlock Text="{Binding StatusMessage}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentCyanBrightBrush}" TextWrapping="Wrap">
+                    <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding StatusMessage}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentCyanBrightBrush}" TextWrapping="Wrap">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Style.Triggers>
@@ -281,14 +281,14 @@
                                 <ColumnDefinition Width="{skin:Size 8}" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Button Grid.Column="0" Content="−" Command="{Binding StepTvVolumeCommand}" CommandParameter="-" Style="{StaticResource TvBtn}" Padding="{skin:Space 10,4}" />
-                            <Slider Grid.Column="2"
+                            <Button AutomationProperties.Name="TV volume down" Grid.Column="0" Content="−" Command="{Binding StepTvVolumeCommand}" CommandParameter="-" Style="{StaticResource TvBtn}" Padding="{skin:Space 10,4}" />
+                            <Slider AutomationProperties.Name="TV volume" Grid.Column="2"
                                     Minimum="0"
                                     Maximum="100"
                                     Value="{Binding TvVolume, Mode=TwoWay}"
                                     VerticalAlignment="Center"
                                     ToolTip="Internal TV / ARC Volume" />
-                            <Button Grid.Column="4" Content="+" Command="{Binding StepTvVolumeCommand}" CommandParameter="+" Style="{StaticResource TvBtn}" Padding="{skin:Space 10,4}" />
+                            <Button AutomationProperties.Name="TV volume up" Grid.Column="4" Content="+" Command="{Binding StepTvVolumeCommand}" CommandParameter="+" Style="{StaticResource TvBtn}" Padding="{skin:Space 10,4}" />
                             <Button Grid.Column="6" Content="{Binding MuteButtonLabel}" Command="{Binding ToggleTvMuteCommand}" Style="{StaticResource TvBtn}" Padding="{skin:Space 11,4}" />
                         </Grid>
                     </StackPanel>
@@ -313,7 +313,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Command="{Binding DataContext.SwitchInputCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    <Button AutomationProperties.Name="{Binding Label}" Command="{Binding DataContext.SwitchInputCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding AppId}"
                                             Margin="{skin:Space 0,0,8,8}"
                                             Cursor="Hand">
@@ -452,7 +452,7 @@
                                         <ColumnDefinition Width="{skin:Size 6}" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0"
+                                    <TextBox AutomationProperties.Name="Web address to open on the TV" Grid.Column="0"
                                              Text="{Binding BrowserUrlText, UpdateSourceTrigger=PropertyChanged}"
                                              Style="{StaticResource TvInput}"
                                              Tag="Open URL in LG webOS Browser (e.g. news.ycombinator.com) &amp; press Enter..."
@@ -586,7 +586,7 @@
                                     <ColumnDefinition Width="{skin:Size 5}" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0" Text="{Binding KeyboardText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TvInput}" Tag="Type to the TV and press Enter" ToolTip="Select a search box on the TV, type here, and press Enter">
+                                <TextBox AutomationProperties.Name="Text to type on the TV" Grid.Column="0" Text="{Binding KeyboardText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TvInput}" Tag="Type to the TV and press Enter" ToolTip="Select a search box on the TV, type here, and press Enter">
                                     <TextBox.InputBindings>
                                         <KeyBinding Key="Return" Command="{Binding SendKeyboardCommand}" />
                                     </TextBox.InputBindings>
@@ -610,7 +610,7 @@
                                 <ColumnDefinition Width="{skin:Size 6}" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0" Text="{Binding YouTubeUrlOrId, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TvInput}" Tag="Paste YouTube URL or video ID &amp; press Enter..." ToolTip="Paste any YouTube URL or 11-char video ID (leave blank to open YouTube)" >
+                            <TextBox AutomationProperties.Name="YouTube link or video ID" Grid.Column="0" Text="{Binding YouTubeUrlOrId, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TvInput}" Tag="Paste YouTube URL or video ID &amp; press Enter..." ToolTip="Paste any YouTube URL or 11-char video ID (leave blank to open YouTube)" >
                                 <TextBox.InputBindings>
                                     <KeyBinding Key="Return" Command="{Binding CastYouTubeCommand}" />
                                 </TextBox.InputBindings>
@@ -633,7 +633,7 @@
                                     <TextBlock Text="{Binding AppsCountBadge}" FontSize="{DynamicResource FontSize02}" Foreground="{DynamicResource TextMutedBrush}" />
                                 </Border>
                             </StackPanel>
-                            <TextBox Grid.Column="2"
+                            <TextBox AutomationProperties.Name="Filter installed apps" Grid.Column="2"
                                      Text="{Binding AppSearchQuery, UpdateSourceTrigger=PropertyChanged}"
                                      Style="{StaticResource TvInput}"
                                      Padding="{skin:Space 8,4}"
@@ -651,7 +651,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Command="{Binding DataContext.LaunchAppCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        <Button AutomationProperties.Name="{Binding Title}" Command="{Binding DataContext.LaunchAppCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding Id}"
                                                 Margin="{skin:Space 0,0,8,8}"
                                                 Cursor="Hand"
@@ -739,11 +739,11 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
                                             <TextBlock Text="TV NAME" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,4}" />
-                                            <TextBox Text="{Binding TvName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TvInput}" Tag="e.g. Living Room OLED TV" />
+                                            <TextBox AutomationProperties.Name="TV name" Text="{Binding TvName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TvInput}" Tag="e.g. Living Room OLED TV" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="2">
                                             <TextBlock Text="TV LAN IP ADDRESS" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,4}" />
-                                            <TextBox Text="{Binding TvIp, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TvInput}" FontFamily="{DynamicResource MonoFont}" Tag="192.168.1.40" />
+                                            <TextBox AutomationProperties.Name="TV IP address" Text="{Binding TvIp, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TvInput}" FontFamily="{DynamicResource MonoFont}" Tag="192.168.1.40" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="4">
                                             <TextBlock Text="MAC ADDRESS (WAKE-ON-LAN)" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,4}" />
@@ -753,7 +753,7 @@
                                                     <ColumnDefinition Width="{skin:Size 6}" />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBox Grid.Column="0" Text="{Binding MacAddress, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TvInput}" FontFamily="{DynamicResource MonoFont}" Tag="AA:BB:CC:DD:EE:FF" />
+                                                <TextBox AutomationProperties.Name="TV MAC address" Grid.Column="0" Text="{Binding MacAddress, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TvInput}" FontFamily="{DynamicResource MonoFont}" Tag="AA:BB:CC:DD:EE:FF" />
                                                 <Button Grid.Column="2" Content="Auto-MAC" Command="{Binding AutoMacCommand}" Style="{StaticResource TvBtn}" Padding="{skin:Space 9,5}" FontSize="{DynamicResource FontSize04}" ToolTip="Resolve MAC address automatically from the TV IP via ARP" />
                                             </Grid>
                                         </StackPanel>
@@ -777,7 +777,7 @@
                                     <ColumnDefinition Width="{skin:Size 6}" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0" Text="{Binding ToastText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TvInput}" Tag="Message to display on TV screen...">
+                                <TextBox AutomationProperties.Name="Message to show on the TV" Grid.Column="0" Text="{Binding ToastText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TvInput}" Tag="Message to display on TV screen...">
                                     <TextBox.InputBindings>
                                         <KeyBinding Key="Return" Command="{Binding SendCustomToastCommand}" />
                                     </TextBox.InputBindings>

@@ -143,7 +143,7 @@
                     </DockPanel>
 
                     <TextBlock Text="Windows Audio Output Source (WASAPI Loopback)" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,4}" />
-                    <ListBox ItemsSource="{Binding AudioOutputDevices}"
+                    <ListBox AutomationProperties.Name="Windows audio output to cast" ItemsSource="{Binding AudioOutputDevices}"
                              SelectedItem="{Binding SelectedAudioDevice, Mode=TwoWay}"
                              MaxHeight="{skin:Size 68}"
                              Background="{DynamicResource SidebarBgBrush}"
@@ -151,6 +151,11 @@
                              BorderThickness="1"
                              Foreground="{DynamicResource TextPrimaryBrush}"
                              Margin="{skin:Space 0,0,0,10}">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding FriendlyName}" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding FriendlyName}" FontSize="{DynamicResource FontSize05}" Padding="{skin:Space 4,2}" Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -196,7 +201,7 @@
                         </Button>
                     </DockPanel>
 
-                    <TextBlock Text="{Binding PcCastStatusText}"
+                    <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding PcCastStatusText}"
                                FontSize="{DynamicResource FontSize04}"
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                TextTrimming="CharacterEllipsis" />
@@ -236,14 +241,14 @@
                     </StackPanel>
                 </DockPanel>
 
-                <TextBlock Grid.Row="1"
+                <TextBlock AutomationProperties.LiveSetting="Polite" Grid.Row="1"
                            Text="{Binding LocalJukeboxStatusText}"
                            FontSize="{DynamicResource FontSize05}"
                            Foreground="{DynamicResource TextSecondaryBrush}"
                            Margin="{skin:Space 0,0,0,10}" />
 
                 <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="{skin:Space 0,0,6,0}">
-                    <ItemsControl ItemsSource="{Binding LocalTracks}">
+                    <ItemsControl x:Name="LocalTrackList" ItemsSource="{Binding LocalTracks}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border CornerRadius="{DynamicResource Radius03}" Padding="{skin:Space 10,7}" Margin="{skin:Space 0,0,0,6}" BorderThickness="1">
@@ -284,14 +289,14 @@
                                         </StackPanel>
 
                                         <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Content="▶ Play"
+                                            <Button AutomationProperties.Name="{Binding Title, StringFormat='Play {0}'}" Content="▶ Play"
                                                     Command="{Binding DataContext.PlayLocalTrackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}"
                                                     Style="{StaticResource PrimaryButton}"
                                                     Padding="{skin:Space 10,5}"
                                                     FontSize="{DynamicResource FontSize04}"
                                                     Margin="{skin:Space 0,0,5,0}" />
-                                            <Button Content="✕"
+                                            <Button AutomationProperties.Name="{Binding Title, StringFormat='Remove {0} from the jukebox'}" Content="✕"
                                                     Command="{Binding DataContext.RemoveLocalTrackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}"
                                                     Style="{StaticResource DangerButton}"
@@ -304,6 +309,20 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+
+                <!-- Empty state: nothing in the jukebox yet. -->
+                <Border Grid.Row="2" Style="{StaticResource EmptyStateCard}"
+                        Visibility="{Binding HasItems, ElementName=LocalTrackList, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="The jukebox is empty" Style="{StaticResource EmptyStateTitle}" />
+                        <TextBlock Text="Drop FLAC, WAV or MP3 files or a whole folder on this card. The app streams them to the receiver in order."
+                                   Style="{StaticResource EmptyStateText}" />
+                        <Button Content="+ Add Folder"
+                                Command="{Binding AddLocalFolderCommand}"
+                                Style="{StaticResource PrimaryButton}"
+                                HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
             </Grid>
         </Border>
     </Grid>

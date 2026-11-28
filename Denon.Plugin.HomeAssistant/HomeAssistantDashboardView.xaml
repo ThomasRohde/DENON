@@ -80,11 +80,11 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="HOME ASSISTANT URL" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,4}" />
-                                    <TextBox Text="{Binding BaseUrl, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource HaInput}" FontFamily="{DynamicResource MonoFont}" Tag="http://homeassistant.local:8123" />
+                                    <TextBox AutomationProperties.Name="Home Assistant URL" Text="{Binding BaseUrl, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource HaInput}" FontFamily="{DynamicResource MonoFont}" Tag="http://homeassistant.local:8123" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="LONG-LIVED ACCESS TOKEN" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,4}" />
-                                    <PasswordBox x:Name="TokenPasswordBox"
+                                    <PasswordBox AutomationProperties.Name="Long-lived access token" x:Name="TokenPasswordBox"
                                                  PasswordChanged="TokenPasswordBox_PasswordChanged"
                                                  Padding="{skin:Space 10,7}"
                                                  FontSize="{DynamicResource FontSize06}"
@@ -93,7 +93,7 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="4">
                                     <TextBlock Text="WEBHOOK ID (OPTIONAL)" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,4}" />
-                                    <TextBox Text="{Binding WebhookId, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource HaInput}" FontFamily="{DynamicResource MonoFont}" Tag="denon_events" />
+                                    <TextBox AutomationProperties.Name="Webhook ID, optional" Text="{Binding WebhookId, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource HaInput}" FontFamily="{DynamicResource MonoFont}" Tag="denon_events" />
                                 </StackPanel>
                             </Grid>
                             <TextBlock Text="Tip: In Home Assistant, click your Profile (bottom-left) → Security → Long-Lived Access Tokens → Create Token."
@@ -115,7 +115,7 @@
                                   Foreground="{DynamicResource TextStrongBrush}"
                                   VerticalAlignment="Center"
                                   Margin="{skin:Space 0,0,10,0}" />
-                        <TextBlock Text="{Binding LiveStatusText}"
+                        <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding LiveStatusText}"
                                    FontSize="{DynamicResource FontSize05}"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    VerticalAlignment="Center"
@@ -126,7 +126,7 @@
                         <TextBlock Text="{Binding TelemetryPreviewText}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource AccentCyanBrightBrush}" TextWrapping="Wrap" />
                     </Border>
 
-                    <TextBlock Text="{Binding StatusMessage}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentEmeraldBrush}" TextWrapping="Wrap" />
+                    <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding StatusMessage}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentEmeraldBrush}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
@@ -147,7 +147,7 @@
                                 <TextBlock Text="{Binding EntitiesCountLabel}" FontSize="{DynamicResource FontSize02}" Foreground="{DynamicResource TextMutedBrush}" />
                             </Border>
                         </StackPanel>
-                        <TextBox Grid.Column="2"
+                        <TextBox AutomationProperties.Name="Filter entities" Grid.Column="2"
                                  Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
                                  Style="{StaticResource HaInput}"
                                  Padding="{skin:Space 8,4}"
@@ -265,7 +265,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Command="{Binding DataContext.TriggerEntityCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                <Button AutomationProperties.Name="{Binding FriendlyName}" AutomationProperties.HelpText="{Binding StateLabel}" Command="{Binding DataContext.TriggerEntityCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         CommandParameter="{Binding}"
                                         Margin="{skin:Space 0,0,8,8}"
                                         Cursor="Hand">
