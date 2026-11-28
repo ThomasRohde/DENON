@@ -115,7 +115,7 @@
                                   Foreground="{DynamicResource TextStrongBrush}"
                                   VerticalAlignment="Center"
                                   Margin="{skin:Space 0,0,10,0}" />
-                        <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding LiveStatusText}"
+                        <TextBlock skin:LiveRegion.Polite="True" Text="{Binding LiveStatusText}"
                                    FontSize="{DynamicResource FontSize05}"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    VerticalAlignment="Center"
@@ -126,7 +126,7 @@
                         <TextBlock Text="{Binding TelemetryPreviewText}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource AccentCyanBrightBrush}" TextWrapping="Wrap" />
                     </Border>
 
-                    <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding StatusMessage}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentEmeraldBrush}" TextWrapping="Wrap" />
+                    <TextBlock skin:LiveRegion.Polite="True" Text="{Binding StatusMessage}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentEmeraldBrush}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 

@@ -80,7 +80,7 @@
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
-                            <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding StatusMessage}"
+                            <TextBlock skin:LiveRegion.Polite="True" Text="{Binding StatusMessage}"
                                        FontSize="{DynamicResource FontSize05}"
                                        Foreground="{DynamicResource AccentCyanBrightBrush}"
                                        TextWrapping="Wrap"

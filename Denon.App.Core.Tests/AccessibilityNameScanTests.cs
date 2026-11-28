@@ -59,10 +59,33 @@ public sealed class AccessibilityNameScanTests
     [InlineData("Denon.App.Desktop/Views/StationsStreamsView.xaml")]
     [InlineData("Denon.App.Desktop/Views/CastRemoteView.xaml")]
     [InlineData("Denon.App.Desktop/Views/PluginsView.xaml")]
+    [InlineData("Denon.Plugin.HomeAssistant/HomeAssistantDashboardView.xaml")]
+    [InlineData("Denon.Plugin.PhilipsHue/Views/HueDashboardView.xaml")]
+    [InlineData("Denon.Plugin.SmartTv/SmartTvDashboardView.xaml")]
     public void Each_page_announces_its_status_text(string file)
     {
         var text = File.ReadAllText(Path.Combine(Root, file));
-        Assert.Contains("AutomationProperties.LiveSetting=\"Polite\"", text);
+        Assert.Contains("LiveRegion.Polite=\"True\"", text);
+    }
+
+    /// <summary>
+    /// LiveSetting alone is never read: WPF needs a LiveRegionChanged event after each change. LiveRegion.Polite
+    /// raises it; the command palette raises it in its code-behind.
+    /// </summary>
+    [Fact]
+    public void A_live_region_raises_its_change_event()
+    {
+        // The app and plugin projects only (the main checkout also holds other worktrees under .claude).
+        var bare = Directory.EnumerateDirectories(Root, "Denon.*")
+            .SelectMany(dir => Directory.EnumerateFiles(dir, "*.xaml", SearchOption.AllDirectories))
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !f.EndsWith("CommandPaletteWindow.xaml", StringComparison.Ordinal))
+            .Where(f => File.ReadAllText(f).Contains("AutomationProperties.LiveSetting", StringComparison.Ordinal))
+            .Select(f => Path.GetRelativePath(Root, f))
+            .ToList();
+
+        Assert.True(bare.Count == 0, "Use LiveRegion.Polite=\"True\" instead of AutomationProperties.LiveSetting:\n" + string.Join("\n", bare));
     }
 
     private static bool HasName(XElement e)

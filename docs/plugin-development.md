@@ -9,7 +9,7 @@ See also: [CONTRIBUTING.md](../CONTRIBUTING.md) and [SECURITY.md](../SECURITY.md
 ## The Plugin SDK
 
 - The SDK is the project `Denon.App.PluginSdk`. Its version is `<Version>` in
-  [`Denon.App.PluginSdk.csproj`](../Denon.App.PluginSdk/Denon.App.PluginSdk.csproj) (now 2.4.0).
+  [`Denon.App.PluginSdk.csproj`](../Denon.App.PluginSdk/Denon.App.PluginSdk.csproj) (now 2.5.0).
 - A plugin is a public, non-abstract class that implements `IDenonPlugin` and has a constructor with no
   parameters. The host creates it with `Activator.CreateInstance`. The only SDK attribute is `[PluginSecret]`
   (see [Secrets](#secrets)).
@@ -324,6 +324,9 @@ A plugin page follows the app's theme and skin with the SDK's WPF helpers (see [
   - For font sizes, radii and fonts, use `element.Token(property, HostTypography.FontSize10)`.
   - In XAML, declare `xmlns:skin="clr-namespace:Denon.App.PluginSdk.Wpf;assembly=Denon.App.PluginSdk.Wpf"`, then
     use `{skin:Space 0,0,0,12}` and `{skin:Size 32}`.
+- `LiveRegion` (SDK 2.5): `skin:LiveRegion.Polite="True"` on a status `TextBlock` makes Narrator read the text
+  each time it changes. `AutomationProperties.LiveSetting` alone is never read; this also raises WPF's
+  `LiveRegionChanged` event.
 - `HostBrushes`, `HostStyles` and `HostTypography` hold the names of the host's theme and skin keys. A test in the
   app checks that they match the host's theme files, so a name that compiles is a key that exists. The methods
   also take a plain string.

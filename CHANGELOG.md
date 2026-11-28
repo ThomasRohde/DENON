@@ -14,8 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   + Add Folder. Each hides while a search runs.
 - **Screen-reader names on Settings, Scenes, Stations, Cast, Plugins and the Hue, Smart TV and Home Assistant
   pages.** Every field, list, slider and symbol button has a name (a row's buttons say which station, track or light
-  they act on, for example "Move DR P6 Beat up"), and each page's status line is a polite live region, so Narrator
+  they act on, for example "Move <station> up"), and each page's status line is a polite live region, so Narrator
   reads it when it changes. A test scans these pages for any control without a name.
+- **Plugin SDK 2.5.0.** `LiveRegion.Polite="True"` (in `Denon.App.PluginSdk.Wpf`) on a status text makes Narrator
+  read it each time it changes: it sets the live setting and raises WPF's `LiveRegionChanged` event, which
+  `LiveSetting` alone never does. The app's own status lines and the unsaved-changes banner use it too. A plugin
+  built for SDK 2.5 needs this app version; plugins built for 2.4 still load.
 
 ### Changed
 - **Dark menus everywhere.** The right-click menus (text boxes included) have full templates in every theme and
