@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.41] - 2026-11-28
+
 ### Added
 - **Plugin SDK 2.4.0.** `MuteChanged` is a receiver event of its own: a mute or unmute reaches the plugins at once.
   Before, it came only as a `VolumeChanged` 400 ms later. The built-in Home Assistant plugin pushes the new mute
