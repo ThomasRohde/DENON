@@ -61,7 +61,7 @@ internal sealed class ChromecastDashboardView : UserControl
         title.Children.Add(new TextBlock { Text = "Google Cast devices", FontWeight = FontWeights.SemiBold, Foreground = TitleBrush }.Token(TextElement.FontSizeProperty, "FontSize11"));
         title.Children.Add(new TextBlock
         {
-            Text = "Found by mDNS. Each device can drive the Denon when an app starts or stops.",
+            Text = "Devices and speaker groups are found by mDNS. Each one can drive the Denon when an app starts or stops.",
             Foreground = DimBrush,
             TextWrapping = TextWrapping.Wrap,
         });
@@ -137,7 +137,8 @@ internal sealed class ChromecastDashboardView : UserControl
         }
 
         var scenes = _plugin.GetReceiverScenes().Select(s => s.Name).Prepend("").ToArray();
-        foreach (var (config, state) in views)
+        // Speaker groups after the devices: a group plays on speakers that have their own cards.
+        foreach (var (config, state) in views.OrderBy(v => v.Config.IsGroup))
         {
             var card = new DeviceCard(this, config, scenes);
             card.Apply(state);
@@ -257,11 +258,26 @@ internal sealed class ChromecastDashboardView : UserControl
             var nameRow = new StackPanel { Orientation = Orientation.Horizontal };
             nameRow.Children.Add(_dot);
             nameRow.Children.Add(new TextBlock { Text = config.Name, FontWeight = FontWeights.SemiBold, Foreground = TitleBrush }.Token(TextElement.FontSizeProperty, "FontSize10"));
+            if (config.IsGroup)
+            {
+                nameRow.Children.Add(new Border
+                {
+                    Background = InsetBrush,
+                    Padding = new Thickness(6, 1, 6, 1),
+                    Margin = new Thickness(8, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock { Text = "Speaker group", Foreground = AccentBrush }.Token(TextElement.FontSizeProperty, "FontSize03"),
+                }.Token(Border.CornerRadiusProperty, "Radius03"));
+            }
+
             info.Children.Add(nameRow);
             info.Children.Add(new TextBlock
             {
-                Text = $"{config.Host}:{config.Port}" + (string.IsNullOrEmpty(config.Model) ? "" : $" · {config.Model}") + $" · {config.Source}",
+                Text = config.IsGroup
+                    ? $"Plays on all its speakers · runs on {config.Host}:{config.Port} · {config.Source}"
+                    : $"{config.Host}:{config.Port}" + (string.IsNullOrEmpty(config.Model) ? "" : $" · {config.Model}") + $" · {config.Source}",
                 Foreground = DimBrush,
+                TextWrapping = TextWrapping.Wrap,
             });
             info.Children.Add(_connection);
             info.Children.Add(_app);

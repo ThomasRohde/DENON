@@ -31,6 +31,8 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] Chromecast: add one by IP with Auto-Discover on, run Discover, and check the card stays connected and
       play/pause works; stop an app to Backdrop and check a media command says no app takes it; artwork shows
       (YouTube, and a LAN server such as Plex if there is one).
+- [ ] Chromecast speaker groups (#79): a group from the Google Home app shows as "Speaker group"; cast to it and check
+      its card, play/pause and volume, and that Insights counts the listening once (not once per speaker).
 - [ ] Netflix on the Chromecast: check if play/pause commands work (it shares only "Netflix" as the title).
 
 **Apple TV and HomePod**

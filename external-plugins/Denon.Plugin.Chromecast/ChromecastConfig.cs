@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using Denon.Plugin.Chromecast.Cast;
+
 namespace Denon.Plugin.Chromecast;
 
 internal sealed class ChromecastConfig
@@ -23,7 +26,12 @@ internal sealed class CastDeviceConfig
 
     public int Port { get; set; } = 8009;
 
+    /// <summary>The model mDNS reports; "Google Cast Group" for a speaker group.</summary>
     public string Model { get; set; } = string.Empty;
+
+    /// <summary>A speaker group (from its model): it plays on all its member speakers at once.</summary>
+    [JsonIgnore]
+    public bool IsGroup => MdnsCastDiscovery.IsGroupModel(Model);
 
     /// <summary>"mdns" or "manual".</summary>
     public string Source { get; set; } = "mdns";

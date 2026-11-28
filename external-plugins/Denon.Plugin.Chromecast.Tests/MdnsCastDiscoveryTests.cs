@@ -166,8 +166,33 @@ public sealed class MdnsCastDiscoveryTests
     }
 
     [Fact]
-    public void A_speaker_group_is_left_out()
+    public void A_speaker_group_is_found_at_its_leader_on_its_own_port()
     {
+        // One answer with a speaker and a group that runs on it (as a Google Home speaker announces both).
+        const string group = "Google-Cast-Group-0f1e2d._googlecast._tcp.local";
+        var packet = new DnsPacket()
+            .Answer(DnsPacket.Name(Service), 12, DnsPacket.Name(Instance))
+            .Answer(DnsPacket.Name(Instance), 33, DnsPacket.Srv(8009, Target))
+            .Answer(DnsPacket.Name(Instance), 16, DnsPacket.Txt("id=abc123", "fn=Køkken", "md=Google Home Mini"))
+            .Answer(DnsPacket.Name(Service), 12, DnsPacket.Name(group))
+            .Answer(DnsPacket.Name(group), 33, DnsPacket.Srv(32187, Target))
+            .Answer(DnsPacket.Name(group), 16, DnsPacket.Txt("id=0f1e2d", "fn=Hele huset", "md=Google Cast Group"))
+            .Answer(DnsPacket.Name(Target), 1, [192, 168, 1, 20])
+            .Build();
+
+        var devices = Parse(packet);
+
+        Assert.Equal(2, devices.Count);
+        var speaker = devices.Single(d => !d.IsGroup);
+        Assert.Equal(new DiscoveredCastDevice("abc123", "Køkken", "Google Home Mini", "192.168.1.20", 8009), speaker);
+        var found = devices.Single(d => d.IsGroup);
+        Assert.Equal(new DiscoveredCastDevice("0f1e2d", "Hele huset", "Google Cast Group", "192.168.1.20", 32187), found);
+    }
+
+    [Fact]
+    public void A_speaker_group_without_its_srv_port_is_left_out()
+    {
+        // Port 8009 at that address is the leader speaker, not the group.
         var packet = new DnsPacket()
             .Answer(DnsPacket.Name(Service), 12, DnsPacket.Name(Instance))
             .Answer(DnsPacket.Name(Instance), 16, DnsPacket.Txt("id=grp", "md=Google Cast Group"))

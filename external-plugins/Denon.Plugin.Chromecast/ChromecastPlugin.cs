@@ -198,8 +198,9 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
     private static readonly PluginActionParameter DeviceParam = new(
         "device",
         "string",
-        "Cast device name, id or IP (for example \"Stuen 2\"). Optional: default is the device that plays, " +
-        "then the device with an active app, then the only device. \"only\": the only device, never another.");
+        "Cast device or speaker group: name, id or IP (for example \"Stuen 2\"). An IP names the speaker, not a group " +
+        "on it. Optional: default is the device that plays (a group before its speakers), then the device with an " +
+        "active app, then the only device. \"only\": the only device, never another.");
 
     private static readonly PluginActionParameter[] DeviceOnly = [DeviceParam];
 
@@ -488,7 +489,7 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
 
     /// <summary>
     /// Merges an mDNS answer into the device list. A device known by id, or a manual device on the same host, gets
-    /// the mDNS id and details. A device that is new, moved, or got another id goes into <paramref name="restart"/>
+    /// the mDNS id and details. A speaker group matches by id only: it runs on a member speaker's address. A device that is new, moved, or got another id goes into <paramref name="restart"/>
     /// with the id it had, so its client can stop under that id. Returns the number of new devices.
     /// </summary>
     internal static int MergeDiscovered(
@@ -500,7 +501,7 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
         foreach (var device in found)
         {
             var existing = devices.FirstOrDefault(d => d.Id.Equals(device.Id, StringComparison.OrdinalIgnoreCase))
-                           ?? devices.FirstOrDefault(d => d.Host == device.Host && d.Source == "manual");
+                           ?? (device.IsGroup ? null : devices.FirstOrDefault(d => d.Host == device.Host && d.Source == "manual"));
             if (existing is null)
             {
                 var config = new CastDeviceConfig
@@ -549,7 +550,7 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
         {
             lock (_gate)
             {
-                if (_config.Devices.Any(d => d.Host == host))
+                if (_config.Devices.Any(d => d.Host == host && !d.IsGroup))
                 {
                     throw new InvalidOperationException($"{host} is already in the list.");
                 }
@@ -1104,10 +1105,11 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
         }
         else if (key is null)
         {
-            match = views.FirstOrDefault(v => v.State.IsPlaying);
+            // A cast to a speaker group: the group holds the media session, so it comes before its member speakers.
+            match = views.Where(v => v.State.IsPlaying).OrderByDescending(v => v.Config.IsGroup).FirstOrDefault();
             if (match?.Config is null)
             {
-                match = views.FirstOrDefault(v => v.State.HasActiveApp);
+                match = views.Where(v => v.State.HasActiveApp).OrderByDescending(v => v.Config.IsGroup).FirstOrDefault();
             }
 
             if (match?.Config is null)
@@ -1119,10 +1121,8 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
         }
         else
         {
-            match = views.FirstOrDefault(v =>
-                        v.Config.Name.Equals(key, StringComparison.OrdinalIgnoreCase) ||
-                        v.Config.Id.Equals(key, StringComparison.OrdinalIgnoreCase) ||
-                        v.Config.Host == key);
+            // A speaker and a group can share an address: an IP names the speaker only, never a group on it.
+            match = views.FirstOrDefault(v => MatchesDeviceKey(v.Config, key));
             if (match?.Config is null)
             {
                 match = views.FirstOrDefault(v => v.Config.Name.Contains(key, StringComparison.OrdinalIgnoreCase));
@@ -1261,6 +1261,7 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
         var active = views
             .Where(v => v.Config.Enabled && v.State.HasActiveApp)
             .OrderByDescending(v => v.State.IsPlaying)
+            .ThenByDescending(v => v.Config.IsGroup) // a group cast: the group, not one of its speakers
             .FirstOrDefault();
         if (active.Config is not null)
         {
@@ -1289,6 +1290,15 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
     private Task SaveConfigCoreAsync(CancellationToken ct) =>
         _context?.Storage.SaveConfigAsync(_config, ct) ?? Task.CompletedTask;
 
+    /// <summary>
+    /// True when <paramref name="key"/> is the device's name or id, or its IP address. A speaker group matches by
+    /// name or id only: it runs on a speaker's address, and the IP names that speaker.
+    /// </summary>
+    internal static bool MatchesDeviceKey(CastDeviceConfig config, string key) =>
+        config.Name.Equals(key, StringComparison.OrdinalIgnoreCase) ||
+        config.Id.Equals(key, StringComparison.OrdinalIgnoreCase) ||
+        (!config.IsGroup && config.Host == key);
+
     private static string? Param(IReadOnlyDictionary<string, string>? parameters, string key) =>
         parameters is not null && parameters.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)
             ? value.Trim()
@@ -1300,6 +1310,7 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
         name = config.Name,
         host = config.Host,
         model = config.Model,
+        isGroup = config.IsGroup,
         enabled = config.Enabled,
         connection = state.Connection.ToString(),
         app = state.AppName,
