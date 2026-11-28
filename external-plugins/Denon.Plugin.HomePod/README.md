@@ -9,6 +9,8 @@ logs listening time for Insights.
   "HomePod Left + Right"); the plugin talks to the pair's leader, which reports what plays on both.
 - **Now playing, live:** the app (Apple Music, Podcasts, or the app that sends AirPlay, for example
   "AirMusic (AirPlay)"), the title, the artist, the album and the play state. The HomePod pushes changes.
+- **Artwork:** each speaker card shows the artwork of what plays. It is saved in the plugin's `artwork` folder
+  (JPEG or PNG, at most 4 MB a file, the newest 40 files).
 - **Controls:** play, pause, play/pause, next, previous.
 - **Listening sessions** on the `media` stream with `kind: "homepod"`: Insights counts them as listening time, next
   to the TV (a HomePod plays in its own room, so its time is never "covered" by the TV or the receiver).
@@ -34,7 +36,8 @@ log come from `../Shared`, as for the other external plugins. So each exists onc
 1. Unzip the release to `%LocalAppData%\DenonDesktop\plugins\external\HomePod\`, or build and copy it with
    `pwsh ./external-plugins/Denon.Plugin.HomePod/install.ps1`. Close Denon Desktop first when you update.
 2. Open **Plugins → HomePod**. The plugin looks for HomePods at the start and every 10 minutes; press
-   **Discover now** to look at once.
+   **Discover now** to look at once. If discovery finds nothing (a network that blocks multicast), type a
+   HomePod's IP address and press **Add by IP**. For a stereo pair, add both HomePods: the second one joins the first.
 3. Each speaker card shows what plays and has **Previous**, **Play / Pause** and **Next**. Untick
    **Linked by Denon Desktop** to leave a speaker alone.
 
@@ -43,8 +46,9 @@ log come from `../Shared`, as for the other external plugins. So each exists onc
 | Action | Parameters | Notes |
 |---|---|---|
 | `list-devices` | — | Read-only. All speakers with link and now-playing state. |
-| `now-playing` | `device` | Read-only. App, title, artist, album, play state. |
+| `now-playing` | `device`, `includeImage` | Read-only. App, title, artist, album, play state, and the saved artwork as an image (`includeImage=false` skips it; at most 2 MB). |
 | `discover` | — | Runs discovery now. |
+| `add-device` | `host` | Asks one private LAN IPv4 address (and the saved speakers) with a unicast DNS-SD query and adds the HomePod there. |
 | `play`, `pause`, `play-pause`, `next`, `previous` | `device` | |
 
 `device` is optional: the default is the speaker that plays, then the only linked one. It matches the speaker's

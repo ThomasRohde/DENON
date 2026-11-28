@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using Denon.Plugin.AppleTv;
+using Denon.Plugin.AppleTv.Protocol.Mrp;
 using Denon.App.PluginSdk.Wpf;
 
 namespace Denon.Plugin.HomePod;
@@ -16,6 +16,7 @@ internal sealed class HomePodDashboardView : UserControl
 {
     // Read at each use, never cached: on a theme switch the host points existing elements to the new brushes.
     private static Brush CardBrush => HostTheme.Brush("CardElevated");
+    private static Brush InsetBrush => HostTheme.Brush("Ink05");
     private static Brush BorderLineBrush => HostTheme.Brush("Ink12");
     private static Brush TextBrush => HostTheme.Brush("TextStrong");
     private static Brush TitleBrush => HostTheme.Brush("TextPrimary");
@@ -68,6 +69,24 @@ internal sealed class HomePodDashboardView : UserControl
             return $"Discovery finished. {added} new speaker(s).";
         });
         toolbar.Children.Add(discover);
+
+        var hostBox = new TextBox
+        {
+            Width = 140,
+            Margin = new Thickness(0, 0, 6, 6),
+            Padding = new Thickness(8, 6, 8, 6),
+            ToolTip = "The HomePod's IP address, for a network that blocks discovery. For example 192.168.1.30.",
+            VerticalContentAlignment = VerticalAlignment.Center,
+        }.Token(TextElement.FontSizeProperty, "FontSize06");
+        toolbar.Children.Add(hostBox);
+        var add = MakeButton("Add by IP");
+        add.Click += async (_, _) => await RunAsync("Asking the address…", async () =>
+        {
+            var message = await _plugin.AddByIpAsync(hostBox.Text);
+            hostBox.Text = string.Empty;
+            return message;
+        });
+        toolbar.Children.Add(add);
         toolbar.Children.Add(MakeCheck("Look for HomePods every 10 minutes", _plugin.AutoDiscover, async on =>
         {
             await _plugin.SetAutoDiscoverAsync(on);
@@ -151,6 +170,31 @@ internal sealed class HomePodDashboardView : UserControl
         }
     }
 
+    /// <summary>The 96 px artwork square of a card, with "No artwork" behind the image.</summary>
+    private static Border ArtFrame(Image art) => new Border
+    {
+        Width = 96,
+        Height = 96,
+        Background = InsetBrush,
+        ClipToBounds = true,
+        Margin = new Thickness(0, 0, 14, 0),
+        VerticalAlignment = VerticalAlignment.Top,
+        Child = new Grid
+        {
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "No artwork",
+                    Foreground = DimBrush,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                }.Token(TextElement.FontSizeProperty, "FontSize03"),
+                art,
+            },
+        },
+    }.Token(Border.CornerRadiusProperty, "Radius03");
+
     /// <summary>A button in the app's own style: <c>PrimaryButton</c> or <c>SecondaryButton</c> from the host theme.</summary>
     private static Button MakeButton(string text, bool primary = false) => new()
     {
@@ -171,13 +215,22 @@ internal sealed class HomePodDashboardView : UserControl
         private readonly TextBlock _subtitle = new() { Foreground = MutedBrush, TextTrimming = TextTrimming.CharacterEllipsis };
         private readonly Button _playPause;
         private readonly WrapPanel _buttons = new() { Margin = new Thickness(0, 8, 0, 0) };
+        private readonly Image _art = new() { Width = 96, Height = 96, Stretch = Stretch.UniformToFill };
+        private string? _artPath;
 
         public SpeakerCard(HomePodDashboardView owner, HomePodSpeakerConfig config)
         {
             _owner = owner;
             _config = config;
 
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.Children.Add(ArtFrame(_art));
+
             var info = new StackPanel();
+            Grid.SetColumn(info, 1);
+            grid.Children.Add(info);
             var nameRow = new StackPanel { Orientation = Orientation.Horizontal };
             nameRow.Children.Add(_dot);
             nameRow.Children.Add(new TextBlock { Text = config.Name, FontWeight = FontWeights.SemiBold, Foreground = TitleBrush }.Token(TextElement.FontSizeProperty, "FontSize10"));
@@ -223,7 +276,7 @@ internal sealed class HomePodDashboardView : UserControl
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(14),
                 Margin = new Thickness(0, 0, 0, 10),
-                Child = info,
+                Child = grid,
             }.Token(Border.CornerRadiusProperty, "Radius04");
         }
 
@@ -241,8 +294,38 @@ internal sealed class HomePodDashboardView : UserControl
             return button;
         }
 
+        /// <summary>Shows the saved artwork of what plays. The file is read and decoded off the UI thread.</summary>
+        private async void ShowArtwork(string? path)
+        {
+            if (path == _artPath)
+            {
+                return;
+            }
+
+            _artPath = path;
+            if (path is null)
+            {
+                _art.Source = null;
+                return;
+            }
+
+            try
+            {
+                var image = await Task.Run(() => MrpArtworkCache.LoadImageAsync(path, 192));
+                if (_artPath == path)
+                {
+                    _art.Source = image;
+                }
+            }
+            catch (Exception)
+            {
+                _art.Source = null; // a card never crashes the dashboard over a picture
+            }
+        }
+
         public void Apply(HomePodState state)
         {
+            ShowArtwork(state.CurrentArtworkPath);
             _dot.Fill = !_config.Enabled ? DimBrush
                 : state.Link switch
                 {

@@ -26,6 +26,9 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
 
     private static readonly PluginActionParameter[] SpeakerOnly = [SpeakerParam];
 
+    /// <summary>The largest artwork the now-playing action returns as an image.</summary>
+    private const int MaxImageBytes = 2 * 1024 * 1024;
+
     private readonly object _gate = new();
     private readonly Dictionary<string, HomePodClient> _clients = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _configGate = new(1, 1);
@@ -140,10 +143,19 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
     [
         new("list-devices", "List HomePods", "All HomePod speakers (a stereo pair is one) with link and now-playing state as JSON.", "HomePod")
             { Parameters = [], IsReadOnly = true },
-        new("now-playing", "Now playing", "App, title, artist, album and play state of a HomePod speaker.", "HomePod")
-            { Parameters = SpeakerOnly, IsReadOnly = true },
+        new("now-playing", "Now playing", "App, title, artist, album, play state and artwork (image) of a HomePod speaker.", "HomePod")
+        {
+            Parameters = [SpeakerParam, new("includeImage", "boolean", "Return the saved artwork as an image. Default true.")],
+            IsReadOnly = true,
+        },
         new("discover", "Discover HomePods", "Runs DNS-SD discovery now and adds new HomePods.", "HomePod")
             { Parameters = [], IsReadOnly = false, IsDestructive = false },
+        new("add-device", "Add HomePod by IP", "Asks one LAN address with a unicast DNS-SD query and adds the HomePod that answers.", "HomePod")
+        {
+            Parameters = [new("host", "string", "Private LAN IPv4 address of the HomePod, for example 192.168.1.30.", Required: true)],
+            IsReadOnly = false,
+            IsDestructive = false,
+        },
         new("play", "Play", "Resumes playback on a HomePod.", "Playback") { Parameters = SpeakerOnly, IsDestructive = false },
         new("pause", "Pause", "Pauses playback on a HomePod.", "Playback") { Parameters = SpeakerOnly, IsDestructive = false },
         new("play-pause", "Play / Pause", "Toggles play and pause on a HomePod.", "Playback") { Parameters = SpeakerOnly, IsDestructive = false },
@@ -166,14 +178,17 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
                 case "discover":
                     var added = await DiscoverNowAsync(cancellationToken);
                     return PluginActionResult.Ok($"Discovery finished. {added} new HomePod speaker(s).");
+                case "add-device":
+                    return PluginActionResult.Ok(await AddByIpAsync(
+                        parameters?.GetValueOrDefault("host") is { Length: > 0 } host ? host : throw new ArgumentException("Parameter 'host' is required."),
+                        cancellationToken));
             }
 
             var (speaker, client) = ResolveSpeaker(parameters?.GetValueOrDefault("device"));
             switch (actionId)
             {
                 case "now-playing":
-                    var state = client?.State ?? new HomePodState(speaker.Id);
-                    return PluginActionResult.OkWithData(Describe(speaker, state), JsonSerializer.Serialize(ToDto(speaker, state), JsonOptions));
+                    return await NowPlayingAsync(speaker, client?.State ?? new HomePodState(speaker.Id), parameters, cancellationToken);
                 case "play":
                 case "pause":
                 case "play-pause":
@@ -305,7 +320,54 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
             .ToList();
         var devices = await AppleDeviceDiscovery.DiscoverAsync(TimeSpan.FromSeconds(4), known, cancellationToken);
         var found = HomePodGroups.Build(devices);
+        var added = await MergeFoundAsync(found);
 
+        // Only a change is worth a line: discovery runs every few minutes and usually finds the same speakers.
+        var seen = string.Join("; ", found
+            .Select(f => $"{f.Name} at {f.Host}")
+            .Order(StringComparer.OrdinalIgnoreCase)); // The same speakers can answer in another order.
+        if (added > 0 || !string.Equals(seen, _lastDiscoverySeen, StringComparison.Ordinal))
+        {
+            _context?.Logger.Info($"HomePod discovery: {found.Count} speaker(s) ({seen}), {added} new.");
+        }
+
+        _lastDiscoverySeen = seen;
+        return added;
+    }
+
+    /// <summary>
+    /// "Add by IP": asks <paramref name="host"/> with a unicast DNS-SD query (for a network that drops multicast) and
+    /// adds or updates the HomePod that answers. The saved speakers are asked in the same query, so the second
+    /// HomePod of a stereo pair, added by IP, joins the first one as one speaker.
+    /// </summary>
+    internal async Task<string> AddByIpAsync(string host, CancellationToken cancellationToken = default)
+    {
+        var address = AppleDeviceDiscovery.ParseLanAddress(host);
+        var known = SnapshotSpeakers().Select(s => IPAddress.TryParse(s.Host, out var ip) ? ip : null).OfType<IPAddress>();
+        var devices = await AppleDeviceDiscovery.QueryHostsAsync([address, .. known], TimeSpan.FromSeconds(3), cancellationToken);
+        var found = HomePodGroups.Build(devices);
+        var speaker = PickAddedSpeaker(found, devices, address);
+        var added = await MergeFoundAsync(found);
+        _context?.Logger.Info($"HomePod added by IP: {speaker.Name} at {speaker.Host}{(added > 0 ? "" : " (already known)")}.");
+        return added > 0 ? $"Added {speaker.Name} ({address})." : $"{speaker.Name} ({address}) is already in the list. Its details are updated.";
+    }
+
+    /// <summary>
+    /// The speaker that holds the HomePod at <paramref name="address"/>, or an exception with a short reason:
+    /// nothing answered there, or the device there is not a HomePod.
+    /// </summary>
+    internal static DiscoveredSpeaker PickAddedSpeaker(IReadOnlyList<DiscoveredSpeaker> speakers, IReadOnlyList<AppleDevice> devices, IPAddress address)
+    {
+        var device = devices.FirstOrDefault(d => d.Address.Equals(address))
+                     ?? throw new InvalidOperationException($"Nothing answered at {address}. Check the address and that the HomePod is on.");
+        var key = device.DeviceId ?? device.Address.ToString(); // the key HomePodGroups gives a HomePod
+        return speakers.FirstOrDefault(s => s.MemberIds.Contains(key, StringComparer.OrdinalIgnoreCase))
+               ?? throw new InvalidOperationException($"{address} answered, but it is not a HomePod.");
+    }
+
+    /// <summary>Merges found speakers into the saved ones, restarts the links that changed, and returns how many are new.</summary>
+    private async Task<int> MergeFoundAsync(IReadOnlyList<DiscoveredSpeaker> found)
+    {
         HomePodMerge? merge = null;
         await UpdateConfigAsync(c =>
         {
@@ -337,16 +399,6 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
             StartClient(speaker); // No-op for running clients.
         }
 
-        // Only a change is worth a line: discovery runs every few minutes and usually finds the same speakers.
-        var seen = string.Join("; ", found
-            .Select(f => $"{f.Name} at {f.Host}")
-            .Order(StringComparer.OrdinalIgnoreCase)); // The same speakers can answer in another order.
-        if (added > 0 || !string.Equals(seen, _lastDiscoverySeen, StringComparison.Ordinal))
-        {
-            _context?.Logger.Info($"HomePod discovery: {found.Count} speaker(s) ({seen}), {added} new.");
-        }
-
-        _lastDiscoverySeen = seen;
         SpeakersChanged?.Invoke();
         ReportStatus(force: true);
         return added;
@@ -550,6 +602,27 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
         }
     }
 
+    /// <summary>
+    /// The now-playing answer: text and JSON, plus the saved artwork as an image unless <c>includeImage</c> is
+    /// "false". Only the cached file of what plays now is sent, up to the size limit.
+    /// </summary>
+    internal static async Task<PluginActionResult> NowPlayingAsync(
+        HomePodSpeakerConfig speaker,
+        HomePodState state,
+        IReadOnlyDictionary<string, string>? parameters,
+        CancellationToken ct)
+    {
+        var message = Describe(speaker, state);
+        var json = JsonSerializer.Serialize(ToDto(speaker, state), JsonOptions);
+        return IncludeImage(parameters) && await MrpArtworkCache.ReadAsync(state.CurrentArtworkPath, MaxImageBytes, ct) is { } image
+            ? PluginActionResult.OkWithData(message, json, Convert.ToBase64String(image.Bytes), image.MediaType)
+            : PluginActionResult.OkWithData(message, json);
+    }
+
+    /// <summary>True unless the <c>includeImage</c> parameter is "false".</summary>
+    internal static bool IncludeImage(IReadOnlyDictionary<string, string>? parameters) =>
+        !string.Equals(parameters?.GetValueOrDefault("includeImage")?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
+
     private static string Describe(HomePodSpeakerConfig speaker, HomePodState state) =>
         state.Link != HomePodLink.Connected ? $"{speaker.Name} is not linked{(state.Error is { } e ? $": {e}" : ".")}"
         : !state.HasMedia ? $"{speaker.Name} plays nothing."
@@ -576,9 +649,7 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
         durationSec = state.HasMedia ? state.NowPlaying.DurationSeconds : null,
         elapsedSec = state.HasMedia ? state.NowPlaying.ElapsedSeconds : null,
         // The now-playing hero reads the artwork from here (a file in the plugin data folder), as for the Apple TV.
-        imageUrl = state.HasMedia && state.ArtworkPath is { } art && state.ArtworkKey == state.NowPlaying.ArtworkKey
-            ? new Uri(art).AbsoluteUri
-            : null,
+        imageUrl = state.CurrentArtworkPath is { } art ? new Uri(art).AbsoluteUri : null,
     };
 
     private List<HomePodSpeakerConfig> SnapshotSpeakers()

@@ -63,6 +63,33 @@ internal static class AppleDeviceDiscovery
         return Group(services);
     }
 
+    /// <summary>
+    /// "Add by IP": asks the given addresses only, with a unicast DNS-SD query to port 5353 (for a network that
+    /// drops multicast). Only their answers count. <paramref name="port"/> and <paramref name="isLanAddress"/> are
+    /// for tests.
+    /// </summary>
+    public static async Task<IReadOnlyList<AppleDevice>> QueryHostsAsync(
+        IReadOnlyList<IPAddress> hosts,
+        TimeSpan duration,
+        CancellationToken cancellationToken,
+        Func<IPAddress, bool>? isLanAddress = null,
+        int port = 5353)
+    {
+        var services = await DnsSdBrowser.QueryHostsAsync(hosts, AppleServiceTypes.All, duration, cancellationToken, isLanAddress, port);
+        return Group(services);
+    }
+
+    /// <summary>A private LAN IPv4 address typed by the user, or an <see cref="ArgumentException"/>.</summary>
+    public static IPAddress ParseLanAddress(string host)
+    {
+        if (!IPAddress.TryParse(host.Trim(), out var address) || !DnsSdBrowser.IsPrivateLanAddress(address))
+        {
+            throw new ArgumentException("Give a private LAN IPv4 address, for example 192.168.1.20.");
+        }
+
+        return address;
+    }
+
     /// <summary>Groups services by address and reads name, model, OS version and device id from their TXT records.</summary>
     internal static IReadOnlyList<AppleDevice> Group(IEnumerable<DnsSdService> services)
     {

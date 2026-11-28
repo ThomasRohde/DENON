@@ -36,6 +36,8 @@ Each one needs the real devices, and most change them or play media, so they wai
 **Apple TV and HomePod**
 - [ ] Pair the Apple TV again (a wrong PIN must refresh the page); now playing and artwork after wake and sleep; a
       wake automation cut short by sleep.
+- [ ] Apple TV and HomePod cards (#79): artwork shows on the cards, and the `now-playing` action returns it as an
+      image. Add by IP with an Apple TV's and a HomePod's address (also both HomePods of the pair, one by one).
 - [ ] Apple TV commands that change the TV (`key`, `launch-app`, `power-on/off`), and Denon automations on wake and
       sleep.
 - [ ] Apple TV: the 35 s standby grace (power button → `standby`); Pause greyed out on DRTV live and enabled on DRTV
@@ -112,7 +114,6 @@ Each one needs the real devices, and most change them or play media, so they wai
 ## Features (GitHub issues)
 
 
-- [ ] #79 rest: artwork on the Apple TV and HomePod dashboard cards, and `includeImage` on their now-playing actions.
 - [ ] #75 follow-ups: Zone 2 volume, source and mute and the group actions in the command palette (it has Zone 2 power
       only); pickers in the scene editor for the Zone 2 source and the group (a source list, the HEOS players as
       chips) instead of text fields.

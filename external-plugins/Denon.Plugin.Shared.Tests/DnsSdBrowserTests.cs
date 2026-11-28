@@ -153,6 +153,37 @@ public sealed class DnsSdBrowserTests
         return records.Build();
     }
 
+    [Fact]
+    public async Task A_unicast_host_query_reads_the_answer_of_that_host()
+    {
+        var answer = new Packet()
+            .Answer(Packet.Name(Cast), 12, Packet.Name("Stue." + Cast))
+            .Answer(Packet.Name("Stue." + Cast), 33, Packet.Srv(8009, "stue.local"))
+            .Answer(Packet.Name("Stue." + Cast), 16, Packet.Txt("fn=Living Room"))
+            .Build();
+        using var responder = new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var port = ((IPEndPoint)responder.Client.LocalEndPoint!).Port;
+        var serve = Task.Run(async () =>
+        {
+            var request = await responder.ReceiveAsync();
+            await responder.SendAsync(answer, request.RemoteEndPoint);
+            return request.Buffer;
+        });
+
+        var services = await DnsSdBrowser.QueryHostsAsync([IPAddress.Loopback], [Cast], TimeSpan.FromSeconds(1), CancellationToken.None, static _ => true, port);
+
+        Assert.Equal(DnsSdBrowser.BuildPtrQuery([Cast]), await serve);
+        var service = Assert.Single(services);
+        Assert.Equal(IPAddress.Loopback, service.Address);
+        Assert.Equal("Living Room", service.Txt["fn"]);
+    }
+
+    [Fact]
+    public async Task A_host_query_without_an_ipv4_host_sends_nothing()
+    {
+        Assert.Empty(await DnsSdBrowser.QueryHostsAsync([IPAddress.IPv6Loopback], [Cast], TimeSpan.FromSeconds(5), CancellationToken.None));
+    }
+
     /// <summary>Builds a DNS answer packet (no compression), for the parser tests.</summary>
     private sealed class Packet
     {

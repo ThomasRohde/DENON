@@ -23,6 +23,9 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider
 
     private static readonly PluginActionParameter[] DeviceOnly = [DeviceParam];
 
+    /// <summary>The largest artwork the now-playing action returns as an image.</summary>
+    private const int MaxImageBytes = 2 * 1024 * 1024;
+
     private readonly object _gate = new();
     private readonly Dictionary<string, AppleTvDeviceClient> _clients = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, CompanionPairing> _pairings = new(StringComparer.OrdinalIgnoreCase);
@@ -157,12 +160,21 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider
     [
         new("list-devices", "List Apple TVs", "All known Apple TVs with pairing, power and now-playing state as JSON.", "Apple TV")
             { Parameters = [], IsReadOnly = true },
-        new("now-playing", "Now playing", "App, title, series/episode and play state of an Apple TV.", "Apple TV")
-            { Parameters = DeviceOnly, IsReadOnly = true },
+        new("now-playing", "Now playing", "App, title, series/episode, play state and artwork (image) of an Apple TV.", "Apple TV")
+        {
+            Parameters = [DeviceParam, new("includeImage", "boolean", "Return the saved artwork as an image. Default true.")],
+            IsReadOnly = true,
+        },
         new("list-apps", "List apps", "Launchable apps (bundle id and name).", "Apple TV")
             { Parameters = DeviceOnly, IsReadOnly = true },
         new("discover", "Discover Apple TVs", "Runs DNS-SD discovery now and adds new Apple TVs.", "Apple TV")
             { Parameters = [], IsReadOnly = false, IsDestructive = false },
+        new("add-device", "Add Apple TV by IP", "Asks one LAN address with a unicast DNS-SD query and adds the Apple TV that answers. Pair it in the dashboard.", "Apple TV")
+        {
+            Parameters = [new("host", "string", "Private LAN IPv4 address of the Apple TV, for example 192.168.1.20.", Required: true)],
+            IsReadOnly = false,
+            IsDestructive = false,
+        },
         new("play", "Play", "Resumes playback.", "Playback") { Parameters = DeviceOnly, IsDestructive = false },
         new("pause", "Pause", "Pauses playback.", "Playback") { Parameters = DeviceOnly, IsDestructive = false },
         new("play-pause", "Play / Pause", "Presses the remote's play/pause button.", "Playback") { Parameters = DeviceOnly, IsDestructive = false },
@@ -201,14 +213,16 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider
                 case "discover":
                     var added = await DiscoverNowAsync(cancellationToken);
                     return PluginActionResult.Ok($"Discovery finished. {added} new Apple TV(s).");
+                case "add-device":
+                    var result = await AddByIpAsync(Param(parameters, "host") ?? throw new ArgumentException("Parameter 'host' is required."), cancellationToken);
+                    return PluginActionResult.Ok(result.Message);
             }
 
             var (client, device) = ResolveDevice(parameters);
             switch (actionId)
             {
                 case "now-playing":
-                    var state = client.State;
-                    return PluginActionResult.OkWithData(DescribeNowPlaying(device, state), JsonSerializer.Serialize(ToDto(device, state), JsonOptions));
+                    return await NowPlayingAsync(device, client.State, parameters, cancellationToken);
                 case "list-apps":
                     var apps = await client.FetchAppsAsync(cancellationToken);
                     return PluginActionResult.OkWithData(
@@ -512,6 +526,65 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider
         DevicesChanged?.Invoke();
         ReportAggregateStatus();
         return added;
+    }
+
+    /// <summary>
+    /// "Add by IP": asks <paramref name="host"/> alone with a unicast DNS-SD query (for a network that drops
+    /// multicast) and adds or updates the Apple TV that answers, as discovery does. It still needs pairing.
+    /// </summary>
+    internal async Task<(AppleTvDeviceConfig Config, string Message)> AddByIpAsync(string host, CancellationToken cancellationToken = default)
+    {
+        var address = AppleDeviceDiscovery.ParseLanAddress(host);
+        var device = PickAddedAppleTv(await AppleDeviceDiscovery.QueryHostsAsync([address], TimeSpan.FromSeconds(3), cancellationToken), address);
+
+        var restart = new List<AppleTvDeviceConfig>();
+        int added;
+        AppleTvDeviceConfig config;
+        await _configGate.WaitAsync(cancellationToken);
+        try
+        {
+            lock (_gate)
+            {
+                added = MergeDiscovered(_config.Devices, [device], restart, []);
+                config = _config.Devices.First(d => d.Id.Equals(device.DeviceId, StringComparison.OrdinalIgnoreCase));
+            }
+
+            await SaveConfigCoreAsync(cancellationToken);
+        }
+        finally
+        {
+            _configGate.Release();
+        }
+
+        foreach (var moved in restart)
+        {
+            await RestartClientAsync(moved);
+        }
+
+        _context?.Logger.Info($"Apple TV added by IP: {config.Name} at {config.Host}{(added > 0 ? "" : " (already known)")}.");
+        DevicesChanged?.Invoke();
+        ReportAggregateStatus();
+        return (config, added > 0
+            ? $"Added {config.Name} ({config.Host}). Pair it to use it."
+            : $"{config.Name} ({config.Host}) is already in the list. Its details are updated.");
+    }
+
+    /// <summary>
+    /// The Apple TV among the answers to an "Add by IP" query, or an exception with a short reason: nothing answered,
+    /// the device is not an Apple TV with Companion link, or the answer had no device id (it is in the AirPlay record).
+    /// </summary>
+    internal static AppleDevice PickAddedAppleTv(IReadOnlyList<AppleDevice> found, IPAddress address)
+    {
+        if (found.Count == 0)
+        {
+            throw new InvalidOperationException($"Nothing answered at {address}. Check the address and that the Apple TV is on.");
+        }
+
+        var tv = found.FirstOrDefault(d => d.Kind == AppleDeviceKind.AppleTv && d.HasCompanion)
+                 ?? throw new InvalidOperationException($"{address} answered, but it is not an Apple TV with tvOS 13 or later.");
+        return tv.DeviceId is null
+            ? throw new InvalidOperationException($"{address} answered without its device id. Try again in a minute.")
+            : tv;
     }
 
     /// <summary>
@@ -941,6 +1014,27 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider
 
         return (GetClient(match.Config.Id)!, match.Config);
     }
+
+    /// <summary>
+    /// The now-playing answer: text and JSON, plus the saved artwork as an image unless <c>includeImage</c> is
+    /// "false". Only the cached file is sent (the plugin does not fetch the app's artwork URL), up to the size limit.
+    /// </summary>
+    internal static async Task<PluginActionResult> NowPlayingAsync(
+        AppleTvDeviceConfig config,
+        AppleTvDeviceState state,
+        IReadOnlyDictionary<string, string>? parameters,
+        CancellationToken ct)
+    {
+        var message = DescribeNowPlaying(config, state);
+        var json = JsonSerializer.Serialize(ToDto(config, state), JsonOptions);
+        return IncludeImage(parameters) && await MrpArtworkCache.ReadAsync(state.ArtworkPath, MaxImageBytes, ct) is { } image
+            ? PluginActionResult.OkWithData(message, json, Convert.ToBase64String(image.Bytes), image.MediaType)
+            : PluginActionResult.OkWithData(message, json);
+    }
+
+    /// <summary>True unless the <c>includeImage</c> parameter is "false".</summary>
+    internal static bool IncludeImage(IReadOnlyDictionary<string, string>? parameters) =>
+        !string.Equals(Param(parameters, "includeImage"), "false", StringComparison.OrdinalIgnoreCase);
 
     private static string DescribeNowPlaying(AppleTvDeviceConfig config, AppleTvDeviceState state)
     {

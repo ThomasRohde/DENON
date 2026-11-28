@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Denon.Plugin.AppleTv.Protocol.Companion;
 using Denon.Plugin.AppleTv.Protocol.Hap;
 using Denon.Plugin.AppleTv.Protocol.Mrp;
@@ -25,12 +23,15 @@ internal sealed record AppleTvDeviceState(string DeviceId)
 
     public NowPlayingSnapshot NowPlaying { get; init; } = NowPlayingSnapshot.Empty;
 
-    /// <summary>The last artwork saved to disk (its program key and file URI).</summary>
+    /// <summary>The last artwork saved to disk (its program key and file path).</summary>
     public AppleTvArtwork? Artwork { get; init; }
+
+    /// <summary>The saved artwork file of the program that shows now, or null.</summary>
+    public string? ArtworkPath => HasMedia && Artwork is { } art && art.Key == NowPlaying.ArtworkKey ? art.FilePath : null;
 
     /// <summary>The artwork image for the program that plays now: the saved file, else the app's artwork URL.</summary>
     public string? ImageUrl =>
-        Artwork is { } art && art.Key == NowPlaying.ArtworkKey ? art.FileUri : NowPlaying.ArtworkUrl;
+        Artwork is { } art && art.Key == NowPlaying.ArtworkKey ? new Uri(art.FilePath).AbsoluteUri : NowPlaying.ArtworkUrl;
 
     /// <summary>Readable app name (from MRP, else from the Apple TV's app list).</summary>
     public string? AppName { get; init; }
@@ -46,7 +47,7 @@ internal sealed record AppleTvDeviceState(string DeviceId)
 }
 
 /// <summary>Artwork of one program, saved as a file.</summary>
-internal sealed record AppleTvArtwork(string Key, string FileUri);
+internal sealed record AppleTvArtwork(string Key, string FilePath);
 
 /// <summary>
 /// Keeps one Apple TV connected. The light Companion link (power state, keys, apps) stays open with
@@ -66,7 +67,7 @@ internal sealed class AppleTvDeviceClient : IAsyncDisposable
     private readonly int _airPlayPort;
     private readonly HapCredentials _credentials;
     private readonly CompanionIdentity _identity;
-    private readonly string _artworkDirectory;
+    private readonly MrpArtworkCache _artwork;
     private readonly object _sync = new();
     private readonly SemaphoreSlim _poke = new(0);
     private readonly CancellationTokenSource _cts = new();
@@ -88,7 +89,7 @@ internal sealed class AppleTvDeviceClient : IAsyncDisposable
         _airPlayPort = airPlayPort;
         _credentials = credentials;
         _identity = identity;
-        _artworkDirectory = artworkDirectory;
+        _artwork = new MrpArtworkCache(artworkDirectory, ArtworkFilesKept);
         State = new AppleTvDeviceState(deviceId);
     }
 
@@ -378,16 +379,16 @@ internal sealed class AppleTvDeviceClient : IAsyncDisposable
             _artworkRetryAt = DateTimeOffset.UtcNow + ArtworkRetry;
         }
 
-        _ = Task.Run(() => FetchArtworkAsync(mrp, key, ArtworkFileName(key), snapshot.QueueLocation));
+        _ = Task.Run(() => FetchArtworkAsync(mrp, key, snapshot.QueueLocation));
     }
 
-    private async Task FetchArtworkAsync(MrpClient mrp, string key, string name, int location)
+    private async Task FetchArtworkAsync(MrpClient mrp, string key, int location)
     {
         try
         {
-            if (FindCachedArtwork(_artworkDirectory, name) is { } cached)
+            if (_artwork.Find(key) is { } cached)
             {
-                SetState(s => s with { Artwork = new AppleTvArtwork(key, new Uri(cached).AbsoluteUri) });
+                SetState(s => s with { Artwork = new AppleTvArtwork(key, cached) });
                 return;
             }
 
@@ -398,9 +399,13 @@ internal sealed class AppleTvDeviceClient : IAsyncDisposable
                 return;
             }
 
-            var path = await SaveArtworkAsync(_artworkDirectory, name, artwork, _cts.Token);
-            PruneArtwork();
-            SetState(s => s with { Artwork = new AppleTvArtwork(key, new Uri(path).AbsoluteUri) });
+            if (await _artwork.SaveAsync(key, artwork, _cts.Token) is not { } path)
+            {
+                Diagnostic?.Invoke($"The artwork is larger than {MrpArtworkCache.MaxFileBytes / (1024 * 1024)} MB; not saved.");
+                return;
+            }
+
+            SetState(s => s with { Artwork = new AppleTvArtwork(key, path) });
         }
         catch (OperationCanceledException)
         {
@@ -408,55 +413,6 @@ internal sealed class AppleTvDeviceClient : IAsyncDisposable
         catch (Exception ex)
         {
             Diagnostic?.Invoke($"Artwork not fetched (retry in {ArtworkRetry.TotalSeconds:0} s): {ex.Message}");
-        }
-    }
-
-    /// <summary>The saved artwork file for <paramref name="name"/> (JPEG or PNG), or null.</summary>
-    internal static string? FindCachedArtwork(string directory, string name) =>
-        new[] { ".jpg", ".png" }.Select(ext => Path.Combine(directory, name + ext)).FirstOrDefault(File.Exists);
-
-    /// <summary>
-    /// Writes the artwork to a temporary file and then moves it into place, so a reader (the host's now-playing
-    /// view) never sees half a file. Returns the file's path.
-    /// </summary>
-    internal static async Task<string> SaveArtworkAsync(string directory, string name, MrpArtwork artwork, CancellationToken ct)
-    {
-        Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, name + artwork.Extension);
-        var temp = Path.Combine(directory, $"{name}.{Guid.NewGuid():N}.tmp");
-        try
-        {
-            await File.WriteAllBytesAsync(temp, artwork.Data, ct);
-            File.Move(temp, path, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temp); // no-op after the move
-        }
-
-        return path;
-    }
-
-    /// <summary>A file name from the program key (the key can hold any character).</summary>
-    private static string ArtworkFileName(string key) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..24];
-
-    /// <summary>Keeps the newest artwork files only.</summary>
-    private void PruneArtwork()
-    {
-        try
-        {
-            foreach (var old in new DirectoryInfo(_artworkDirectory).EnumerateFiles()
-                         .OrderByDescending(f => f.LastWriteTimeUtc).Skip(ArtworkFilesKept))
-            {
-                old.Delete();
-            }
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
         }
     }
 
