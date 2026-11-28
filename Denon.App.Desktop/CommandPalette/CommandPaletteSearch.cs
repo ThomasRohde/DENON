@@ -36,6 +36,8 @@ public static class CommandPaletteSearch
         CommandPaletteCategory.Station => ["station", "radio", "stream"],
         CommandPaletteCategory.Input => ["input", "source"],
         CommandPaletteCategory.SoundMode => ["sound mode", "surround"],
+        CommandPaletteCategory.Zone2 => ["zone 2", "zone2", "z2", "second room"],
+        CommandPaletteCategory.HeosGroup => ["heos", "group", "multi-room", "multiroom"],
         CommandPaletteCategory.Plugin => ["plugin", "open"],
         CommandPaletteCategory.PluginAction => ["plugin", "action", "run"],
         CommandPaletteCategory.Tool => ["tool", "check", "open"],

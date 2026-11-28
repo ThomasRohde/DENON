@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Zone 2 and HEOS groups in the command palette (Ctrl+K).** Zone 2: on/off, volume up and down, mute, and a row
+  per source ("Zone 2: TV Audio"). Typing "zone 2 40" (or "z2 vol 40") adds a row that sets the Zone 2 volume to
+  that number on the receiver's 0–98 scale. HEOS groups: "Group with …" or "Ungroup …" for each other HEOS player,
+  and, while this receiver is in a group, leave the group, group volume up and down, and group mute. "group volume
+  30" sets the group's 0–100 volume. The current Zone 2 source shows "Active" and a grouped player "In group".
 - **The Jukebox casts its track again after an app restart**, as the YouTube queue does. The queue file keeps the
   track that was casting; when the receiver still reports the app's dead relay stream ("Url Stream") within 30 s of
   the start, the track is cast again from the start, with its title, cover, meters and the next track. Any other
@@ -15,6 +20,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   entry that still waits stays saved, so a second restart in the window can still resume it.
 
 ### Changed
+- **The scene editor picks the Zone 2 source and the HEOS group** instead of taking typed text. The Zone 2 source is
+  a list (No change, Main zone source and the inputs the Control deck shows); the HEOS group is a chip per other
+  HEOS player, lit when the scene groups it. A saved code or player name the lists do not have stays (an unknown
+  player shows as a lit chip that says so), and a player saved by id stays saved by id. Two players with the same
+  name (or a player named like this receiver) are saved by id, so the scene groups the one picked.
 - **A status read no longer waits for a query the receiver never answers.** A model that does not know ECO?, SLP?,
   Z2? (no Zone 2), Z2MU? or MS? made every status read 550 ms slower for each of them. The app now remembers such a
   query for the open port 23 link after two misses in a row and skips it. A miss counts only while the receiver and

@@ -64,6 +64,7 @@ public sealed partial class MainViewModel
     private string _heosGroupVolumeText = "—";
     private int? _heosGroupVolume;
     private int? _heosGroupId;
+    private string? _ownHeosPlayerName;
 
     public IReadOnlyList<InputSourceItem> Zone2Sources { get; } =
         DenonCatalog.Zone2Sources.Select(static s => new InputSourceItem(s.Code, s.DisplayName, s.ShortLabel)).ToList();
@@ -81,6 +82,26 @@ public sealed partial class MainViewModel
     public AsyncRelayCommand ToggleHeosGroupMuteCommand { get; private set; } = null!;
 
     public AsyncRelayCommand LeaveHeosGroupCommand { get; private set; } = null!;
+
+    /// <summary>Sets the Zone 2 volume to a 0–98 number (an int parameter). The command palette uses it.</summary>
+    public AsyncRelayCommand SetZone2VolumeCommand { get; private set; } = null!;
+
+    /// <summary>Switches Zone 2 to a source (an <see cref="InputSourceItem"/> from <see cref="Zone2Sources"/>).</summary>
+    public AsyncRelayCommand SetZone2SourceCommand { get; private set; } = null!;
+
+    /// <summary>Sets the volume of the group this receiver is in to a 0–100 number (an int parameter).</summary>
+    public AsyncRelayCommand SetHeosGroupVolumeCommand { get; private set; } = null!;
+
+    /// <summary>What the command palette needs to list the Zone 2 and HEOS group commands.</summary>
+    internal CommandPalette.CommandPaletteRoomState PaletteRoomState => new(
+        IsZone2On,
+        IsZone2Muted,
+        SelectedZone2Source?.Code,
+        Zone2Sources,
+        [.. HeosPlayerChips],
+        IsInHeosGroup,
+        IsHeosGroupMuted,
+        _heosGroupVolume);
 
     /// <summary>The Zone 2 volume as the receiver shows it ("40"), or a dash before the first read.</summary>
     public string Zone2VolumeText
@@ -106,9 +127,7 @@ public sealed partial class MainViewModel
                 return;
             }
 
-            _ = ExecuteReceiverActionAsync(
-                () => _receiverController.SetZone2SourceAsync(value.Code),
-                $"Zone 2 plays {value.DisplayName}.");
+            _ = SetZone2SourceAsync(value);
         }
     }
 
@@ -161,7 +180,29 @@ public sealed partial class MainViewModel
                 },
                 "This receiver plays alone."),
             _ => !IsBusy && IsInHeosGroup);
+        SetZone2VolumeCommand = new AsyncRelayCommand(
+            p => p is int level
+                ? ExecuteReceiverActionAsync(
+                    () => _receiverController.SetZone2VolumeAsync(Math.Clamp(level, 0, DenonVolumeMath.MaxAbsoluteVolume)),
+                    $"Zone 2 volume {Math.Clamp(level, 0, DenonVolumeMath.MaxAbsoluteVolume)}.")
+                : Task.CompletedTask,
+            p => p is int && CanControlReceiver(p));
+        SetZone2SourceCommand = new AsyncRelayCommand(
+            p => p is InputSourceItem source ? SetZone2SourceAsync(source) : Task.CompletedTask,
+            p => p is InputSourceItem && CanControlReceiver(p));
+        SetHeosGroupVolumeCommand = new AsyncRelayCommand(
+            p => p is int level && _heosGroupId is int gid
+                ? RunHeosGroupActionAsync(
+                    () => _receiverController.SetHeosGroupVolumeAsync(gid, Math.Clamp(level, 0, 100)),
+                    $"HEOS group volume {Math.Clamp(level, 0, 100)}.")
+                : Task.CompletedTask,
+            p => p is int && !IsBusy && _heosGroupId is not null);
     }
+
+    private Task SetZone2SourceAsync(InputSourceItem source) =>
+        ExecuteReceiverActionAsync(
+            () => _receiverController.SetZone2SourceAsync(source.Code),
+            $"Zone 2 plays {source.DisplayName}.");
 
     private void NotifyZone2GroupCommands()
     {
@@ -171,6 +212,9 @@ public sealed partial class MainViewModel
         StepHeosGroupVolumeCommand?.NotifyCanExecuteChanged();
         ToggleHeosGroupMuteCommand?.NotifyCanExecuteChanged();
         LeaveHeosGroupCommand?.NotifyCanExecuteChanged();
+        SetZone2VolumeCommand?.NotifyCanExecuteChanged();
+        SetZone2SourceCommand?.NotifyCanExecuteChanged();
+        SetHeosGroupVolumeCommand?.NotifyCanExecuteChanged();
     }
 
     /// <summary>Shows the Zone 2 part of the status and the HEOS groups. Runs on the UI thread.</summary>
@@ -213,6 +257,7 @@ public sealed partial class MainViewModel
 
         // The chips: every other player, in the speaker's order. Kept in place, so a tap never moves the list.
         var others = state.Players.Where(p => p.PlayerId != own).ToList();
+        _ownHeosPlayerName = state.Players.FirstOrDefault(p => p.PlayerId == own)?.Name;
         for (var i = HeosPlayerChips.Count - 1; i >= 0; i--)
         {
             if (others.All(p => p.PlayerId != HeosPlayerChips[i].PlayerId || p.Name != HeosPlayerChips[i].Name))
@@ -234,6 +279,9 @@ public sealed partial class MainViewModel
             chip.IsActive = group?.Contains(player.PlayerId) == true;
             chip.IsLeader = group?.Leader?.PlayerId == player.PlayerId;
         }
+
+        // The scene editor's group chips follow the players (a no-op while they stay the same).
+        SelectedScene?.SetPickerSources(Zone2Sources, HeosPlayerChips, _ownHeosPlayerName);
 
         NotifyZone2GroupCommands();
     }

@@ -43,6 +43,8 @@ public sealed class CommandPaletteResultItem
         CommandPaletteCategory.Station => "IconRadio",
         CommandPaletteCategory.Input => "IconNavControlDeck",
         CommandPaletteCategory.SoundMode => "IconMusicNote",
+        CommandPaletteCategory.Zone2 => "IconNavControlDeck",
+        CommandPaletteCategory.HeosGroup => "IconNavCast",
         CommandPaletteCategory.Plugin => "IconNavPlugins",
         CommandPaletteCategory.PluginAction => "IconPlay",
         CommandPaletteCategory.Tool => "IconNavScenes",
@@ -51,8 +53,8 @@ public sealed class CommandPaletteResultItem
 }
 
 /// <summary>
-/// The Ctrl+K command palette: a search box over pages, Smart Scenes, saved stations, inputs, sound modes
-/// and plugin actions. Choosing a row runs it through the command the page itself uses.
+/// The Ctrl+K command palette: a search box over pages, Smart Scenes, saved stations, inputs, sound modes,
+/// Zone 2 and HEOS group commands, and plugin actions. Choosing a row runs it through the command the page itself uses.
 /// </summary>
 public sealed class CommandPaletteViewModel : ObservableObject
 {
@@ -60,6 +62,7 @@ public sealed class CommandPaletteViewModel : ObservableObject
 
     private readonly MainViewModel _main;
     private readonly IReadOnlyList<CommandPaletteEntry> _entries;
+    private readonly CommandPaletteRoomState _roomState;
     private string _query = string.Empty;
     private CommandPaletteResultItem? _selectedResult;
     private string _statusText = string.Empty;
@@ -69,6 +72,7 @@ public sealed class CommandPaletteViewModel : ObservableObject
     {
         _main = main ?? throw new ArgumentNullException(nameof(main));
         _entries = CommandPaletteIndex.Build(main);
+        _roomState = main.PaletteRoomState;
         RunSelectedCommand = new RelayCommand(_ => RunSelected());
         Refresh();
     }
@@ -120,6 +124,8 @@ public sealed class CommandPaletteViewModel : ObservableObject
         CommandPaletteCategory.Station => "Station",
         CommandPaletteCategory.Input => "Input",
         CommandPaletteCategory.SoundMode => "Sound mode",
+        CommandPaletteCategory.Zone2 => "Zone 2",
+        CommandPaletteCategory.HeosGroup => "HEOS group",
         CommandPaletteCategory.Plugin => "Plugin",
         CommandPaletteCategory.PluginAction => "Plugin action",
         CommandPaletteCategory.Tool => "Tool",
@@ -196,6 +202,8 @@ public sealed class CommandPaletteViewModel : ObservableObject
                 return () => _main.OpenPluginCommand.Execute(plugin);
             case CommandPaletteTool tool:
                 return () => tool.Open(_main);
+            case CommandPaletteRoomCommand room:
+                return PrepareRoom(room);
             case CommandPalettePluginAction pluginAction:
                 // The same path a plugin-action shortcut takes: it runs the action and shows the result in the status bar.
                 return () => _main.ExecuteShortcutAction($"plugin:{pluginAction.Plugin.Id}:{pluginAction.Action.ActionId}");
@@ -204,12 +212,31 @@ public sealed class CommandPaletteViewModel : ObservableObject
         }
     }
 
-    private static Action? Guard(ICommand command, object parameter) =>
+    private Action? PrepareRoom(CommandPaletteRoomCommand room) => room.Action switch
+    {
+        CommandPaletteRoomAction.Zone2Power => Guard(_main.ToggleZone2Command, null),
+        CommandPaletteRoomAction.Zone2VolumeUp => Guard(_main.StepZone2VolumeCommand, "1"),
+        CommandPaletteRoomAction.Zone2VolumeDown => Guard(_main.StepZone2VolumeCommand, "-1"),
+        CommandPaletteRoomAction.Zone2SetVolume => Guard(_main.SetZone2VolumeCommand, room.Argument),
+        CommandPaletteRoomAction.Zone2Mute => Guard(_main.ToggleZone2MuteCommand, null),
+        CommandPaletteRoomAction.Zone2Source => Guard(_main.SetZone2SourceCommand, room.Argument),
+        CommandPaletteRoomAction.GroupMember => Guard(_main.ToggleHeosGroupMemberCommand, room.Argument),
+        CommandPaletteRoomAction.GroupLeave => Guard(_main.LeaveHeosGroupCommand, null),
+        CommandPaletteRoomAction.GroupVolumeUp or CommandPaletteRoomAction.GroupVolumeDown =>
+            Guard(_main.StepHeosGroupVolumeCommand, Convert.ToString(room.Argument, System.Globalization.CultureInfo.InvariantCulture)),
+        CommandPaletteRoomAction.GroupSetVolume => Guard(_main.SetHeosGroupVolumeCommand, room.Argument),
+        CommandPaletteRoomAction.GroupMute => Guard(_main.ToggleHeosGroupMuteCommand, null),
+        _ => null,
+    };
+
+    private static Action? Guard(ICommand command, object? parameter) =>
         command.CanExecute(parameter) ? () => command.Execute(parameter) : null;
 
     private void Refresh()
     {
-        var matches = CommandPaletteSearch.Search(_entries, Query, MaxResults);
+        // "zone 2 40" or "group volume 25": a row that sets that number comes first.
+        var setVolume = CommandPaletteRoomCommands.ForQuery(Query, _roomState).Select(static e => new CommandPaletteMatch(e, int.MaxValue));
+        var matches = setVolume.Concat(CommandPaletteSearch.Search(_entries, Query, MaxResults)).Take(MaxResults).ToList();
         _totalMatches = matches.Count;
 
         Results.Clear();
@@ -229,6 +256,9 @@ public sealed class CommandPaletteViewModel : ObservableObject
         CommandPalettePage page when string.Equals(page.Section, _main.ActiveSection, StringComparison.OrdinalIgnoreCase) => "Current",
         InputSourceItem { IsActive: true } => "Active",
         SoundModeItem { IsActive: true } => "Active",
+        CommandPaletteRoomCommand { Action: CommandPaletteRoomAction.Zone2Source, Argument: InputSourceItem source }
+            when string.Equals(source.Code, _roomState.Zone2SourceCode, StringComparison.OrdinalIgnoreCase) => "Active",
+        CommandPaletteRoomCommand { Action: CommandPaletteRoomAction.GroupMember, Argument: HeosPlayerChip { IsActive: true } } => "In group",
         PluginCardViewModel { IsEnabled: false } => "Off",
         _ => null,
     };

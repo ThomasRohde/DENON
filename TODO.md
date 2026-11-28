@@ -14,6 +14,9 @@ Each one needs the real devices, and most change them or play media, so they wai
       TV → NET again).
 - [ ] HEOS groups (#75): group a second HEOS player (it plays in another room), and check the group volume feels the
       same as the receiver's 0–98 scale.
+- [ ] Zone 2 and groups from Ctrl+K: "Turn Zone 2 on", "zone 2 30", "Zone 2: TV Audio", "Mute Zone 2", then "Group
+      with <player>", "group volume 20" and "Leave the HEOS group". In the scene editor, pick a Zone 2 source and a
+      HEOS player chip, save, run the scene and check both apply.
 - [ ] Jukebox with real files: the cover in Now Playing, the Hue colours from the cover, and the next track
       starting at the real end of a FLAC.
 - [ ] A real arrival ("arrive home" Shortcut) with the receiver left on and HEOS stopped.
@@ -130,13 +133,12 @@ Each one needs the real devices, and most change them or play media, so they wai
 ## Features (GitHub issues)
 
 
-- [ ] #75 follow-ups: Zone 2 volume, source and mute and the group actions in the command palette (it has Zone 2 power
-      only); pickers in the scene editor for the Zone 2 source and the group (a source list, the HEOS players as
-      chips) instead of text fields.
 
 ## Known gaps and ideas
 
 **Receiver**
+- [ ] Input names from the receiver: read its own source names and hidden inputs (renamed inputs) and use them on the
+      Control deck, in the Zone 2 pickers and in Ctrl+K. The lists come from `DenonCatalog` now.
 - [ ] HEOS radio is one Volume Memory source ("HEOS Music"); stations differ in loudness. Idea: a key per station.
 - [ ] Receiver setup check: profiles for other families (2018+ X-series, Marantz) from their protocol files; the
       bundled profile is checked against the X2400H manual and the protocol file only. Its per-model overrides are
