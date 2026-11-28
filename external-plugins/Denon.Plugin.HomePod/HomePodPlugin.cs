@@ -347,7 +347,7 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
         var devices = await AppleDeviceDiscovery.QueryHostsAsync([address, .. known], TimeSpan.FromSeconds(3), cancellationToken);
         var found = HomePodGroups.Build(devices);
         var speaker = PickAddedSpeaker(found, devices, address);
-        var added = await MergeFoundAsync(found);
+        var added = await MergeFoundAsync(found, targeted: true);
         _context?.Logger.Info($"HomePod added by IP: {speaker.Name} at {speaker.Host}{(added > 0 ? "" : " (already known)")}.");
         return added > 0 ? $"Added {speaker.Name} ({address})." : $"{speaker.Name} ({address}) is already in the list. Its details are updated.";
     }
@@ -365,13 +365,16 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
                ?? throw new InvalidOperationException($"{address} answered, but it is not a HomePod.");
     }
 
-    /// <summary>Merges found speakers into the saved ones, restarts the links that changed, and returns how many are new.</summary>
-    private async Task<int> MergeFoundAsync(IReadOnlyList<DiscoveredSpeaker> found)
+    /// <summary>
+    /// Merges found speakers into the saved ones, restarts the links that changed, and returns how many are new.
+    /// <paramref name="targeted"/>: the answers of an "Add by IP" query (see <see cref="HomePodGroups.Merge"/>).
+    /// </summary>
+    private async Task<int> MergeFoundAsync(IReadOnlyList<DiscoveredSpeaker> found, bool targeted = false)
     {
         HomePodMerge? merge = null;
         await UpdateConfigAsync(c =>
         {
-            merge = HomePodGroups.Merge(c.Speakers, found, DateTimeOffset.UtcNow);
+            merge = HomePodGroups.Merge(c.Speakers, found, DateTimeOffset.UtcNow, targeted);
             c.Speakers = merge.Speakers;
         });
 

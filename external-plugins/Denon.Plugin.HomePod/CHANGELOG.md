@@ -12,6 +12,8 @@ Released separately from Denon Desktop with tags `homepod-vX.Y.Z`.
 - **Add by IP** (#79): an address box and an **Add by IP** button on the page, and the `add-device` action. The
   plugin sends a unicast DNS-SD query to that address (port 5353), for a network that blocks multicast. The saved
   speakers are asked in the same query, so the second HomePod of a stereo pair joins the first as one speaker.
+  Only the leader of a saved pair is asked, so its other HomePod's silence never counts as a missed reply: Add by
+  IP never splits a saved pair.
 
 ### Changed
 - **Artwork is written whole and off the read loop** (#79), as in the Apple TV plugin: to a temporary file first,

@@ -95,8 +95,11 @@ internal static class HomePodGroups
     /// missed mDNS reply), stays as saved: its leader keeps the link, and only the leader's address is updated. After
     /// <see cref="MaxPartialPasses"/> such passes in a row, discovery's view wins (the pair was split or a HomePod
     /// is gone). A HomePod that answers as part of another speaker means the pair really changed.
+    /// A <paramref name="targeted"/> query ("Add by IP") asks the saved leaders only, never the pairs' other HomePods,
+    /// so their silence is not a missed reply: such a pair stays as saved and its count does not grow.
     /// </summary>
-    public static HomePodMerge Merge(IEnumerable<HomePodSpeakerConfig> saved, IReadOnlyList<DiscoveredSpeaker> found, DateTimeOffset now)
+    public static HomePodMerge Merge(IEnumerable<HomePodSpeakerConfig> saved, IReadOnlyList<DiscoveredSpeaker> found, DateTimeOffset now,
+        bool targeted = false)
     {
         var speakers = saved.ToList();
         var matched = new HashSet<HomePodSpeakerConfig>();
@@ -118,7 +121,7 @@ internal static class HomePodGroups
             }
 
             matched.Add(existing);
-            if (!isNew && IsPartialReply(existing, speaker, answered) && ++existing.PartialPasses < MaxPartialPasses)
+            if (!isNew && IsPartialReply(existing, speaker, answered) && (targeted || ++existing.PartialPasses < MaxPartialPasses))
             {
                 KeepPair(existing, speaker, now, restart);
                 continue;

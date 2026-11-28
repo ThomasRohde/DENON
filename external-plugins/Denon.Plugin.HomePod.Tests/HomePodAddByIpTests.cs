@@ -68,6 +68,27 @@ public sealed class HomePodAddByIpTests
     }
 
     [Fact]
+    public void Adding_other_homepods_by_ip_never_splits_a_saved_pair()
+    {
+        // The saved pair's leader answers the Add by IP query alone: its other HomePod was not asked.
+        var saved = HomePodGroups.Merge([], HomePodGroups.Build(
+        [
+            Pod("HomePod Left", "192.168.1.8", "L", ("gid", PairId), ("igl", "1")),
+            Pod("HomePod Right", "192.168.1.9", "R", ("gid", PairId), ("igl", "0"), ("pgid", PairId)),
+        ]), DateTimeOffset.UtcNow).Speakers;
+        var leaderAlone = HomePodGroups.Build([Pod("HomePod Left", "192.168.1.8", "L", ("gid", PairId), ("igl", "1"))]);
+
+        for (var i = 0; i < HomePodGroups.MaxPartialPasses + 2; i++)
+        {
+            saved = HomePodGroups.Merge(saved, leaderAlone, DateTimeOffset.UtcNow, targeted: true).Speakers;
+        }
+
+        var pair = Assert.Single(saved);
+        Assert.Equal(["L", "R"], pair.MemberIds.Order());
+        Assert.Equal(0, pair.PartialPasses);
+    }
+
+    [Fact]
     public void Pick_explains_why_nothing_was_added()
     {
         var address = IPAddress.Parse("192.168.1.30");
