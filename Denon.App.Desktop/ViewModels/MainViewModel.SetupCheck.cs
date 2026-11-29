@@ -121,7 +121,7 @@ public sealed partial class MainViewModel
 
     /// <summary>Asks the user before an apply. A test or a headless run can replace it.</summary>
     public Func<string, bool> ConfirmSetupApply { get; set; } = static message =>
-        System.Windows.MessageBox.Show(message, "Apply recommended settings", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        AppDialog.Confirm(null, "Apply recommended settings", message, "Apply");
 
     public AsyncRelayCommand RunSetupCheckCommand { get; private set; } = null!;
 

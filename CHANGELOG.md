@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **Questions and notices follow the theme**: Setup check's "Apply recommended settings", Run now on an automation,
+  and the automation editor's "Save the automation?" and "Not saved" used the Windows message box. They use the app's
+  own dialog now (`AppDialog`): theme and skin colours, type and spacing, buttons that say what they do (Apply, Run now,
+  Save and close / Close without saving / Keep editing). Enter presses the default button, Escape cancels, and the
+  card drags. Only start-up errors keep the Windows box (before the theme is applied); a guard test holds that.
+  `--capture-dialog` adds the dialog to a screenshot run as `00-dialog.png`.
+
 ## [2.10.51] - 2026-11-29
 
 ### Added

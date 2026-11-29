@@ -143,6 +143,21 @@ public sealed partial class ThemeTokenGuardTests
         Assert.All(solidBrushes, b => Assert.Contains(b.Color, colors));
     }
 
+    /// <summary>
+    /// Questions and notices use the app's own AppDialog, which follows the theme. Only App.xaml.cs keeps the Windows
+    /// message box, for start-up errors before the theme is applied.
+    /// </summary>
+    [Fact]
+    public void Only_startup_errors_use_the_windows_message_box()
+    {
+        var found = CodeFiles()
+            .Where(f => Rel(f) != "Denon.App.Desktop/App.xaml.cs")
+            .SelectMany(f => Lines(f).Where(l => l.Text.Contains("MessageBox.Show(", StringComparison.Ordinal)).Select(l => $"{Rel(f)}:{l.Number}"))
+            .ToList();
+
+        Assert.Empty(found);
+    }
+
     private static IEnumerable<string> XamlFiles() => SourceFiles("*.xaml");
 
     /// <summary>A skin file (Themes/Skins/*.xaml): the only place for literal type sizes, radii and fonts.</summary>
