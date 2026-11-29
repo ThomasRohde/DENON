@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.50] - 2026-11-29
+
 ### Changed
 - **Volume memory keys a receiver input by its code** ("input:mplay"), not its name: renaming an input on the receiver
   keeps its learned level. The levels learned for inputs before this start again once (TV channels, apps and cast
