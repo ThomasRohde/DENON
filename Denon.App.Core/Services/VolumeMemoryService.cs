@@ -340,6 +340,13 @@ public sealed class VolumeMemoryService : BackgroundService
                 from = Volume(now);
             }
 
+            // A pin made while this one waited (an automation on the same switch pins the source at 38 while the
+            // switch had read the learned 55) wins: the pinned level is what the source is to play at.
+            if (_store.Find(source.Key) is { Pinned: true } pinned)
+            {
+                target = PinnedTarget(pinned.Level, _settings.Current);
+            }
+
             var current = (int)Math.Round(from);
             if (current == target)
             {
@@ -405,9 +412,11 @@ public sealed class VolumeMemoryService : BackgroundService
     /// <summary>
     /// The automation action "Set learned volume": the learned volume of what plays now, capped at the safe volume.
     /// Ignores the on/off switch and the minimum difference (the automation decides when). <paramref name="origin"/> is
-    /// who asked ("automation"): the volume change is theirs, so it cannot start an automation again.
+    /// who asked ("automation"): the volume change is theirs, so it cannot start an automation again. With
+    /// <paramref name="pinTo"/> the source's level is pinned there first (capped at the safe volume): Volume memory
+    /// then sets that level itself and stops learning it, so the two never set different levels for one switch.
     /// </summary>
-    public async Task<string> ApplyLearnedNowAsync(string origin, CancellationToken ct)
+    public async Task<string> ApplyLearnedNowAsync(string origin, CancellationToken ct, int? pinTo = null)
     {
         var snapshot = _state.Snapshot;
         var status = snapshot.IsConnected ? snapshot.Status : null;
@@ -416,18 +425,28 @@ public sealed class VolumeMemoryService : BackgroundService
                      ?? throw new InvalidOperationException(ListeningSource.IsWaitingForTv(status, plugins)
                          ? "The TV has not said what plays yet: no source to set a volume for."
                          : "The receiver is in standby: no source to set a volume for.");
+        if (pinTo is { } pin)
+        {
+            _store.Pin(source, Math.Clamp(pin, 0, SafeVolume(_settings.Current)), DateTimeOffset.UtcNow);
+            _store.SaveIfChanged();
+        }
+
         if (_store.Find(source.Key) is not { } learned)
         {
             return $"No learned volume for {source.Label} yet";
         }
 
         var target = (int)Math.Clamp(Math.Round(learned.Level), 0, SafeVolume(_settings.Current));
+        var how = learned.Pinned ? "pinned" : "learned";
         return await SetLevelAsync(target, Volume(status!), origin, source, ct)
-            ? $"Volume {target} for {source.Label} (learned)"
+            ? $"Volume {target} for {source.Label} ({how})"
             : $"Stopped the fade to {target} for {source.Label}: the volume or the source changed";
     }
 
     private static int SafeVolume(AppSettings settings) => Math.Clamp(settings.Mcp.MaxSafeVolume, 15, 98);
+
+    /// <summary>The volume a level is set at: whole, and never above the safe volume.</summary>
+    internal static int PinnedTarget(double level, AppSettings settings) => (int)Math.Clamp(Math.Round(level), 0, SafeVolume(settings));
 
     private static double Volume(ReceiverStatus status) => status.VolumeExact > 0.01 ? status.VolumeExact : status.Volume;
 

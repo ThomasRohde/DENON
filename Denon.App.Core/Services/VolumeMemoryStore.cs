@@ -113,6 +113,12 @@ public sealed class LearnedVolume
     public double Seconds { get; set; }
 
     public DateTimeOffset UpdatedUtc { get; set; }
+
+    /// <summary>
+    /// Pinned by an automation ("Learned volume" with a pin): the level stays where it was pinned and is not learned
+    /// from listening. ±1 on the Volume memory page moves it; Forget removes it.
+    /// </summary>
+    public bool Pinned { get; set; }
 }
 
 /// <summary>
@@ -203,7 +209,7 @@ public sealed class VolumeMemoryStore
         lock (_gate)
         {
             return _levels.Values
-                .Select(static l => new LearnedVolume { Key = l.Key, Kind = l.Kind, Label = l.Label, Level = l.Level, Seconds = l.Seconds, UpdatedUtc = l.UpdatedUtc })
+                .Select(static l => new LearnedVolume { Key = l.Key, Kind = l.Kind, Label = l.Label, Level = l.Level, Seconds = l.Seconds, UpdatedUtc = l.UpdatedUtc, Pinned = l.Pinned })
                 .OrderByDescending(static l => l.Seconds)
                 .ToList();
         }
@@ -214,7 +220,7 @@ public sealed class VolumeMemoryStore
         lock (_gate)
         {
             return _levels.TryGetValue(key, out var level)
-                ? new LearnedVolume { Key = level.Key, Kind = level.Kind, Label = level.Label, Level = level.Level, Seconds = level.Seconds, UpdatedUtc = level.UpdatedUtc }
+                ? new LearnedVolume { Key = level.Key, Kind = level.Kind, Label = level.Label, Level = level.Level, Seconds = level.Seconds, UpdatedUtc = level.UpdatedUtc, Pinned = level.Pinned }
                 : null;
         }
     }
@@ -241,8 +247,12 @@ public sealed class VolumeMemoryStore
             }
             else
             {
-                var weight = 1 - Math.Exp(-seconds / LearningTimeConstant.TotalSeconds);
-                level.Level += (volume - level.Level) * weight;
+                if (!level.Pinned)
+                {
+                    var weight = 1 - Math.Exp(-seconds / LearningTimeConstant.TotalSeconds);
+                    level.Level += (volume - level.Level) * weight;
+                }
+
                 level.Seconds += seconds;
                 level.Label = source.Label;
                 level.UpdatedUtc = now;
@@ -265,6 +275,26 @@ public sealed class VolumeMemoryStore
             }
 
             learned.Level = Math.Clamp(level, 0, 98);
+            learned.UpdatedUtc = now;
+            _dirty = true;
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>Pins a source's level (an automation's "Learned volume" with a pin): it is kept, not learned.</summary>
+    public void Pin(ListeningSource source, double level, DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (!_levels.TryGetValue(source.Key, out var learned))
+            {
+                learned = new LearnedVolume { Key = source.Key, Kind = source.Kind, Label = source.Label };
+                _levels[source.Key] = learned;
+            }
+
+            learned.Level = Math.Clamp(level, 0, 98);
+            learned.Pinned = true;
             learned.UpdatedUtc = now;
             _dirty = true;
         }
@@ -365,7 +395,7 @@ public sealed class VolumeMemoryStore
                 _dirty = false;
                 list = _levels.Values
                     .OrderBy(static l => l.Key, StringComparer.Ordinal)
-                    .Select(static l => new LearnedVolume { Key = l.Key, Kind = l.Kind, Label = l.Label, Level = l.Level, Seconds = l.Seconds, UpdatedUtc = l.UpdatedUtc })
+                    .Select(static l => new LearnedVolume { Key = l.Key, Kind = l.Kind, Label = l.Label, Level = l.Level, Seconds = l.Seconds, UpdatedUtc = l.UpdatedUtc, Pinned = l.Pinned })
                     .ToList();
             }
 

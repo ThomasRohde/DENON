@@ -111,7 +111,8 @@ public sealed class AutomationGraphItem : ObservableObject
                 AutomationNodeTypes.TriggerWebhook => $"On webhook '{t.Get("hook")}'",
                 AutomationNodeTypes.TriggerSchedule => $"At {t.Get("time")} ({t.Get("days")})",
                 AutomationNodeTypes.TriggerAppLaunch => $"When {t.Get("processes")} starts",
-                AutomationNodeTypes.TriggerSource => t.Get("source").Length > 0 ? $"When {t.Get("source")} starts playing" : "When the source changes",
+                AutomationNodeTypes.TriggerSource => (t.Get("source").Length > 0 ? $"When {t.Get("source")} starts playing" : "When the source changes") +
+                                                     (t.Get("filter").Length > 0 ? $" [{t.Get("filter")}]" : string.Empty),
                 _ => t.Type,
             }));
 
@@ -440,10 +441,26 @@ public sealed partial class MainViewModel
         await _automationEditorWindow.ShowEditorAsync((parameter as AutomationGraphItem)?.Id);
     }
 
+    /// <summary>
+    /// Asks before Run now: it runs every action of the automation for real, at once, and it sits beside Edit. A test
+    /// or a headless run can replace it.
+    /// </summary>
+    public Func<string, bool> ConfirmRunAutomationNow { get; set; } = static message =>
+        System.Windows.MessageBox.Show(message, "Run automation now", System.Windows.MessageBoxButton.OKCancel, System.Windows.MessageBoxImage.Question) ==
+        System.Windows.MessageBoxResult.OK;
+
     private async Task RunAutomationNowAsync(object? parameter)
     {
         if (parameter is not AutomationGraphItem item ||
             _settingsStore.Current.AutomationGraphs.FirstOrDefault(g => g.Id == item.Id) is not { } graph)
+        {
+            return;
+        }
+
+        var actions = graph.Nodes.Count(n => AutomationNodeTypes.Find(n.Type)?.Group == AutomationNodeTypes.GroupAction && n.Type != AutomationNodeTypes.ActionDelay);
+        if (!ConfirmRunAutomationNow(
+                $"Run '{item.Name}' now, for real?\n\nIts checks are read now and its actions ({actions}) change the receiver, the TV, the lights " +
+                "and the speakers. A dry run in the editor shows what it would do without doing it."))
         {
             return;
         }

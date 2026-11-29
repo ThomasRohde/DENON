@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Automation condition "What plays now"** (`condition.source`): checks what plays through the receiver right now,
+  as Volume memory names it, by name (`DR1|TV 2`) and kind (TV channel, TV app, cast app, Apple TV app, input). A
+  schedule can now tell Netflix from DR1. No in standby and while the TV has not said what plays.
+- **Pin a source's volume** (`action.learned_volume` with `pin`): pins what plays now at a volume (capped at the safe
+  volume) and sets it. Volume memory then keeps that source there and stops learning it, so "kids channel at 38"
+  and Volume memory never set different levels for one switch. The Volume memory page shows "pinned by an
+  automation"; Forget undoes it.
+- **Dry run with data**: a trigger's panel in the editor has a "Dry run with data" field (`source=DR Ramasjang,
+  kind=tv_channel`), not saved, so a dry run can try the branches that test the event data without the event.
+- **Filters take alternatives**: `source=DR1|TV 2` matches either, `source!=DR1|TV 2` neither, in every trigger and
+  condition filter.
+
+### Changed
+- **Each trigger has its own cooldown.** A busy trigger of an automation (a source change) no longer blocks another
+  of its triggers (a "goodnight" webhook or a schedule). The 10 s spacing of event triggers is per trigger too.
+- **Run now on the Automations list asks first**: it runs every action for real, and it sits beside Edit. (The
+  editor's Run now already asked.)
+- **A dry run says which level Learned volume would set**: "Set DR1 to its learned volume 45", "Pin DR1 at 38".
+- **The Automations list shows a source trigger's filter**: "When the source changes [kind=cast]".
+
 ## [2.10.46] - 2026-11-29
 
 ### Fixed

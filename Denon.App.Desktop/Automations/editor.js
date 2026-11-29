@@ -65,6 +65,7 @@ const state = {
   overlayTimers: [],
   seenRunAt: {},
   busy: false,
+  testData: {}, // trigger node id → "key=value, …" for a dry run; never saved
 
   view: { x: 60, y: 60, z: 1 },
   views: new Map(),
@@ -1414,7 +1415,9 @@ function nodeInspector(node) {
   const fields = h("div", { class: "fields" });
   for (const f of info.fields ?? []) fields.append(renderField(node, f));
   if (!(info.fields ?? []).length) fields.append(h("p", { class: "hint", text: "Nothing to set up." }));
-  wrap.append(fields, connectionsSection(node));
+  wrap.append(fields);
+  if (info.group === "trigger") wrap.append(testDataSection(node));
+  wrap.append(connectionsSection(node));
   wrap.append(
     h(
       "section",
@@ -1424,6 +1427,53 @@ function nodeInspector(node) {
     ),
   );
   return wrap;
+}
+
+/** Example event data per trigger type, for the dry-run field. */
+const TEST_DATA_EXAMPLES = {
+  "trigger.source": "source=DR Ramasjang, kind=tv_channel, from=DR1",
+  "trigger.event": "to=on",
+  "trigger.webhook": "focus=Sleep",
+};
+
+/**
+ * Event data for a dry run of this trigger: the branches that test it ("source=Netflix") can be tried without the
+ * event happening. It is not saved and a real run never uses it.
+ */
+function testDataSection(node) {
+  const id = `test-data-${node.id}`;
+  const input = h("input", {
+    id,
+    class: "input mono",
+    type: "text",
+    value: state.testData[node.id] ?? "",
+    placeholder: TEST_DATA_EXAMPLES[node.type] ?? "key=value",
+    autocomplete: "off",
+    spellcheck: "false",
+    "aria-describedby": `${id}-help`,
+  });
+  input.addEventListener("input", () => {
+    state.testData[node.id] = input.value;
+  });
+  return h(
+    "section",
+    { class: "section" },
+    fieldWrap(id, "Dry run with data", input, {
+      help: "key=value, comma-separated: the event data a dry run of this trigger uses. Not saved; a real run never uses it.",
+    }),
+  );
+}
+
+/** "source=DR1, kind=tv_channel" → { source: "DR1", kind: "tv_channel" }; terms without a key are left out. */
+function parseTestData(text) {
+  const data = {};
+  for (const part of (text ?? "").split(",")) {
+    const eq = part.indexOf("=");
+    if (eq <= 0) continue;
+    const key = part.slice(0, eq).trim();
+    if (key) data[key] = part.slice(eq + 1).trim();
+  }
+  return data;
 }
 
 function connectionsSection(node) {
@@ -1961,6 +2011,10 @@ async function runTest(dryRun) {
   const body = { dryRun };
   if (dryRun && (dirty || state.isNew)) body.graph = normalize(state.draft);
   if (sel && isTrigger(sel)) body.triggerNodeId = sel.id;
+  if (dryRun && sel && isTrigger(sel)) {
+    const data = parseTestData(state.testData[sel.id]);
+    if (Object.keys(data).length) body.data = data;
+  }
   const btn = dryRun ? $("btn-dry") : $("btn-run");
   const label = btn.textContent;
   state.busy = true;

@@ -405,6 +405,67 @@ public sealed class VolumeMemoryTests : IDisposable
     }
 
     [Fact]
+    public async Task A_pin_keeps_a_source_at_its_volume_and_listening_does_not_move_it()
+    {
+        // "Kids channel at 38": the automation pins it, so Volume memory itself sets 38 on the next switch too, and
+        // the two never set different levels for one switch.
+        var rig = await CreateRigAsync();
+        using var _ = rig.Cleanup;
+        rig.Store.Learn(ListeningSource.Create("input", "Media Player"), 55, 60, T0);
+        rig.State.UpdateStatus(Status("MPLAY", 55));
+
+        Assert.Equal("Volume 38 for Media Player (pinned)", await rig.Service.ApplyLearnedNowAsync("automation", CancellationToken.None, pinTo: 38));
+        Assert.Equal((38, true), rig.Set[^1]);
+        var pinned = rig.Store.Find("input:media player")!;
+        Assert.True(pinned.Pinned);
+        Assert.Equal(38, pinned.Level);
+
+        rig.Store.Learn(ListeningSource.Create("input", "Media Player"), 60, 3600, T0.AddHours(1)); // an hour at 60
+        Assert.Equal(38, rig.Store.Find("input:media player")!.Level);
+        Assert.Equal(3660, rig.Store.Find("input:media player")!.Seconds);
+
+        // Never above the safe volume (65 by default), and a new source can be pinned before it is learned.
+        rig.State.UpdateStatus(Status("TV", 40));
+        rig.OnSet = level => rig.State.UpdateStatus(Status("TV", level)); // the receiver follows each fade step
+        Assert.Equal("Volume 65 for TV Audio (pinned)", await rig.Service.ApplyLearnedNowAsync("automation", CancellationToken.None, pinTo: 90));
+    }
+
+    [Fact]
+    public async Task A_pin_made_while_an_adjustment_waits_is_the_level_it_sets()
+    {
+        // The switch read the learned 55, then waited for the volume gate while the automation pinned 38: it must not
+        // set 55 afterwards and leave the receiver above the pinned level.
+        var rig = await CreateRigAsync();
+        using var _ = rig.Cleanup;
+        var media = ListeningSource.Create("input", "Media Player");
+        rig.Store.Learn(media, 55, 60, T0);
+        rig.State.UpdateStatus(Status("MPLAY", 40));
+
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = true;
+        var sets = new List<int>();
+        rig.Service.SetVolumeOverride = async (level, _, _) =>
+        {
+            if (first)
+            {
+                first = false;
+                await hold.Task; // the first adjustment holds the gate
+            }
+
+            lock (sets) sets.Add(level);
+            rig.State.UpdateStatus(Status("MPLAY", level));
+        };
+
+        var running = rig.Service.ApplyLearnedNowAsync("automation", CancellationToken.None); // fades 40 → 55, held at 42
+        var waiting = rig.Service.ApplyLearnedNowAsync("automation", CancellationToken.None); // read 55, waits for the gate
+        rig.Store.Pin(media, 38, T0);
+        hold.SetResult();
+        await Task.WhenAll(running, waiting);
+
+        Assert.Equal(38, sets[^1]);
+    }
+
+    [Fact]
     public async Task Flipping_through_sources_or_the_app_starting_sets_nothing()
     {
         var rig = await CreateRigAsync();

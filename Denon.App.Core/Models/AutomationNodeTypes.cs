@@ -41,6 +41,7 @@ public static class AutomationNodeTypes
     public const string ConditionTime = "condition.time";
     public const string ConditionReceiver = "condition.receiver";
     public const string ConditionRecentEvent = "condition.recent_event";
+    public const string ConditionSource = "condition.source";
     public const string ActionScene = "action.scene";
     public const string ActionPlugin = "action.plugin";
     public const string ActionReceiver = "action.receiver";
@@ -65,7 +66,7 @@ public static class AutomationNodeTypes
                 new("event", "Event", "event", Required: true, Placeholder: "power.changed",
                     Help: "An event name, or a prefix with * such as cast.*. Changes made by an automation never start it."),
                 new("filter", "Only when", "filter", Placeholder: "stream=avr, to=on",
-                    Help: "key=value terms, comma-separated; key!=value for 'not'. stream, device and origin test the event itself."),
+                    Help: "key=value terms, comma-separated; key!=value for 'not'; a|b for either. stream, device and origin test the event itself."),
             ]),
         new(TriggerWebhook, GroupTrigger, "Webhook",
             "Starts when an iPhone Shortcut or another device calls POST /api/hooks/{name} with the webhook token (Cast & Remote page).",
@@ -88,7 +89,7 @@ public static class AutomationNodeTypes
                 new("source", "Only for", "text", Placeholder: "DR1",
                     Help: "A source name as Volume memory shows it (DR1, Netflix, Media Player). Leave empty for any source."),
                 new("filter", "Only when", "filter", Placeholder: "kind=tv_channel",
-                    Help: "kind is tv_channel, tv_app, cast, appletv or input; from is the source before."),
+                    Help: "kind is tv_channel, tv_app, cast, appletv or input; from is the source before. a|b for either: source=DR1|TV 2."),
             ]),
         new(TriggerAppLaunch, GroupTrigger, "App starts", "Starts when a program starts on this PC.",
             OutPort, false,
@@ -98,7 +99,8 @@ public static class AutomationNodeTypes
             ]),
         new(ConditionEvent, GroupCondition, "Event data", "Checks the data of the event that started the run.",
             YesNoPorts, true,
-            [new("filter", "Data must match", "filter", Required: true, Placeholder: "to=TV")]),
+            [new("filter", "Data must match", "filter", Required: true, Placeholder: "source=DR1|TV 2",
+                Help: "key=value terms, comma-separated; key!=value for 'not'; a|b for either.")]),
         new(ConditionTime, GroupCondition, "Time window", "Checks the time of day. The window may pass midnight.",
             YesNoPorts, true,
             [
@@ -126,6 +128,19 @@ public static class AutomationNodeTypes
                 new("filter", "Only when", "filter", Placeholder: "origin=external",
                     Help: "origin=external counts only what the app did not do itself."),
             ]),
+        new(ConditionSource, GroupCondition, "What plays now",
+            "Checks what plays through the receiver right now, as Volume memory names it: a TV channel, an app, an input.",
+            YesNoPorts, true,
+            [
+                new("source", "Source", "text", Placeholder: "DR1|TV 2",
+                    Help: "Source names as Volume memory shows them, a|b for either. Leave empty for any source."),
+                new("kind", "Kind", "select",
+                    Options:
+                    [
+                        new("any", "Any"), new("tv_channel", "TV channel"), new("tv_app", "TV app or input"),
+                        new("cast", "Cast app"), new("appletv", "Apple TV app"), new("input", "Receiver input"),
+                    ]),
+            ]),
         new(ActionScene, GroupAction, "Smart Scene", "Runs a Smart Scene: receiver settings and its plugin steps.",
             OutPort, true,
             [new("sceneId", "Scene", "scene", Required: true)]),
@@ -149,8 +164,12 @@ public static class AutomationNodeTypes
                           "or HEOS player names (comma-separated) to group with this receiver."),
             ]),
         new(ActionLearnedVolume, GroupAction, "Learned volume",
-            "Sets the volume Volume memory learned for what plays now, capped at the safe volume.",
-            OutPort, true, []),
+            "Sets the volume Volume memory learned for what plays now, capped at the safe volume. With a pin it keeps that source at a fixed volume.",
+            OutPort, true,
+            [
+                new("pin", "Pin at", "number", Placeholder: "38",
+                    Help: "Optional, 0–98 (capped at the safe volume): Volume memory keeps what plays now at this volume and stops learning it. Forget on the Volume memory page undoes it."),
+            ]),
         new(ActionDelay, GroupAction, "Wait", "Waits before the next step.",
             OutPort, true,
             [new("seconds", "Seconds", "number", Required: true, Placeholder: "5", Help: "1 to 600.")]),

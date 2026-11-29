@@ -41,8 +41,20 @@ public interface IAutomationEffects
 
     Task DelayAsync(TimeSpan delay, CancellationToken ct);
 
-    /// <summary>Sets the learned volume of what plays now (Volume memory) and returns what it did. Throws when it fails.</summary>
-    Task<string> SetLearnedVolumeAsync(CancellationToken ct);
+    /// <summary>
+    /// Sets the learned volume of what plays now (Volume memory) and returns what it did; with <paramref name="pinTo"/>
+    /// it pins that source's level there first. Throws when it fails.
+    /// </summary>
+    Task<string> SetLearnedVolumeAsync(int? pinTo, CancellationToken ct);
+
+    /// <summary>What plays through the receiver now, as Volume memory names it; null in standby or while not known.</summary>
+    ListeningSource? GetCurrentSource();
+
+    /// <summary>The Volume memory level of a source (and whether it is pinned); null when it has none.</summary>
+    (double Level, bool Pinned)? GetLearnedLevel(string key);
+
+    /// <summary>The safe volume (Settings → MCP) that receiver volumes, pins and learned levels are capped at.</summary>
+    int GetSafeVolume();
 
     /// <summary>The latest room events, newest first (the bus keeps the last 200).</summary>
     IReadOnlyList<RoomEvent> GetRecentEvents();
@@ -186,6 +198,22 @@ public static class AutomationGraphRunner
                 return (true, $"Yes: {hit.Event} from {hit.Device} {ago:0} s ago.");
             }
 
+            case AutomationNodeTypes.ConditionSource:
+            {
+                var current = effects.GetCurrentSource();
+                if (current is null)
+                {
+                    return (false, "Nothing known plays now (the receiver is in standby, or the TV has not said what plays).");
+                }
+
+                var kind = node.Get("kind");
+                var names = node.Get("source").Split(['|', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var kindOk = kind.Length == 0 || kind == "any" || string.Equals(kind, current.Kind, StringComparison.OrdinalIgnoreCase);
+                var nameOk = names.Length == 0 || names.Any(n => string.Equals(n, current.Label, StringComparison.OrdinalIgnoreCase));
+                var what = $"{current.Label} ({KindLabel(current.Kind)})";
+                return kindOk && nameOk ? (true, $"Yes: {what} plays now.") : (false, $"No: {what} plays now.");
+            }
+
             case AutomationNodeTypes.ConditionTime:
             {
                 var local = now.LocalDateTime;
@@ -282,6 +310,48 @@ public static class AutomationGraphRunner
         }
     }
 
+    /// <summary>The words for a source kind: "TV channel", "cast app".</summary>
+    internal static string KindLabel(string kind) => kind switch
+    {
+        "tv_channel" => "TV channel",
+        "tv_app" => "TV app or input",
+        "cast" => "cast app",
+        "appletv" => "Apple TV app",
+        "input" => "receiver input",
+        _ => kind,
+    };
+
+    /// <summary>The pin of a Learned volume node (0–98), or null for none.</summary>
+    internal static int? PinOf(AutomationNode node) =>
+        int.TryParse(node.Get("pin"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var pin) ? Math.Clamp(pin, 0, 98) : null;
+
+    /// <summary>A dry run of Learned volume: which source and which level, read now.</summary>
+    private static string DescribeLearnedVolume(AutomationNode node, IAutomationEffects effects)
+    {
+        // The same cap as a real run: a pin of 90 pins and sets the safe volume (65 by default).
+        var safe = effects.GetSafeVolume();
+        string Capped(double level)
+        {
+            var whole = (int)Math.Round(level);
+            return whole > safe ? $"{safe} (capped from {whole} at the safe volume)" : $"{whole}";
+        }
+
+        var pin = PinOf(node);
+        if (effects.GetCurrentSource() is not { } source)
+        {
+            return pin is { } p ? $"Pin what plays at {Capped(p)} (nothing known plays now)" : "Set the learned volume (nothing known plays now)";
+        }
+
+        if (pin is { } level)
+        {
+            return $"Pin {source.Label} at {Capped(level)}";
+        }
+
+        return effects.GetLearnedLevel(source.Key) is { } learned
+            ? $"Set {source.Label} to its {(learned.Pinned ? "pinned" : "learned")} volume {Capped(learned.Level)}"
+            : $"Set the learned volume of {source.Label} (none learned yet)";
+    }
+
     /// <summary>On, but nothing plays: the HEOS input with HEOS stopped or paused.</summary>
     private static bool IsIdleWhileOn(ReceiverFacts facts) =>
         DenonCatalog.InputMatches(facts.Input, "NET") && facts.IsHeosPlaying == false;
@@ -293,7 +363,7 @@ public static class AutomationGraphRunner
             AutomationNodeTypes.ActionPlugin => effects.DescribePluginAction(node.Get("pluginId"), node.Get("actionId")),
             AutomationNodeTypes.ActionReceiver => DescribeReceiverCommand(node.Get("command"), node.Get("value")),
             AutomationNodeTypes.ActionDelay => $"Wait {node.Get("seconds")} s",
-            AutomationNodeTypes.ActionLearnedVolume => "Set the learned volume",
+            AutomationNodeTypes.ActionLearnedVolume => DescribeLearnedVolume(node, effects),
             _ => node.Type,
         };
 
@@ -338,7 +408,7 @@ public static class AutomationGraphRunner
                 return await effects.RunReceiverCommandAsync(node.Get("command"), node.Get("value"), ct);
 
             case AutomationNodeTypes.ActionLearnedVolume:
-                return await effects.SetLearnedVolumeAsync(ct);
+                return await effects.SetLearnedVolumeAsync(PinOf(node), ct);
 
             case AutomationNodeTypes.ActionDelay:
             {

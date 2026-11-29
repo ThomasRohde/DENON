@@ -60,7 +60,8 @@ public sealed class LearnedVolumeItem : ObservableObject
             "input" => "INPUT",
             _ => learned.Kind.ToUpperInvariant(),
         };
-        HeardText = $"heard {WatchTimeReport.FormatDuration((int)learned.Seconds)}";
+        var heard = $"heard {WatchTimeReport.FormatDuration((int)learned.Seconds)}";
+        HeardText = learned.Pinned ? $"pinned by an automation • {heard}" : heard;
         Level = learned.Level;
         OnPropertyChanged(nameof(Label));
         OnPropertyChanged(nameof(KindLabel));
