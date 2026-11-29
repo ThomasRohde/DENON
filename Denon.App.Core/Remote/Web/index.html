@@ -782,8 +782,15 @@ function setVolume(v, delayMs) {
   if (target === currentVolume() && pendingVol === null) return;
   pendingVol = target;
   showVolume(target);
-  clearTimeout(volTimer);
-  volTimer = setTimeout(flushVolume, delayMs);
+  scheduleVolume(delayMs);
+}
+
+// A throttle, not a debounce: a flush already planned is kept, so while a finger holds + or drags, the receiver
+// follows every ~120 ms instead of jumping to the end value after the release. A delay of 0 sends at once.
+function scheduleVolume(delayMs) {
+  if (delayMs <= 0) { clearTimeout(volTimer); volTimer = null; flushVolume(); return; }
+  if (volTimer) return;
+  volTimer = setTimeout(() => { volTimer = null; flushVolume(); }, delayMs);
 }
 
 async function flushVolume() {
@@ -794,12 +801,12 @@ async function flushVolume() {
     if (await post('/api/volume', { level: target })) { ackVol = target; ackAt = Date.now(); }
   } finally {
     volInFlight = false;
-    if (pendingVol !== null && pendingVol !== target) { clearTimeout(volTimer); volTimer = setTimeout(flushVolume, 60); }
+    if (pendingVol !== null && pendingVol !== target) scheduleVolume(60);
     else pendingVol = null;
   }
 }
 
-$('volSlider').addEventListener('input', e => { dragging = true; pendingVol = Number(e.target.value); showVolume(pendingVol); clearTimeout(volTimer); volTimer = setTimeout(flushVolume, 150); });
+$('volSlider').addEventListener('input', e => { dragging = true; pendingVol = Number(e.target.value); showVolume(pendingVol); scheduleVolume(150); });
 $('volSlider').addEventListener('change', e => { dragging = false; setVolume(Number(e.target.value), 0); haptic(); });
 
 // Drag sideways on the big number: one step for each 12 px, felt as a tick.
@@ -814,9 +821,9 @@ $('volSlider').addEventListener('change', e => { dragging = false; setVolume(Num
     lastStep = step;
     pendingVol = Math.max(0, Math.min(maxVol(), startVol + step));
     showVolume(pendingVol);
-    clearTimeout(volTimer); volTimer = setTimeout(flushVolume, 120);
+    scheduleVolume(120);
   });
-  const end = e => { if (e.pointerId !== id) return; id = null; dragging = false; pad.classList.remove('dragging'); if (pendingVol !== null) { clearTimeout(volTimer); volTimer = setTimeout(flushVolume, 0); haptic(); } };
+  const end = e => { if (e.pointerId !== id) return; id = null; dragging = false; pad.classList.remove('dragging'); if (pendingVol !== null) { scheduleVolume(0); haptic(); } };
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);
 })();
@@ -931,20 +938,27 @@ function renderDays() {
   patch($('tvDays'), 'days', days.join(''));
 }
 
+// Each answer keeps the day it was asked for. A day picked while a request runs is loaded when that one ends, and
+// an answer for a day no longer picked is dropped.
+let guideAgain = false;
 async function loadGuide(force) {
   renderDays();
-  if (guideLoading) return;
+  if (guideLoading) { guideAgain = guideAgain || !!force; return; }
   if (!force && guide && Date.now() - guideAt < 60000 && guide._day === guideDay) { renderGuide(); return; }
+  const day = guideDay;
   guideLoading = true;
   try {
-    const j = await getJson('/api/tv?day=' + guideDay);
-    if (!j) return;
-    j._day = guideDay;
+    const j = await getJson('/api/tv?day=' + day);
+    if (!j || day !== guideDay) return;
+    j._day = day;
     guide = j; guideAt = Date.now();
     renderGuide();
   } catch (e) {
-    patch($('tvBody'), 'tv', `<div class="card"><div class="empty">The TV guide could not be loaded. ${esc(e.message)}</div></div>`);
-  } finally { guideLoading = false; }
+    if (day === guideDay) patch($('tvBody'), 'tv', `<div class="card"><div class="empty">The TV guide could not be loaded. ${esc(e.message)}</div></div>`);
+  } finally {
+    guideLoading = false;
+    if (guideAgain || day !== guideDay) { guideAgain = false; loadGuide(true); }
+  }
 }
 
 function renderGuide() {

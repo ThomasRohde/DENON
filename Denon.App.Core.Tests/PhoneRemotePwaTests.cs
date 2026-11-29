@@ -101,6 +101,12 @@ public sealed class PhoneRemotePwaTests : IAsyncLifetime
         Assert.Contains("font: -apple-system-body", html); // Dynamic Type
         Assert.Contains("new EventSource('/api/events'", html);
         Assert.Contains("visibilitychange", html);
+        // Holding + sends steps while held (a throttle keeps a planned send), not one jump after the release.
+        Assert.Contains("if (volTimer) return;", html);
+        Assert.DoesNotContain("clearTimeout(volTimer); volTimer = setTimeout(flushVolume", html);
+        // A guide answer is filed under the day it was asked for.
+        Assert.Contains("const day = guideDay;", html);
+        Assert.Contains("if (!j || day !== guideDay) return;", html);
         // No inline handlers: every value rides in data-* attributes.
         Assert.DoesNotContain("onclick=", html);
         Assert.DoesNotContain("oninput=", html);
