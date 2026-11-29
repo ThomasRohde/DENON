@@ -83,10 +83,6 @@ Each one needs the real devices, and most change them or play media, so they wai
       microphone (the mic opens and closes as the hints say, the gate and AGC on real TV audio, Hue beats).
 - [ ] Accessibility: Narrator reads the symbol buttons, the command palette and the unsaved-changes banner; YouTube
       duration badges read well in Light.
-- [ ] After the next release (focus and theme fixes): Tab to STANDBY (Dark) and to the Deck's Play/Pause (Light) and
-      see the ring; Tab through Quick Levels with no box around the row; switch Dark to Light with the Apple TV page
-      opened before (heading and "Automations enabled" readable); the Chromecast page in Large (addresses and status
-      grow); right-click a text box in Dark (dark menu; Cut and Copy grey without a selection; Paste works).
       Then Tab through Settings, Scenes, Stations, Cast and the three plugin pages: Narrator reads each field and
       symbol button by name and speaks the status lines when they change.
 - [ ] Look at the empty states (YouTube, Stations presets and Radio Explorer, the Cast jukebox) in Dark and Light:
