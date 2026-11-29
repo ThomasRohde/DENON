@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **HDMI ARC stays on after the TV wakes the Denon** (Smart TV 2.5.1): after an HDMI-CEC wake the LG dropped ARC to
+  its speakers while the audio link to the Denon started (ARC → speakers → ARC → speakers within 4 s), after the
+  power-on step had already set ARC. With "Wake Denon and use HDMI ARC when the TV turns ON", a drop from ARC to the
+  speakers in the first 60 s after a power-on that lasts 3 s while the Denon is on is undone (at most three times).
+  A choice of another output (optical, Bluetooth) is left alone.
+- **A wake the Denon asks for logs its failure**: "Wake TV when Denon powers ON" (and the other Denon-linked TV
+  actions) dropped a failed result, so a wake that did nothing left no trace. It is a warning in the log now.
+- **No MAC address, no talk of Wake-on-LAN**: without a MAC the HDMI-CEC wake says "No MAC address for Wake-on-LAN"
+  instead of "The TV did not answer Wake-on-LAN in 15 s".
+
 ## [2.10.54] - 2026-11-29
 
 ### Added
