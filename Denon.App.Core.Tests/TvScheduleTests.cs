@@ -413,6 +413,34 @@ public sealed class TvScheduleTests : IDisposable
         Assert.NotEmpty(cache.ProgramsFor("DR1", now, now.AddHours(1)));
     }
 
+    /// <summary>A server that sends its headers and then stalls.</summary>
+    private sealed class StalledSource : ITvScheduleSource
+    {
+        public string Id => "stalled";
+
+        public string Name => "stalled.example";
+
+        public async Task<IReadOnlyList<TvScheduleDay>> FetchAsync(HttpClient http, IReadOnlyList<DateOnly> days, TimeZoneInfo zone, CancellationToken ct)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            return [];
+        }
+    }
+
+    [Fact]
+    public async Task Cache_a_stalled_source_times_out_and_the_others_still_run()
+    {
+        var now = new DateTimeOffset(2026, 11, 29, 10, 0, 0, Cet);
+        var warnings = new List<string>();
+        var cache = new TvScheduleCache(_dir, () => new HttpClient(), _ => { }, warnings.Add, () => now, Copenhagen, "DK", TimeSpan.FromMilliseconds(100));
+        cache.Configure([new StalledSource(), Hourly("b", "y1", "DR1", "Fallback")], TvChannels);
+
+        await cache.RefreshAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal("Fallback 10", cache.ProgramsFor("DR1", now, now.AddMinutes(1)).Single().Title);
+        Assert.Contains("stalled.example failed (timed out)", Assert.Single(warnings), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Cache_a_failing_source_does_not_stop_the_others()
     {

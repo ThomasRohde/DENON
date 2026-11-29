@@ -21,6 +21,9 @@ public sealed class TvScheduleCache
 
     internal static readonly TimeSpan FailedRetry = TimeSpan.FromHours(6);
 
+    /// <summary>All of one source's requests must finish within this, so a stalled server cannot hold the others up.</summary>
+    internal static readonly TimeSpan SourceTimeout = TimeSpan.FromMinutes(5);
+
     private static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
     private readonly string _directory;
@@ -30,6 +33,7 @@ public sealed class TvScheduleCache
     private readonly Func<DateTimeOffset> _now;
     private readonly TimeZoneInfo _zone;
     private readonly string? _isoRegion;
+    private readonly TimeSpan _sourceTimeout;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _rebuildLock = new();
     private readonly HashSet<string> _loggedFailures = new(StringComparer.Ordinal);
@@ -44,7 +48,8 @@ public sealed class TvScheduleCache
         Action<string> warn,
         Func<DateTimeOffset>? now = null,
         TimeZoneInfo? zone = null,
-        string? isoRegion = null)
+        string? isoRegion = null,
+        TimeSpan? sourceTimeout = null)
     {
         _directory = Path.Combine(pluginDataDirectory, FolderName);
         _httpFactory = httpFactory;
@@ -53,6 +58,7 @@ public sealed class TvScheduleCache
         _now = now ?? (() => DateTimeOffset.Now);
         _zone = zone ?? TimeZoneInfo.Local;
         _isoRegion = isoRegion;
+        _sourceTimeout = sourceTimeout ?? SourceTimeout;
     }
 
     /// <summary>Raised after new schedules or a new channel list changed what the cache answers.</summary>
@@ -195,7 +201,9 @@ public sealed class TvScheduleCache
         file.LastAttemptUtc = now.ToUniversalTime();
         try
         {
-            var days = await source.FetchAsync(http, wanted, _zone, ct);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(_sourceTimeout);
+            var days = await source.FetchAsync(http, wanted, _zone, limit.Token);
             var fresh = days.Where(d => d.Programs.Count > 0).ToDictionary(d => d.Date);
             if (fresh.Count == 0)
             {

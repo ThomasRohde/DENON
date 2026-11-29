@@ -75,8 +75,28 @@ internal static class TvScheduleTime
     public static DateOnly DayOf(DateTimeOffset instant, TimeZoneInfo zone) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, zone).DateTime);
 
-    /// <summary>Reads at most <paramref name="maxBytes"/> of a reply (a schedule is never that large).</summary>
+    /// <summary>A reply body must arrive within this; the client's own timeout ends once the headers are in.</summary>
+    internal static readonly TimeSpan BodyTimeout = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// Reads at most <paramref name="maxBytes"/> of a reply (a schedule is never that large), within
+    /// <see cref="BodyTimeout"/>: a server that stalls in the body is a failed fetch, not a hang.
+    /// </summary>
     public static async Task<byte[]> ReadCappedAsync(HttpResponseMessage response, long maxBytes, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(BodyTimeout);
+        try
+        {
+            return await ReadCappedCoreAsync(response, maxBytes, timeout.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new HttpRequestException($"the reply did not arrive within {BodyTimeout.TotalMinutes:0} minutes");
+        }
+    }
+
+    private static async Task<byte[]> ReadCappedCoreAsync(HttpResponseMessage response, long maxBytes, CancellationToken ct)
     {
         if (response.Content.Headers.ContentLength is { } length && length > maxBytes)
         {
