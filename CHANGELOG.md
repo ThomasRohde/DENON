@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.58] - 2026-11-29
+
 ### Fixed
 - **The phone remote shows the TV channel's logo**: during Live TV the now-playing card showed a music note. It now
   shows the channel's cached logo on a light plate (also for a guest), and the TV tab shows the logos in On now, For
