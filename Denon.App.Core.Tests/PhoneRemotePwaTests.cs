@@ -294,6 +294,36 @@ public sealed class PhoneRemotePwaTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_phone_gone_before_the_headers_gives_back_its_stream_slot()
+    {
+        var h = await CreateAsync();
+        var resp = await h.Handler.HandleAsync("GET", "/api/events", null, string.Empty, h.Owner, CancellationToken.None);
+        Assert.Equal(1, h.Handler.OpenEventStreams);
+
+        await LocalAudioRelayServer.WriteEventStreamAsync(new BrokenStream(), resp.EventStream!, CancellationToken.None);
+
+        Assert.Equal(0, h.Handler.OpenEventStreams);
+    }
+
+    [Fact]
+    public void The_page_clears_a_station_logo_when_nothing_plays()
+    {
+        var html = RemoteWebUi.PageHtml;
+        Assert.Contains("if ($('artImg').hasAttribute('src') || !$('artImg').classList.contains('hidden')) setArt(null);", html);
+        Assert.DoesNotContain("if (artKey !== null) { artKey = null; setArt(null); }", html);
+    }
+
+    /// <summary>A connection the phone already closed: every write fails.</summary>
+    private sealed class BrokenStream : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            ValueTask.FromException(new IOException("The phone closed the connection."));
+
+        public override Task FlushAsync(CancellationToken cancellationToken) =>
+            Task.FromException(new IOException("The phone closed the connection."));
+    }
+
+    [Fact]
     public async Task The_server_serves_the_icons_with_a_cache_and_streams_events()
     {
         var h = await CreateAsync(startServer: true);

@@ -729,8 +729,10 @@ function applyArtwork(s) {
     if (stationLogoKey !== s.stationLogoKey) { stationLogoKey = s.stationLogoKey; artKey = null; setArt(null); loadStationLogo(stationLogoKey); }
     return;
   }
+  // Neither a web picture nor a station logo: clear whichever shows (a logo leaves artKey null).
   stationLogoKey = null;
-  if (artKey !== null) { artKey = null; setArt(null); }
+  artKey = null;
+  if ($('artImg').hasAttribute('src') || !$('artImg').classList.contains('hidden')) setArt(null);
 }
 
 async function loadStationLogo(key) {

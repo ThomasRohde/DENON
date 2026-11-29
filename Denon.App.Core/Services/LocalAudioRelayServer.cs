@@ -998,17 +998,24 @@ public sealed class LocalAudioRelayServer : IDisposable
 
     /// <summary>
     /// A live stream (Server-Sent Events) of the phone remote: no length, so it ends when the connection closes. Each
-    /// block is sent at once. A phone that went away fails the next write, which ends the stream.
+    /// block is sent at once. A phone that went away fails the next write, which ends the stream. The headers go out
+    /// with the first block (the stream sends one at once), so the stream always runs and gives back its slot, also
+    /// when the phone is gone before the headers.
     /// </summary>
     internal static async Task WriteEventStreamAsync(Stream stream, RemoteEventStream events, CancellationToken cancellationToken)
     {
-        const string header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n";
-        await stream.WriteAsync(Encoding.ASCII.GetBytes(header), cancellationToken);
-        await stream.FlushAsync(cancellationToken);
+        var header = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n");
+        var headerSent = false;
         try
         {
             await events(async (text, ct) =>
             {
+                if (!headerSent)
+                {
+                    headerSent = true;
+                    await stream.WriteAsync(header, ct);
+                }
+
                 await stream.WriteAsync(Encoding.UTF8.GetBytes(text), ct);
                 await stream.FlushAsync(ct);
             }, cancellationToken);
