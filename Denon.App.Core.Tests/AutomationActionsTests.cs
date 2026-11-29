@@ -76,6 +76,33 @@ public sealed partial class AutomationEventTests
     }
 
     [Fact]
+    public async Task WaitForEvent_OnTheRealBus_IgnoresAnEventFromBeforeTheWait()
+    {
+        var graph = new AutomationGraph
+        {
+            Id = "bus-wait", Name = "bus-wait", Enabled = true,
+            Nodes =
+            [
+                Node("t", AutomationNodeTypes.TriggerWebhook, ("hook", "x")),
+                Node("w", AutomationNodeTypes.ActionWaitEvent, ("event", "test.ping"), ("seconds", "10")),
+            ],
+            Edges = [Edge("t", "w")],
+        };
+        var rig = await CreateRigAsync(graph);
+        using var _ = rig.Cleanup;
+        rig.Engine.EffectsOverride = null; // the real bus
+
+        var running = rig.Engine.HandleRoomEventAsync(Hook("x"), DateTimeOffset.Now);
+        rig.Bus.Publish(new RoomEvent(DateTimeOffset.Now.AddMinutes(-1), "control", "old", "test.ping", "external", null));
+        await Task.Delay(300);
+        Assert.False(running.IsCompleted);
+
+        rig.Bus.Publish(new RoomEvent(DateTimeOffset.Now, "control", "new", "test.ping", "external", null));
+        var run = Assert.Single(await running.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("test.ping from new came.", run.Steps.Single(s => s.NodeId == "w").Message);
+    }
+
+    [Fact]
     public void Waits_CountInTheWebhookEstimate_AndTheValidatorChecksThem()
     {
         var graph = ActionGraph(

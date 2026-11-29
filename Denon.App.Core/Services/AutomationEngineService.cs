@@ -1183,9 +1183,16 @@ public sealed class AutomationEngineService : BackgroundService
             var steps = Math.Max(1, Math.Min(Math.Abs(delta), (int)(duration / MinFadeStep)));
             var interval = duration / steps;
             var last = (double)start;
+            var clock = Stopwatch.StartNew();
             for (var i = 1; i <= steps; i++)
             {
-                await Task.Delay(interval, ct);
+                // Step i is due at i × interval from the start: the time the receiver takes for a step is not added.
+                var wait = (interval * i) - clock.Elapsed;
+                if (wait > TimeSpan.Zero)
+                {
+                    await Task.Delay(wait, ct);
+                }
+
                 if (KnownVolume(engine._stateStore.Snapshot.Status) is { } now && Math.Abs(now - last) > 1.5)
                 {
                     return $"Fade stopped at {now:0.#}: the volume was turned by hand";
@@ -1206,9 +1213,11 @@ public sealed class AutomationEngineService : BackgroundService
         public async Task<RoomEvent?> WaitForEventAsync(string names, IReadOnlyList<AutomationTriggers.FilterTerm> terms, TimeSpan timeout, CancellationToken ct)
         {
             var hit = new TaskCompletionSource<RoomEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var since = DateTimeOffset.Now;
             using var subscription = engine._eventBus.Subscribe(e =>
             {
-                if (AutomationTriggers.EventNameMatches(e.Event, names) && AutomationTriggers.FilterMatches(e, terms))
+                // The bus hands queued events to the subscribers of the moment: one from before the wait must not count.
+                if (e.Timestamp >= since && AutomationTriggers.EventNameMatches(e.Event, names) && AutomationTriggers.FilterMatches(e, terms))
                 {
                     hit.TrySetResult(e);
                 }
