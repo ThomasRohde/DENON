@@ -431,6 +431,41 @@ public sealed class VolumeMemoryTests : IDisposable
     }
 
     [Fact]
+    public async Task A_pin_made_while_an_adjustment_waits_is_the_level_it_sets()
+    {
+        // The switch read the learned 55, then waited for the volume gate while the automation pinned 38: it must not
+        // set 55 afterwards and leave the receiver above the pinned level.
+        var rig = await CreateRigAsync();
+        using var _ = rig.Cleanup;
+        var media = ListeningSource.Create("input", "Media Player");
+        rig.Store.Learn(media, 55, 60, T0);
+        rig.State.UpdateStatus(Status("MPLAY", 40));
+
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = true;
+        var sets = new List<int>();
+        rig.Service.SetVolumeOverride = async (level, _, _) =>
+        {
+            if (first)
+            {
+                first = false;
+                await hold.Task; // the first adjustment holds the gate
+            }
+
+            lock (sets) sets.Add(level);
+            rig.State.UpdateStatus(Status("MPLAY", level));
+        };
+
+        var running = rig.Service.ApplyLearnedNowAsync("automation", CancellationToken.None); // fades 40 → 55, held at 42
+        var waiting = rig.Service.ApplyLearnedNowAsync("automation", CancellationToken.None); // read 55, waits for the gate
+        rig.Store.Pin(media, 38, T0);
+        hold.SetResult();
+        await Task.WhenAll(running, waiting);
+
+        Assert.Equal(38, sets[^1]);
+    }
+
+    [Fact]
     public async Task Flipping_through_sources_or_the_app_starting_sets_nothing()
     {
         var rig = await CreateRigAsync();

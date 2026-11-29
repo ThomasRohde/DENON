@@ -701,6 +701,8 @@ public sealed class AutomationEngineService : BackgroundService
 
         public (double Level, bool Pinned)? GetLearnedLevel(string key) => inner.GetLearnedLevel(key);
 
+        public int GetSafeVolume() => inner.GetSafeVolume();
+
         private void Stamp(params string[] domains)
         {
             foreach (var domain in domains)
@@ -871,6 +873,8 @@ public sealed class AutomationEngineService : BackgroundService
 
         public (double Level, bool Pinned)? GetLearnedLevel(string key) =>
             engine._volumeMemory?.Store.Find(key) is { } learned ? (learned.Level, learned.Pinned) : null;
+
+        public int GetSafeVolume() => Math.Clamp(engine._settingsStore.Current.Mcp.MaxSafeVolume, 15, 98);
 
         private ScenePreset? FindScene(string sceneId) =>
             engine._settingsStore.Current.Receiver.Scenes.FirstOrDefault(s => string.Equals(s.Id, sceneId, StringComparison.OrdinalIgnoreCase));

@@ -120,6 +120,10 @@ public sealed class AutomationEventTests : IDisposable
         public Dictionary<string, (double Level, bool Pinned)> Levels { get; } = new() { ["tv_channel:dr1"] = (45, false) };
 
         public (double Level, bool Pinned)? GetLearnedLevel(string key) => Levels.TryGetValue(key, out var level) ? level : null;
+
+        public int SafeVolume { get; set; } = 65;
+
+        public int GetSafeVolume() => SafeVolume;
     }
 
     // ---- Event bus -----------------------------------------------------------------------------------------
@@ -891,6 +895,14 @@ public sealed class AutomationEventTests : IDisposable
 
         await AutomationGraphRunner.RunAsync(graph, trigger, null, "Run", effects, dryRun: false, DateTimeOffset.Now, default);
         Assert.Equal(["learned-volume:pin=38", "learned-volume"], effects.Calls);
+
+        // A dry run says what a real run stores and sets: capped at the safe volume.
+        graph.FindNode("pin")!.Config["pin"] = "90";
+        effects.Levels["tv_channel:dr1"] = (70.4, true);
+        var capped = await AutomationGraphRunner.RunAsync(graph, trigger, null, "Dry run", effects, dryRun: true, DateTimeOffset.Now, default);
+        Assert.Equal(
+            ["Pin DR1 at 65 (capped from 90 at the safe volume)", "Set DR1 to its pinned volume 65 (capped from 70 at the safe volume)"],
+            capped.Steps.Skip(1).Select(static s => s.Message));
 
         Assert.Empty(AutomationGraphValidator.Validate(graph));
         graph.FindNode("pin")!.Config["pin"] = "120";

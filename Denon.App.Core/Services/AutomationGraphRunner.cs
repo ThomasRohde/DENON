@@ -53,6 +53,9 @@ public interface IAutomationEffects
     /// <summary>The Volume memory level of a source (and whether it is pinned); null when it has none.</summary>
     (double Level, bool Pinned)? GetLearnedLevel(string key);
 
+    /// <summary>The safe volume (Settings → MCP) that receiver volumes, pins and learned levels are capped at.</summary>
+    int GetSafeVolume();
+
     /// <summary>The latest room events, newest first (the bus keeps the last 200).</summary>
     IReadOnlyList<RoomEvent> GetRecentEvents();
 }
@@ -325,19 +328,27 @@ public static class AutomationGraphRunner
     /// <summary>A dry run of Learned volume: which source and which level, read now.</summary>
     private static string DescribeLearnedVolume(AutomationNode node, IAutomationEffects effects)
     {
+        // The same cap as a real run: a pin of 90 pins and sets the safe volume (65 by default).
+        var safe = effects.GetSafeVolume();
+        string Capped(double level)
+        {
+            var whole = (int)Math.Round(level);
+            return whole > safe ? $"{safe} (capped from {whole} at the safe volume)" : $"{whole}";
+        }
+
         var pin = PinOf(node);
         if (effects.GetCurrentSource() is not { } source)
         {
-            return pin is { } p ? $"Pin what plays at {p} (nothing known plays now)" : "Set the learned volume (nothing known plays now)";
+            return pin is { } p ? $"Pin what plays at {Capped(p)} (nothing known plays now)" : "Set the learned volume (nothing known plays now)";
         }
 
         if (pin is { } level)
         {
-            return $"Pin {source.Label} at {level}";
+            return $"Pin {source.Label} at {Capped(level)}";
         }
 
         return effects.GetLearnedLevel(source.Key) is { } learned
-            ? $"Set {source.Label} to its {(learned.Pinned ? "pinned" : "learned")} volume {Math.Round(learned.Level):0}"
+            ? $"Set {source.Label} to its {(learned.Pinned ? "pinned" : "learned")} volume {Capped(learned.Level)}"
             : $"Set the learned volume of {source.Label} (none learned yet)";
     }
 

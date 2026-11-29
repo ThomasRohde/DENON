@@ -340,6 +340,13 @@ public sealed class VolumeMemoryService : BackgroundService
                 from = Volume(now);
             }
 
+            // A pin made while this one waited (an automation on the same switch pins the source at 38 while the
+            // switch had read the learned 55) wins: the pinned level is what the source is to play at.
+            if (_store.Find(source.Key) is { Pinned: true } pinned)
+            {
+                target = PinnedTarget(pinned.Level, _settings.Current);
+            }
+
             var current = (int)Math.Round(from);
             if (current == target)
             {
@@ -437,6 +444,9 @@ public sealed class VolumeMemoryService : BackgroundService
     }
 
     private static int SafeVolume(AppSettings settings) => Math.Clamp(settings.Mcp.MaxSafeVolume, 15, 98);
+
+    /// <summary>The volume a level is set at: whole, and never above the safe volume.</summary>
+    internal static int PinnedTarget(double level, AppSettings settings) => (int)Math.Clamp(Math.Round(level), 0, SafeVolume(settings));
 
     private static double Volume(ReceiverStatus status) => status.VolumeExact > 0.01 ? status.VolumeExact : status.Volume;
 
