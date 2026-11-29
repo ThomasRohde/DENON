@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.51] - 2026-11-29
+
 ### Added
 - **Insights' "Right now" shows what plays elsewhere**: the speakers a plugin drives itself (a HomePod) with what they
   play, the artist, the app, playing or paused, and the artwork. Any plugin whose status details carry
