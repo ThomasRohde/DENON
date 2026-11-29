@@ -4,6 +4,17 @@ Released separately from Denon Desktop with tags `appletv-vX.Y.Z`.
 
 ## [Unreleased]
 
+Needs Denon Desktop **2.10.49** or later (Plugin SDK 2.6). An older Denon Desktop does not load it and says why.
+
+### Added
+- **A misspelt device shows in a dry run.** The plugin checks an automation's `device` parameter against the Apple TVs it
+  knows (name, id or address, or part of a name), so a dry run or the automation check says "No Apple TV 'X'. Known: …" instead of a
+  real run failing later. Nothing is checked before the first discovery.
+
+### Changed
+- **State colours.** The card's connection dot and status use the host's state colours (Success, Warning, Danger)
+  instead of fixed hues, so a theme that recolours a state reaches the plugin too. Nothing looks different today.
+
 ## [0.9.0] - 2026-11-29
 
 Needs Denon Desktop **2.10.43** or later (Plugin SDK 2.5). An older Denon Desktop does not load it and says why.

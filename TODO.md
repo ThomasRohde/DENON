@@ -58,6 +58,9 @@ Each one needs the real devices, and most change them or play media, so they wai
       discovery pass and check the pair keeps its name and link.
 - [ ] HomePod: a full listening session in Insights (play for more than 15 s), Apple Music started on the HomePod
       itself, and Play/Pause/Next.
+- [ ] HomePod volume (next HomePod release): the card shows the volume; Vol −/+ moves it 5 and the Home app
+      agrees; a change in the Home app shows on the card; the pair moves as one. With music on a HomePod,
+      Insights' Right now lists it under Elsewhere with its artwork.
 - [ ] HomePod stereo pair, leader move (HomePod plugin 0.6.0): make the other HomePod the leader
       (restart the leading HomePod, or play to the pair from another device), and check the log says "a stereo
       pair's leader moved (mDNS announcement); discovering now" within a minute and the card stays linked. If the
@@ -175,8 +178,7 @@ Each one needs the real devices, and most change them or play media, so they wai
       they are connected.
 - [ ] A phone notification action: needs a decision on the channel first (an iPhone Shortcut, a push service, the
       HomePod).
-- [ ] Plugin parameter checks: Chromecast, Apple TV and HomePod do not implement `IPluginActionChecker` yet, so a
-      misspelt device name there still shows only in a real run. Home Assistant checks only the id format.
+- [ ] Plugin parameter checks: Home Assistant checks only the entity id format, not that the entity exists.
 
 **MCP**
 - [ ] Ask instead of refusing: input-required results (`InputRequiredException` with an elicitation) to confirm a
@@ -190,16 +192,9 @@ Each one needs the real devices, and most change them or play media, so they wai
       button, add them to `SettingsEditorAreas`.
 - [ ] HomePod: "Interrupted" (MRP state 3) shows as paused; check what Siri, a timer or a disconnecting AirPlay
       sender report.
-- [ ] HomePod next: volume (MRP output device volume), artwork for the dashboard and Insights, and the HomePod in
-      Insights' RIGHT NOW.
 - [ ] Apple TV: test more apps (Netflix, TV 2 Play, YouTube) for titles and series/episode fields.
 
 **UI**
 - [ ] A UI to pin a channel logo (today only `ChannelLogoOverrides` in the Smart TV plugin's config.json). Infokanalen,
       Lokal infokanal, Eventkanalen and Kanal Hovedstaden/Tegnsprog have no logo in tv-logos at all.
 
-**Theming**
-- [ ] The external plugins (Apple TV, Chromecast, HomePod in `external-plugins/`) still color states with the hue
-      keys (`AccentEmerald`, `AccentCrimsonText` …). Move them to the state aliases (`HostBrushes.Success` …;
-      docs/theming.md) with each plugin's next release (they need SDK 2.5), and add them to the plugin check in
-      `ThemeAliasTests` (`PluginNotStates`).

@@ -487,6 +487,37 @@ button {
   margin-top: 1px;
 }
 
+.elsewhere {
+  display: grid;
+  gap: 8px;
+}
+
+.elsewhere-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.elsewhere-art {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-chip);
+  object-fit: cover;
+}
+
+.elsewhere-text {
+  min-width: 0;
+}
+
+.elsewhere-title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
 /* ------------------------------------------------------------ observations */
 .observations {
   display: grid;

@@ -404,7 +404,28 @@ function renderNow() {
       reading("Volume", on ? (r.muted ? "Muted" : String(r.volume)) : "—"),
       reading("Usual now", learned ? String(Math.round(learned.averageVolume)) : "Learning…")),
     leds,
-    check);
+    check,
+    elsewhereList(room.elsewhere));
+}
+
+// What plays on speakers a plugin drives itself (a HomePod), outside the receiver.
+function elsewhereList(items) {
+  if (!items?.length) return null;
+  return h("div", { class: "elsewhere" },
+    h("span", { class: "label" }, "ELSEWHERE"),
+    items.map((e) => h("div", { class: "elsewhere-item" },
+      e.hasArtwork
+        ? h("img", {
+            class: "elsewhere-art",
+            src: `/api/elsewhere-artwork?plugin=${encodeURIComponent(e.plugin)}&v=${encodeURIComponent(e.title || "")}`,
+            alt: "",
+            width: "40",
+            height: "40",
+          })
+        : null,
+      h("div", { class: "elsewhere-text" },
+        h("p", { class: "elsewhere-title" }, `${e.speaker || e.pluginName}: ${e.title}`),
+        h("p", { class: "now-detail" }, [e.artist, e.app, e.playing ? "Playing" : "Paused"].filter(Boolean).join(" · "))))));
 }
 
 // How far the Live TV program has come, from the TV's guide, and what comes next.

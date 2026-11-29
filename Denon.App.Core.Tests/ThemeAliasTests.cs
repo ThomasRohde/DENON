@@ -52,6 +52,12 @@ public sealed partial class ThemeAliasTests
     ];
 
     /// <summary>The built-in plugins (they ship with the app), as <see cref="NotStates"/>; the file is from the repo root.</summary>
+    /// <summary>Hue uses in the external plugins (Apple TV, Chromecast, HomePod) that are a look, not a state.</summary>
+    private static readonly (string File, string Key, int Count, string Why)[] ExternalPluginNotStates =
+    [
+        ("Denon.Plugin.Chromecast/ChromecastDashboardView.cs", "AccentAmber", 1, "the app name and the \"Speaker group\" label in receiver-display amber (look)"),
+    ];
+
     private static readonly (string File, string Key, int Count, string Why)[] PluginNotStates =
     [
         // Home Assistant: emerald is the page's own look, the same in every state.
@@ -214,10 +220,22 @@ public sealed partial class ThemeAliasTests
     }
 
     [Fact]
+    public void External_plugins_use_the_state_aliases_not_the_hues_behind_them()
+    {
+        // Apple TV, Chromecast and HomePod: released on their own, they need SDK 2.5 or later for the aliases.
+        var plugins = new[] { "AppleTv", "Chromecast", "HomePod" }
+            .Select(name => Path.Combine(Root, "external-plugins", $"Denon.Plugin.{name}"))
+            .ToList();
+        Assert.All(plugins, static p => Assert.True(Directory.Exists(p), p));
+        var files = plugins.SelectMany(p => SourceFiles(p).Select(f => (f.File, Rel: Path.GetFileName(p) + "/" + f.Rel)));
+
+        AssertNoStateHues(files, WpfKeys, ExternalPluginNotStates, nameof(ExternalPluginNotStates));
+    }
+
+    [Fact]
     public void Built_in_plugins_use_the_state_aliases_not_the_hues_behind_them()
     {
-        // The plugins that ship with the app. The external plugins (Apple TV, Chromecast, HomePod) move with their
-        // next release (TODO.md).
+        // The plugins that ship with the app.
         var plugins = Directory.EnumerateDirectories(Root, "Denon.Plugin.*").ToList();
         Assert.Equal(3, plugins.Count);
         var files = plugins.SelectMany(p => SourceFiles(p).Select(f => (f.File, Rel: Path.GetFileName(p) + "/" + f.Rel)));

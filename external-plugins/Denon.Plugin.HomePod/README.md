@@ -11,7 +11,7 @@ logs listening time for Insights.
   "AirMusic (AirPlay)"), the title, the artist, the album and the play state. The HomePod pushes changes.
 - **Artwork:** each speaker card shows the artwork of what plays. It is saved in the plugin's `artwork` folder
   (JPEG or PNG, at most 4 MB a file, the newest 40 files).
-- **Controls:** play, pause, play/pause, next, previous.
+- **Controls:** play, pause, play/pause, next, previous, and volume (Vol − / Vol + on the card, `set-volume`).
 - **Listening sessions** on the `media` stream with `kind: "homepod"`: Insights counts them as listening time, next
   to the TV (a HomePod plays in its own room, so its time is never "covered" by the TV or the receiver).
 - **Receiver automation (off by default):** pause the HomePods that play when the Denon turns on.
@@ -52,6 +52,7 @@ log come from `../Shared`, as for the other external plugins. So each exists onc
 | `discover` | — | Runs discovery now. |
 | `add-device` | `host` | Asks one private LAN IPv4 address (and the saved speakers) with a unicast DNS-SD query and adds the HomePod there. |
 | `play`, `pause`, `play-pause`, `next`, `previous` | `device` | |
+| `set-volume` | `device`, `level` | Volume 0–100 (the HomePod's own scale, as the Home app shows it). |
 
 `device` is optional: the default is the speaker that plays, then the only linked one. It matches the speaker's
 name, a member's name ("HomePod Left"), its id or its IP address.

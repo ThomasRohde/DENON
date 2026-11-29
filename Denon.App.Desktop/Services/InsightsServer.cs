@@ -291,6 +291,10 @@ public sealed class InsightsServer : IAsyncDisposable
                     await WriteJsonAsync(response, await BuildLiveAsync());
                     break;
 
+                case "/api/elsewhere-artwork":
+                    await WriteElsewhereArtworkAsync(response, request.QueryString["plugin"] ?? string.Empty);
+                    break;
+
                 case var logoPath when logoPath.StartsWith("/logo/", StringComparison.Ordinal):
                     await WriteLogoAsync(response, logoPath["/logo/".Length..]);
                     break;
@@ -323,6 +327,26 @@ public sealed class InsightsServer : IAsyncDisposable
     /// A channel logo from the Smart TV plugin's cache (<c>channel-logos</c> in its data folder). Only plain file names
     /// (<see cref="InsightsReport.LogoName"/>) of files in that folder.
     /// </summary>
+    /// <summary>The artwork of what a plugin plays on its own speaker (Right now → Elsewhere); only a file the room allows.</summary>
+    private async Task WriteElsewhereArtworkAsync(HttpListenerResponse response, string pluginId)
+    {
+        var path = _intelligence.ElsewhereArtworkPath(pluginId);
+        if (path is null)
+        {
+            await WriteAsync(response, 404, "text/plain; charset=utf-8", "Not found");
+            return;
+        }
+
+        var type = Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".webp" => "image/webp",
+            _ => "image/png",
+        };
+        response.Headers["Cache-Control"] = "no-store"; // the next track has the same address
+        await WriteAsync(response, 200, type, await File.ReadAllBytesAsync(path));
+    }
+
     private static async Task WriteLogoAsync(HttpListenerResponse response, string name)
     {
         var file = InsightsReport.LogoName(Uri.UnescapeDataString(name));

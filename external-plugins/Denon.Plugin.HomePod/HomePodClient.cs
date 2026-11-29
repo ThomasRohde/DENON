@@ -25,6 +25,9 @@ internal sealed record HomePodState(string SpeakerId)
     /// <summary>The program the artwork belongs to (<see cref="NowPlayingSnapshot.ArtworkKey"/>).</summary>
     public string? ArtworkKey { get; init; }
 
+    /// <summary>The speaker's volume, 0–100 (its own scale, as the Home app shows it); null while not known.</summary>
+    public double? Volume { get; init; }
+
     /// <summary>The saved artwork of what plays now, or null (nothing plays, or the artwork is of an older program).</summary>
     public string? CurrentArtworkPath => HasMedia && ArtworkPath is { } art && ArtworkKey == NowPlaying.ArtworkKey ? art : null;
 
@@ -128,6 +131,18 @@ internal sealed class HomePodClient : IAsyncDisposable
 
     public Task PreviousAsync(CancellationToken ct) => CommandAsync(MrpCommand.PreviousTrack, ct);
 
+    /// <summary>Sets the speaker's volume (0–100); the HomePod confirms it with a volume change.</summary>
+    public Task SetVolumeAsync(double percent, CancellationToken ct)
+    {
+        MrpClient? mrp;
+        lock (_sync)
+        {
+            mrp = _mrp;
+        }
+
+        return (mrp ?? throw new InvalidOperationException("The HomePod is not connected.")).SetVolumeAsync(percent, ct);
+    }
+
     private Task CommandAsync(MrpCommand command, CancellationToken ct)
     {
         MrpClient? mrp;
@@ -165,13 +180,15 @@ internal sealed class HomePodClient : IAsyncDisposable
                     SetState(s => s with { NowPlaying = snapshot });
                     RequestArtwork(linked, snapshot);
                 };
+                mrp.VolumeChanged += volume => SetState(s => s with { Volume = volume });
                 lock (_sync)
                 {
                     _mrp = mrp;
                 }
 
-                SetState(s => s with { Link = HomePodLink.Connected, NowPlaying = mrp.NowPlaying.Current, Error = null });
+                SetState(s => s with { Link = HomePodLink.Connected, NowPlaying = mrp.NowPlaying.Current, Error = null, Volume = mrp.Volume });
                 RequestArtwork(mrp, mrp.NowPlaying.Current);
+                RequestVolume(mrp, ct);
                 Diagnostic?.Invoke($"Linked to {_host} ({mrp.DeviceInfo?.String(2) ?? "HomePod"}, build {mrp.DeviceInfo?.String(4) ?? "?"}).");
                 retry = FirstRetry;
 
@@ -205,7 +222,7 @@ internal sealed class HomePodClient : IAsyncDisposable
                     }
                 }
 
-                SetState(s => s with { Link = HomePodLink.Disconnected, NowPlaying = NowPlayingSnapshot.Empty });
+                SetState(s => s with { Link = HomePodLink.Disconnected, NowPlaying = NowPlayingSnapshot.Empty, Volume = null });
             }
 
             try
@@ -220,6 +237,26 @@ internal sealed class HomePodClient : IAsyncDisposable
             retry = TimeSpan.FromSeconds(Math.Min(MaxRetry.TotalSeconds, retry.TotalSeconds * 2));
         }
     }
+
+    /// <summary>Asks the HomePod for its volume once after linking; later changes arrive by themselves.</summary>
+    private void RequestVolume(MrpClient mrp, CancellationToken ct) =>
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (await mrp.GetVolumeAsync(ct) is { } volume)
+                {
+                    SetState(s => s with { Volume = volume });
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                Diagnostic?.Invoke($"Volume not read (it shows when it changes): {ex.Message}");
+            }
+        });
 
     /// <summary>
     /// Gets the artwork of what plays when the HomePod has one: from the disk cache, else with a

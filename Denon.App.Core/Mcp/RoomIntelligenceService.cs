@@ -761,6 +761,7 @@ public sealed class RoomIntelligenceService
                 lastError = p.LastError,
                 actionsCount = p.Actions.Count,
             }).ToArray(),
+            elsewhere = PlayingElsewhere(plugins),
             insights = insights.Select(i => new
             {
                 id = i.Id,
@@ -904,6 +905,60 @@ public sealed class RoomIntelligenceService
         }
 
         return summary;
+    }
+
+    /// <summary>
+    /// What plays on speakers a plugin drives itself, outside the receiver (a HomePod): every running plugin whose
+    /// status details carry <c>playbackState</c> and <c>title</c>. Insights shows it under "Right now".
+    /// </summary>
+    internal static List<object> PlayingElsewhere(IEnumerable<PluginRecordSnapshot> plugins) =>
+    [
+        .. plugins
+            .Where(static p => p.IsEnabled && p.IsStarted &&
+                               p.StatusDetails.TryGetValue("playbackState", out _) &&
+                               p.StatusDetails.TryGetValue("title", out var title) && title.Length > 0)
+            .Select(static p => (object)new
+            {
+                plugin = p.Id,
+                pluginName = p.Name,
+                speaker = p.StatusDetails.GetValueOrDefault("speaker"),
+                app = p.StatusDetails.GetValueOrDefault("app"),
+                title = p.StatusDetails["title"],
+                artist = p.StatusDetails.GetValueOrDefault("artist"),
+                playing = string.Equals(p.StatusDetails["playbackState"], "Playing", StringComparison.OrdinalIgnoreCase),
+                hasArtwork = p.StatusDetails.ContainsKey("artworkPath"),
+            }),
+    ];
+
+    /// <summary>
+    /// The artwork file a plugin reported for what it plays (<c>artworkPath</c>), only when it is an image in that
+    /// plugin's own data folder; null otherwise, so the Insights page can never read another file.
+    /// </summary>
+    public string? ElsewhereArtworkPath(string pluginId)
+    {
+        var plugin = _pluginHost.GetPlugins().FirstOrDefault(p => string.Equals(p.Id, pluginId, StringComparison.OrdinalIgnoreCase));
+        if (plugin is null || !plugin.StatusDetails.TryGetValue("artworkPath", out var reported) || string.IsNullOrWhiteSpace(reported))
+        {
+            return null;
+        }
+
+        return ImageInFolder(reported, AppDataPaths.GetPluginDataDirectory(plugin.Id));
+    }
+
+    /// <summary>The full path of <paramref name="reported"/> when it is an existing image file inside <paramref name="folder"/>.</summary>
+    internal static string? ImageInFolder(string reported, string folder)
+    {
+        try
+        {
+            var full = Path.GetFullPath(reported);
+            var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var image = Path.GetExtension(full).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp";
+            return image && full.StartsWith(root, StringComparison.OrdinalIgnoreCase) && File.Exists(full) ? full : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     public static string GetCurrentTimeBlock() => DateTime.Now.Hour switch

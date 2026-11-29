@@ -9,7 +9,7 @@ using Denon.Plugin.Shared.Sessions;
 
 namespace Denon.Plugin.Chromecast;
 
-public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
+public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider, IPluginActionChecker
 {
     private const string EventStream = "media";
     private const int MaxImageBytes = 2 * 1024 * 1024;
@@ -1306,6 +1306,24 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider
     /// True when <paramref name="key"/> is the device's name or id, or its IP address. A speaker group matches by
     /// name or id only: it runs on a speaker's address, and the IP names that speaker.
     /// </summary>
+    /// <summary>
+    /// Automation dry runs and checks: a "device" that names no known Cast device (by name, id or IP, or "only") shows
+    /// before a real run. In memory only: no network.
+    /// </summary>
+    public IReadOnlyList<string> CheckActionParameters(string actionId, IReadOnlyDictionary<string, string> parameters) =>
+        CheckDevice(GetDeviceViews().Select(static v => v.Config).ToList(), Param(parameters, "device"));
+
+    internal static IReadOnlyList<string> CheckDevice(IReadOnlyList<CastDeviceConfig> known, string? key)
+    {
+        if (key is null || key.Equals("only", StringComparison.OrdinalIgnoreCase) || known.Count == 0 ||
+            known.Any(c => MatchesDeviceKey(c, key)))
+        {
+            return [];
+        }
+
+        return [$"No Cast device '{key}'. Known: {string.Join(", ", known.Select(static c => c.Name))}."];
+    }
+
     internal static bool MatchesDeviceKey(CastDeviceConfig config, string key) =>
         config.Name.Equals(key, StringComparison.OrdinalIgnoreCase) ||
         config.Id.Equals(key, StringComparison.OrdinalIgnoreCase) ||
