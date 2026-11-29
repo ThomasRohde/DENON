@@ -47,27 +47,47 @@ public sealed class LiveTvChannelTests
     }
 
     [Fact]
-    public void Current_program_is_found_and_a_guide_one_day_ahead_is_corrected()
+    public void Current_program_is_found_and_a_guide_for_another_day_gives_nothing()
     {
         var programs = LgTvProgramGuide.Parse(JsonDocument.Parse(GuideJson).RootElement);
 
-        // The real date is the 25th: no shift.
+        // The real date is the 25th.
         var onTime = LgTvProgramGuide.PickCurrent(programs, new DateTimeOffset(2026, 11, 25, 16, 47, 0, Cet));
         Assert.Equal("Min familie og andre dyr III (6:8)", onTime.Current?.Name);
         Assert.Equal("TVA", onTime.Next?.Name);
-        Assert.Equal(0, onTime.DayShift);
 
-        // The TV dates its guide a day ahead (seen live): it is really the 24th.
-        var shifted = LgTvProgramGuide.PickCurrent(programs, new DateTimeOffset(2026, 11, 24, 16, 47, 0, Cet));
-        Assert.Equal(1, shifted.DayShift);
-        Assert.Equal("Min familie og andre dyr III (6:8)", shifted.Current?.Name);
-        Assert.Equal(new DateTimeOffset(2026, 11, 24, 16, 25, 0, Cet), shifted.Current?.Start);
-        Assert.Equal(new DateTimeOffset(2026, 11, 24, 17, 15, 0, Cet), shifted.Next?.Start);
+        // The TV gave the 25th's guide on the 24th (seen live: the next day's schedule, so a daily series at the same
+        // hour looked right, while a film was on). Another day's program is not shown as today's.
+        var otherDay = LgTvProgramGuide.PickCurrent(programs, new DateTimeOffset(2026, 11, 24, 16, 47, 0, Cet));
+        Assert.Null(otherDay.Current);
+        Assert.Null(otherDay.Next);
 
         // Outside the guide: nothing.
         var none = LgTvProgramGuide.PickCurrent(programs, new DateTimeOffset(2026, 11, 25, 22, 0, 0, Cet));
         Assert.Null(none.Current);
         Assert.Null(none.Next);
+    }
+
+    [Fact]
+    public void The_program_on_air_wins_and_the_next_must_follow_it()
+    {
+        var tomorrow = LgTvProgramGuide.Parse(JsonDocument.Parse(GuideJson).RootElement); // the 25th
+        var onAir = LgTvProgramGuide.ParseCurrent(JsonDocument.Parse("""
+            { "returnValue": true, "channelId": "3_18_1_1_2190_101_65024", "programName": "Alene hjemme",
+              "startTime": "2026,11,24,14,10,00", "endTime": "2026,11,24,15,50,00",
+              "localStartTime": "2026,11,24,15,10,00", "localEndTime": "2026,11,24,16,50,00" }
+            """).RootElement);
+
+        var pick = LgTvProgramGuide.PickCurrent(tomorrow, new DateTimeOffset(2026, 11, 24, 16, 0, 0, Cet), onAir);
+
+        Assert.Equal("Alene hjemme", pick.Current?.Name);
+        Assert.Equal(new DateTimeOffset(2026, 11, 24, 15, 10, 0, Cet), pick.Current?.Start);
+        Assert.Null(pick.Next); // the guide holds the 25th: nothing follows today's film there
+
+        // A reply with the program in a "program" object reads the same; one without times reads as nothing.
+        Assert.Equal("Alene hjemme", LgTvProgramGuide.ParseCurrent(JsonDocument.Parse(
+            """{ "program": { "programName": "Alene hjemme", "startTime": "2026,11,24,14,10,00", "endTime": "2026,11,24,15,50,00" } }""").RootElement)?.Name);
+        Assert.Null(LgTvProgramGuide.ParseCurrent(JsonDocument.Parse("""{ "returnValue": true }""").RootElement));
     }
 
     // ---------------------------------------------------------------- logo matching

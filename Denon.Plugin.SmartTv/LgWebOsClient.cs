@@ -207,7 +207,8 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
     private bool _programQueryDue;
     private string _programChannelId = string.Empty;
     private DateTimeOffset _lastProgramQueryUtc = DateTimeOffset.MinValue;
-    private int _loggedGuideDayShift;
+    private int _loggedCurrentProgramShape;
+    private (string ChannelId, LgTvProgram? Program) _onAir;
 
     public event Action<LgTvLiveState>? StateChanged;
 
@@ -1862,7 +1863,34 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
         _programQueryDue = false;
         _lastProgramQueryUtc = now;
         _programChannelId = state.CurrentChannelId;
+        _onAir = (state.CurrentChannelId, null);
+        await TryQueryAsync("ssap://tv/getChannelCurrentProgramInfo", HandleCurrentProgramInfo, ct);
         await TryQueryAsync("ssap://tv/getChannelProgramInfo", HandleProgramInfo, ct);
+    }
+
+    /// <summary>The program on air (DVB EIT present), for the channel it names; the guide may hold another day.</summary>
+    private void HandleCurrentProgramInfo(JsonElement payload)
+    {
+        var channelId = GetStringProp(payload, "channelId");
+        if (string.IsNullOrEmpty(channelId) && payload.TryGetProperty("channel", out var channel))
+        {
+            channelId = GetStringProp(channel, "channelId");
+        }
+
+        var program = LgTvProgramGuide.ParseCurrent(payload);
+        if (program is null && Interlocked.Exchange(ref _loggedCurrentProgramShape, 1) == 0)
+        {
+            var keys = payload.ValueKind == JsonValueKind.Object
+                ? string.Join(", ", payload.EnumerateObject().Select(p => p.Name))
+                : payload.ValueKind.ToString();
+            DiagnosticLog?.Invoke($"The TV's current-program reply has no program this plugin reads (fields: {keys}); the guide is used alone.");
+        }
+
+        var current = CurrentState.CurrentChannelId;
+        if (string.IsNullOrEmpty(channelId) || string.Equals(channelId, current, StringComparison.Ordinal))
+        {
+            _onAir = (current, program);
+        }
     }
 
     private void HandleProgramInfo(JsonElement payload)
@@ -1876,11 +1904,8 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
             return;
         }
 
-        var pick = LgTvProgramGuide.PickCurrent(LgTvProgramGuide.Parse(payload), DateTimeOffset.Now);
-        if (pick.DayShift != 0 && Interlocked.Exchange(ref _loggedGuideDayShift, 1) == 0)
-        {
-            DiagnosticLog?.Invoke($"The TV's program guide is dated {Math.Abs(pick.DayShift)} day(s) {(pick.DayShift > 0 ? "ahead" : "behind")}; the times are corrected.");
-        }
+        var onAir = string.Equals(_onAir.ChannelId, state.CurrentChannelId, StringComparison.Ordinal) ? _onAir.Program : null;
+        var pick = LgTvProgramGuide.PickCurrent(LgTvProgramGuide.Parse(payload), DateTimeOffset.Now, onAir);
 
         if (state.CurrentProgram != pick.Current || state.NextProgram != pick.Next)
         {

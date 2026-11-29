@@ -4,14 +4,15 @@ using System.Text.Json;
 namespace Denon.Plugin.SmartTv;
 
 /// <summary>
-/// Reads <c>ssap://tv/getChannelProgramInfo</c>: the current channel's guide (DVB EIT, usually the previous, current
-/// and next few programs). Times come as "yyyy,MM,dd,HH,mm,ss" in UTC (<c>startTime</c>) and TV-local time
-/// (<c>localStartTime</c>).
+/// Reads the TV's program information. <c>ssap://tv/getChannelCurrentProgramInfo</c> names the program on air (DVB EIT
+/// present); <c>ssap://tv/getChannelProgramInfo</c> is the channel's guide, which on some TVs holds another day (seen:
+/// the next day's schedule, so a daily series at the same hour looked right). Times come as "yyyy,MM,dd,HH,mm,ss" in
+/// UTC (<c>startTime</c>) and TV-local time (<c>localStartTime</c>).
 /// </summary>
 public static class LgTvProgramGuide
 {
-    /// <summary>The current and next program, and the whole days the TV's guide was off by (0 when correct).</summary>
-    public sealed record Pick(LgTvProgram? Current, LgTvProgram? Next, int DayShift);
+    /// <summary>The current and next program.</summary>
+    public sealed record Pick(LgTvProgram? Current, LgTvProgram? Next);
 
     /// <summary>
     /// The programs in the reply, sorted by start (UTC instants with the TV's local offset). Programs without a name
@@ -29,30 +30,10 @@ public static class LgTvProgramGuide
 
         foreach (var p in programs.EnumerateArray())
         {
-            var name = Str(p, "programName")?.Trim();
-            if (string.IsNullOrEmpty(name) ||
-                ParseTime(Str(p, "startTime")) is not { } startUtc ||
-                ParseTime(Str(p, "endTime")) is not { } endUtc ||
-                endUtc <= startUtc)
+            if (ParseProgram(p) is { } program)
             {
-                continue;
+                list.Add(program);
             }
-
-            // The TV's offset from UTC, from its local start time (whole minutes, within ±14 h).
-            var offset = TimeSpan.Zero;
-            if (ParseTime(Str(p, "localStartTime")) is { } localStart)
-            {
-                var minutes = Math.Round((localStart - startUtc).TotalMinutes);
-                if (Math.Abs(minutes) <= 14 * 60)
-                {
-                    offset = TimeSpan.FromMinutes(minutes);
-                }
-            }
-
-            list.Add(new LgTvProgram(
-                name,
-                new DateTimeOffset(startUtc + offset, offset),
-                new DateTimeOffset(endUtc + offset, offset)));
         }
 
         list.Sort((a, b) => a.Start.CompareTo(b.Start));
@@ -60,31 +41,65 @@ public static class LgTvProgramGuide
     }
 
     /// <summary>
-    /// The program on air at <paramref name="now"/> and the one after it. Some TVs date their guide a day wrong
-    /// (seen: one day ahead with the right time of day), so when no program covers <paramref name="now"/> the guide is
-    /// tried one day earlier or later; the result is in real time.
+    /// The program on air from <c>getChannelCurrentProgramInfo</c>: the reply itself, or its <c>program</c> object.
+    /// Null without a name or readable times.
     /// </summary>
-    public static Pick PickCurrent(IReadOnlyList<LgTvProgram> programs, DateTimeOffset now)
+    public static LgTvProgram? ParseCurrent(JsonElement payload) =>
+        payload.ValueKind != JsonValueKind.Object ? null
+        : payload.TryGetProperty("program", out var inner) && inner.ValueKind == JsonValueKind.Object ? ParseProgram(inner)
+        : ParseProgram(payload);
+
+    private static LgTvProgram? ParseProgram(JsonElement p)
     {
-        foreach (var shift in (int[])[0, -1, 1])
+        var name = Str(p, "programName")?.Trim();
+        if (string.IsNullOrEmpty(name) ||
+            ParseTime(Str(p, "startTime")) is not { } startUtc ||
+            ParseTime(Str(p, "endTime")) is not { } endUtc ||
+            endUtc <= startUtc)
         {
-            var delta = TimeSpan.FromDays(shift);
-            for (var i = 0; i < programs.Count; i++)
+            return null;
+        }
+
+        // The TV's offset from UTC, from its local start time (whole minutes, within ±14 h).
+        var offset = TimeSpan.Zero;
+        if (ParseTime(Str(p, "localStartTime")) is { } localStart)
+        {
+            var minutes = Math.Round((localStart - startUtc).TotalMinutes);
+            if (Math.Abs(minutes) <= 14 * 60)
             {
-                var p = programs[i];
-                if (p.Start + delta <= now && now < p.End + delta)
-                {
-                    var next = i + 1 < programs.Count ? Shift(programs[i + 1], delta) : null;
-                    return new Pick(Shift(p, delta), next, -shift);
-                }
+                offset = TimeSpan.FromMinutes(minutes);
             }
         }
 
-        return new Pick(null, null, 0);
+        return new LgTvProgram(
+            name,
+            new DateTimeOffset(startUtc + offset, offset),
+            new DateTimeOffset(endUtc + offset, offset));
     }
 
-    private static LgTvProgram Shift(LgTvProgram p, TimeSpan delta) =>
-        delta == TimeSpan.Zero ? p : p with { Start = p.Start + delta, End = p.End + delta };
+    /// <summary>
+    /// The program on air at <paramref name="now"/> and the one after it. <paramref name="onAir"/> (from
+    /// <c>getChannelCurrentProgramInfo</c>) wins when it covers now; otherwise a guide program that covers now. A guide
+    /// for another day gives nothing: no title is better than another day's.
+    /// </summary>
+    public static Pick PickCurrent(IReadOnlyList<LgTvProgram> programs, DateTimeOffset now, LgTvProgram? onAir = null)
+    {
+        var current = onAir is { } a && a.Start <= now && now < a.End
+            ? a
+            : programs.FirstOrDefault(p => p.Start <= now && now < p.End);
+        if (current is null)
+        {
+            return new Pick(null, null);
+        }
+
+        // The next one starts where the current one ends (slack for rounded guide times). A guide for another day has
+        // nothing there, so no "next" either.
+        var next = programs.FirstOrDefault(p =>
+            p.Start > current.Start &&
+            p.Start >= current.End - TimeSpan.FromMinutes(1) &&
+            p.Start <= current.End + TimeSpan.FromMinutes(15));
+        return new Pick(current, next);
+    }
 
     /// <summary>"2026,11,25,13,55,00" as a <see cref="DateTime"/> (kind unspecified), or null.</summary>
     internal static DateTime? ParseTime(string? text)
