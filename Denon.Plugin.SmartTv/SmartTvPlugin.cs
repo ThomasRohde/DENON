@@ -1731,14 +1731,14 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                     return;
                 }
 
+                if (DateTimeOffset.UtcNow >= _arcGuardUntil)
+                {
+                    return; // Only inside the window, also when the settle ends after it.
+                }
+
                 if (_context?.Receiver.CurrentSnapshot is { IsConnected: true, IsPoweredOn: true })
                 {
                     break;
-                }
-
-                if (DateTimeOffset.UtcNow >= _arcGuardUntil)
-                {
-                    return;
                 }
 
                 await Task.Delay(TimeSpan.FromSeconds(1));
