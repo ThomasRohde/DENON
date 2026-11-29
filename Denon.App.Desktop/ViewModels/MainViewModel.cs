@@ -24,9 +24,9 @@ namespace Denon.App.Desktop.ViewModels;
 public sealed partial class MainViewModel : ObservableObject
 {
     // Tokens, not brushes: a theme switch rebuilds the brush from the token (docs/theming.md).
-    private const string OnlineTone = "AccentEmerald";
-    private const string StandbyTone = "AccentAmber";
-    private const string OfflineTone = "AccentCrimson";
+    private const string OnlineTone = "Success";
+    private const string StandbyTone = "Warning";
+    private const string OfflineTone = "Danger";
 
     private readonly ReceiverController _receiverController;
     private readonly AppSettingsStore _settingsStore;
@@ -2292,7 +2292,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         IsRunningHealthCheck = true;
         HealthSummaryText = "Running 5-point receiver health check...";
-        HealthSummaryTone = "AccentCyanBright";
+        HealthSummaryTone = "Info";
 
         var settings = _settingsStore.Current.Receiver;
         var netCheck = DiagnosticChecks[0];

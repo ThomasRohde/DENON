@@ -28,8 +28,8 @@
                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
                             <WrapPanel VerticalAlignment="Center" Margin="{skin:Space 0,0,0,3}">
                                 <TextBlock Text="Streamable HTTP MCP Server &amp; Living-Room Brain" FontSize="{DynamicResource FontSize10}" FontWeight="Bold" VerticalAlignment="Center" />
-                                <Border Background="{DynamicResource AccentEmeraldSubtleBgDeepBrush}" BorderBrush="{DynamicResource AccentEmeraldBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 8,2}" Margin="{skin:Space 10,0,0,0}" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding McpStatusBadgeText}" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource AccentEmeraldBrush}" />
+                                <Border Background="{DynamicResource SuccessBgDeepBrush}" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 8,2}" Margin="{skin:Space 10,0,0,0}" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding McpStatusBadgeText}" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" />
                                 </Border>
                             </WrapPanel>
                             <TextBlock Text="{Binding McpToolsSummaryText}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
@@ -53,7 +53,7 @@
                         <Border Grid.Column="0" Background="{DynamicResource SidebarBgBrush}" BorderBrush="{DynamicResource Ink11Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius03}" Padding="{skin:Space 10,7}">
                             <StackPanel>
                                 <TextBlock Text="STREAMABLE HTTP ENDPOINT (MCP 2026-07-28)" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
-                                <TextBlock Text="{Binding McpEndpointText}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize06}" Foreground="{DynamicResource AccentCyanBrightBrush}" Margin="{skin:Space 0,2,0,0}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding McpEndpointText}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize06}" Foreground="{DynamicResource AccentBrightBrush}" Margin="{skin:Space 0,2,0,0}" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </Border>
 
@@ -77,7 +77,7 @@
                         </Border>
                     </Grid>
 
-                    <TextBlock Text="{Binding McpStatusMessage}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentCyanBrightBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding McpStatusMessage}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentBrightBrush}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
@@ -119,7 +119,7 @@
                                 <StackPanel Grid.Column="2">
                                     <DockPanel Margin="{skin:Space 0,0,0,4}">
                                         <TextBlock Text="HARD MAX SAFE VOLUME CEILING" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
-                                        <TextBlock Text="{Binding McpMaxSafeVolumeLabel}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize04}" FontWeight="Bold" Foreground="{DynamicResource AccentAmberBrush}" HorizontalAlignment="Right" />
+                                        <TextBlock Text="{Binding McpMaxSafeVolumeLabel}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize04}" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}" HorizontalAlignment="Right" />
                                     </DockPanel>
                                     <Slider Minimum="20" Maximum="95" Value="{Binding McpMaxSafeVolume, Mode=TwoWay}" ToolTip="AI agents can never raise Denon AVR volume above this hard safety limit" />
                                 </StackPanel>
@@ -132,9 +132,9 @@
                                         <Style TargetType="Button" BasedOn="{StaticResource TierPillBtn}">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding McpPermissionTierName}" Value="Observer">
-                                                    <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
-                                                    <Setter Property="Foreground" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                                    <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentBrightBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -145,9 +145,9 @@
                                         <Style TargetType="Button" BasedOn="{StaticResource TierPillBtn}">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding McpPermissionTierName}" Value="SafeControl">
-                                                    <Setter Property="Background" Value="{DynamicResource AccentAmberSubtleBgBrush}" />
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
-                                                    <Setter Property="Foreground" Value="{DynamicResource AccentAmberTextBrush}" />
+                                                    <Setter Property="Background" Value="{DynamicResource WarningBgBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource WarningBorderBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -158,9 +158,9 @@
                                         <Style TargetType="Button" BasedOn="{StaticResource TierPillBtn}">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding McpPermissionTierName}" Value="FullOrchestration">
-                                                    <Setter Property="Background" Value="{DynamicResource AccentEmeraldSubtleBgBrush}" />
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentEmeraldBrush}" />
-                                                    <Setter Property="Foreground" Value="{DynamicResource AccentEmeraldTextBrush}" />
+                                                    <Setter Property="Background" Value="{DynamicResource SuccessBgBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -197,7 +197,7 @@
                             </DockPanel>
                             <TextBlock Text="A tool that is off is not listed, and a call to it is refused. Save &amp; Apply to use the change."
                                        FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,0,0,4}" />
-                            <TextBlock Text="{Binding McpToolAccessSummary}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource AccentAmberTextBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,0,0,8}" />
+                            <TextBlock Text="{Binding McpToolAccessSummary}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource WarningTextBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,0,0,8}" />
 
                             <TextBlock Text="PLUGINS" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="{skin:Space 0,0,0,4}"
                                        Visibility="{Binding HasMcpPluginSwitches, Converter={StaticResource BoolToVis}}" />
@@ -251,7 +251,7 @@
                                          BorderThickness="0"
                                          FontFamily="{DynamicResource MonoFont}"
                                          FontSize="{DynamicResource FontSize04}"
-                                         Foreground="{DynamicResource AccentBlueTextBrush}"
+                                         Foreground="{DynamicResource InfoTextBrush}"
                                          TextWrapping="Wrap"
                                          Padding="0" />
                             </Border>
@@ -271,7 +271,7 @@
                             </DockPanel>
 
                             <!-- Healthy empty state -->
-                            <Border Background="{DynamicResource AccentEmeraldSubtleBgDeepBrush}" BorderBrush="{DynamicResource AccentEmeraldBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius04}" Padding="{skin:Space 12,10}">
+                            <Border Background="{DynamicResource SuccessBgDeepBrush}" BorderBrush="{DynamicResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius04}" Padding="{skin:Space 12,10}">
                                 <Border.Style>
                                     <Style TargetType="Border">
                                         <Setter Property="Visibility" Value="Collapsed" />
@@ -284,7 +284,7 @@
                                 </Border.Style>
                                 <TextBlock Text="✓ All connected devices (Denon AVR, Hue, LG webOS TV, Audio Routing) look healthy with zero mismatches."
                                            FontSize="{DynamicResource FontSize06}"
-                                           Foreground="{DynamicResource AccentEmeraldTextBrush}"
+                                           Foreground="{DynamicResource SuccessTextBrush}"
                                            TextWrapping="Wrap" />
                             </Border>
 
@@ -359,7 +359,7 @@
                                 </Grid>
                             </Border>
 
-                            <Border Background="{DynamicResource Ink05Brush}" BorderBrush="{DynamicResource AccentBlueSubtleBgBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius04}" Padding="{skin:Space 12,9}">
+                            <Border Background="{DynamicResource Ink05Brush}" BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius04}" Padding="{skin:Space 12,9}">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -367,8 +367,8 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                        <TextBlock Text="LEARNED LOCAL PREFERENCES (100% ON-DEVICE)" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrightBrush}" />
-                                        <TextBlock Text="{Binding LearnedHabitsSummary}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentBlueTextSoftBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,3,0,0}" />
+                                        <TextBlock Text="LEARNED LOCAL PREFERENCES (100% ON-DEVICE)" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}" />
+                                        <TextBlock Text="{Binding LearnedHabitsSummary}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource InfoTextSoftBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,3,0,0}" />
                                     </StackPanel>
                                     <Button Grid.Column="2"
                                             Content="Open Insights ↗"
@@ -421,9 +421,9 @@
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock Grid.Column="0" Text="{Binding TimeLabel}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding Method}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize03}" FontWeight="SemiBold" Foreground="{DynamicResource AccentCyanBrightBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Method}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize03}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrightBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Grid.Column="2" Text="{Binding Detail}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="{skin:Space 6,0}" />
-                                                    <TextBlock Grid.Column="3" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize02}" Foreground="{DynamicResource AccentEmeraldBrush}" VerticalAlignment="Center">
+                                                    <TextBlock Grid.Column="3" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize02}" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center">
                                                         <Run Text="{Binding Outcome, Mode=OneWay}" />
                                                         <Run Text=" (" />
                                                         <Run Text="{Binding DurationMs, Mode=OneWay}" />

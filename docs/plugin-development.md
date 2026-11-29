@@ -330,6 +330,10 @@ A plugin page follows the app's theme and skin with the SDK's WPF helpers (see [
 - `HostBrushes`, `HostStyles` and `HostTypography` hold the names of the host's theme and skin keys. A test in the
   app checks that they match the host's theme files, so a name that compiles is a key that exists. The methods
   also take a plain string.
+- For a state (on, connected, a warning, an error, the accent), use the state aliases (SDK 2.5): `Success`,
+  `Warning`, `Danger`, `Info` and `Accent`, with their `Text`, `Bg` and `Border` variants (`SuccessText`,
+  `DangerBg`, `InfoBorder` …). A theme can recolor a state through them. The hue families (`AccentEmerald…`) stay
+  for colors that are not a state.
 
 Rules for a page built in code:
 

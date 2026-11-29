@@ -127,6 +127,35 @@ change in memory until the user's next explicit save. On a screen smaller than t
 - `Overlay*` colors are highlights and scrims with alpha. `OverlayHighlight*` is white on dark palettes and may
   be dark on light ones.
 
+## State aliases
+
+Views and code color a state through an alias, never through the hue family behind it, so a theme can recolor a
+state (for example a color-blind theme) without touching the hues or the views:
+
+| Alias | For | Hue in Dark and Light |
+|---|---|---|
+| `Success` | on, connected, passed, saved | emerald |
+| `Warning` | needs attention, standby, unsaved changes | amber |
+| `Danger` | errors, failed, offline, destructive actions | crimson |
+| `Info` | neutral news, running checks, info badges | cyan (the color), blue (text and badge border) |
+| `Accent` | selection, focus, primary buttons, links | cyan and sky |
+
+Each has the variants the app uses: every state has `X`, `XText`, `XBg` and `XBorder`; some add `XBright`,
+`XDeep`, `XBgDeep`, `XBgStrong` (Warning, Danger), `XTextSoft` (Info), and the accent `AccentVivid`, `AccentMid`,
+`AccentDim`, `AccentBorderStrong`, `AccentGlow` and `AccentInk` (text on an accent fill).
+
+- Every palette defines every alias as a color: `<Color x:Key="SuccessColor">#10B981</Color> <!-- AccentEmerald -->`.
+  The comment names the hue the alias stands for, and a test keeps the alias at that hue's color, so editing a hue
+  moves its states along. To recolor a state, give the alias another color and drop or change the comment.
+  (A `StaticResource` alias does not work: in a compiled palette it reads back as null.)
+- `Brushes.xaml` has a brush per alias (`SuccessBrush` …) and builds `AccentGradient` and `VolumeTrackGradient`
+  from the aliases. Code asks for the token: `ThemeResources.Brush("Success")`.
+- A skin sets no colors, so every theme and skin pair gives every alias the theme's color.
+- A hue that is not a state stays on its hue key: YouTube's red badges, the receiver-display amber of the sound
+  mode and codec badges, the spectrum's source colors. The test `ThemeAliasTests` fails on any other use of a hue
+  that has an alias, in XAML and in code; a new use that is not a state goes in its `NotStates` list with a reason.
+- Plugins get the alias names in `HostBrushes` (Plugin SDK 2.5).
+
 ## Skin contract
 
 - Every skin defines exactly the keys of `Skins/Default.xaml` (test: `SkinTests`).
@@ -174,8 +203,6 @@ hint, file, dark and light meter palettes), and capture all pages with `--skin <
 
 ## Not in scope now (noted for later)
 
-- Semantic state tokens (`Success`/`Warning`/`Danger`/`Info` over the hue families), so a theme can recolor states
-  (for example a color-blind theme).
 - User theme files. If wanted: JSON with color tokens only, validated against the palette contract on import.
   No loose XAML from users: `XamlReader` can create any type, so it can run code.
 - The tray menu (Windows Forms) keeps the Windows font and spacing in every skin.

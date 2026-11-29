@@ -9,10 +9,10 @@ namespace Denon.App.Desktop.ViewModels;
 public sealed class ShortcutItemEditor : ObservableObject
 {
     // Tokens, not brushes: a theme switch rebuilds the brush from the token (docs/theming.md).
-    private const string OkTone = "AccentEmerald";
-    private const string ConflictTone = "AccentCrimson";
-    private const string WarningTone = "AccentAmber";
-    private const string RecordingTone = "AccentCyan";
+    private const string OkTone = "Success";
+    private const string ConflictTone = "Danger";
+    private const string WarningTone = "Warning";
+    private const string RecordingTone = "Accent";
     private const string MutedTone = "TextFaint";
 
     private string _gesture = string.Empty;

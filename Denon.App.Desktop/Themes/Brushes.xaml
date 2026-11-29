@@ -93,6 +93,47 @@
     <SolidColorBrush po:Freeze="True" x:Key="AccentAmberBgBrush" Color="{StaticResource AccentAmberBgColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="AccentCrimsonBrightBrush" Color="{StaticResource AccentCrimsonBrightColor}" />
 
+    <!-- State aliases (Palettes/*.xaml): views use these for states and the accent. -->
+    <SolidColorBrush po:Freeze="True" x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="AccentVividBrush" Color="{StaticResource AccentVividColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="AccentBrightBrush" Color="{StaticResource AccentBrightColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="AccentMidBrush" Color="{StaticResource AccentMidColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="AccentDeepBrush" Color="{StaticResource AccentDeepColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="AccentTextBrush" Color="{StaticResource AccentTextColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="AccentDimBrush" Color="{StaticResource AccentDimColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="AccentBgBrush" Color="{StaticResource AccentBgColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="AccentBgDeepBrush" Color="{StaticResource AccentBgDeepColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="AccentBorderBrush" Color="{StaticResource AccentBorderColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="AccentBorderStrongBrush" Color="{StaticResource AccentBorderStrongColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="AccentGlowBrush" Color="{StaticResource AccentGlowColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="AccentInkBrush" Color="{StaticResource AccentInkColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="SuccessBrightBrush" Color="{StaticResource SuccessBrightColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="SuccessTextBrush" Color="{StaticResource SuccessTextColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="SuccessBgBrush" Color="{StaticResource SuccessBgColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="SuccessBgDeepBrush" Color="{StaticResource SuccessBgDeepColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="SuccessBorderBrush" Color="{StaticResource SuccessBorderColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="WarningBrightBrush" Color="{StaticResource WarningBrightColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="WarningTextBrush" Color="{StaticResource WarningTextColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="WarningBgBrush" Color="{StaticResource WarningBgColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="WarningBgDeepBrush" Color="{StaticResource WarningBgDeepColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="WarningBgStrongBrush" Color="{StaticResource WarningBgStrongColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="WarningBorderBrush" Color="{StaticResource WarningBorderColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="DangerBrightBrush" Color="{StaticResource DangerBrightColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="DangerDeepBrush" Color="{StaticResource DangerDeepColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="DangerTextBrush" Color="{StaticResource DangerTextColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="DangerBgBrush" Color="{StaticResource DangerBgColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="DangerBgDeepBrush" Color="{StaticResource DangerBgDeepColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="DangerBgStrongBrush" Color="{StaticResource DangerBgStrongColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="DangerBorderBrush" Color="{StaticResource DangerBorderColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="InfoBrush" Color="{StaticResource InfoColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="InfoBgBrush" Color="{StaticResource InfoBgColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="InfoTextBrush" Color="{StaticResource InfoTextColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="InfoTextSoftBrush" Color="{StaticResource InfoTextSoftColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="InfoBorderBrush" Color="{StaticResource InfoBorderColor}" />
+
     <!-- Role names for ramp steps (used across the app before the ramp existed). -->
     <SolidColorBrush po:Freeze="True" x:Key="OledBgBrush" Color="{StaticResource Ink00Color}" />
     <SolidColorBrush po:Freeze="True" x:Key="ChassisBgBrush" Color="{StaticResource Ink01Color}" />
@@ -111,9 +152,9 @@
         <GradientStop Color="{StaticResource TextOnAccentColor}" Offset="1" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush po:Freeze="True" x:Key="CyanAccentGradient" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="{StaticResource AccentSkyDeepColor}" Offset="0" />
-        <GradientStop Color="{StaticResource AccentCyanColor}" Offset="1" />
+    <LinearGradientBrush po:Freeze="True" x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="{StaticResource AccentDeepColor}" Offset="0" />
+        <GradientStop Color="{StaticResource AccentColor}" Offset="1" />
     </LinearGradientBrush>
 
     <!-- Meter panels (VU and spectrum): the panel behind the drawn meters, its top bevel, and the screen glass. -->
@@ -135,10 +176,10 @@
     </LinearGradientBrush>
 
     <LinearGradientBrush po:Freeze="True" x:Key="VolumeTrackGradient" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="{StaticResource AccentSkyColor}" Offset="0" />
-        <GradientStop Color="{StaticResource AccentCyanVividColor}" Offset="0.72" />
-        <GradientStop Color="{StaticResource AccentAmberColor}" Offset="0.92" />
-        <GradientStop Color="{StaticResource AccentCrimsonColor}" Offset="1" />
+        <GradientStop Color="{StaticResource AccentMidColor}" Offset="0" />
+        <GradientStop Color="{StaticResource AccentVividColor}" Offset="0.72" />
+        <GradientStop Color="{StaticResource WarningColor}" Offset="0.92" />
+        <GradientStop Color="{StaticResource DangerColor}" Offset="1" />
     </LinearGradientBrush>
 
 </ResourceDictionary>

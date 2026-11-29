@@ -100,7 +100,7 @@
                                             HorizontalContentAlignment="Left"
                                             Margin="{skin:Space 0,0,0,6}">
                                         <StackPanel>
-                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
+                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
                                             <TextBlock FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextSecondaryBrush}">
                                                 <Run Text="{Binding Model, Mode=OneWay}" />
                                                 <Run Text=" • " />
@@ -402,10 +402,10 @@
                                Margin="{skin:Space 0,0,0,8}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HasShortcutCollisions}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentCrimsonBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
                                         <Setter Property="FontWeight" Value="SemiBold" />
                                     </DataTrigger>
                                 </Style.Triggers>
@@ -428,16 +428,16 @@
                                                 <Setter Property="BorderBrush" Value="{DynamicResource ControlHoverBrush}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsRecording}" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgDeepBrush}" />
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
+                                                        <Setter Property="Background" Value="{DynamicResource AccentBgDeepBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding HasCollision}" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource AccentCrimsonBgDeepBrush}" />
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentCrimsonBrush}" />
+                                                        <Setter Property="Background" Value="{DynamicResource DangerBgDeepBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding IsWarningOnly}" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource AccentAmberSubtleBgBrush}" />
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
+                                                        <Setter Property="Background" Value="{DynamicResource WarningBgBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource WarningBorderBrush}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -458,7 +458,7 @@
                                                             <Setter Property="Background" Value="{DynamicResource Ink08Brush}" />
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsGlobal}" Value="True">
-                                                                    <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
+                                                                    <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
@@ -469,7 +469,7 @@
                                                                 <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
                                                                 <Style.Triggers>
                                                                     <DataTrigger Binding="{Binding IsGlobal}" Value="True">
-                                                                        <Setter Property="Foreground" Value="{DynamicResource AccentCyanBrush}" />
+                                                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                                                                     </DataTrigger>
                                                                 </Style.Triggers>
                                                             </Style>

@@ -32,8 +32,8 @@
                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
                         <WrapPanel VerticalAlignment="Center">
                             <TextBlock Text="Help &amp; Interactive Guide" FontSize="{DynamicResource FontSize11}" FontWeight="Bold" VerticalAlignment="Center" />
-                            <Border Background="{DynamicResource AccentCyanSubtleBgDeepBrush}" BorderBrush="{DynamicResource AccentSkyDeepBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,1.5}" Margin="{skin:Space 10,0,0,0}" VerticalAlignment="Center">
-                                <TextBlock Text="F1 CONTEXT HELP" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrightBrush}" />
+                            <Border Background="{DynamicResource AccentBgDeepBrush}" BorderBrush="{DynamicResource AccentDeepBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,1.5}" Margin="{skin:Space 10,0,0,0}" VerticalAlignment="Center">
+                                <TextBlock Text="F1 CONTEXT HELP" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}" />
                             </Border>
                             <Button Content="{Binding HelpReturnLabel}"
                                     Command="{Binding ReturnFromHelpCommand}"
@@ -79,9 +79,9 @@
                             <Style TargetType="Button" BasedOn="{StaticResource HelpFilterChip}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HelpCategoryFilter}" Value="All">
-                                        <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                        <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrightBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -92,9 +92,9 @@
                             <Style TargetType="Button" BasedOn="{StaticResource HelpFilterChip}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HelpCategoryFilter}" Value="Getting Started">
-                                        <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                        <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrightBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -105,9 +105,9 @@
                             <Style TargetType="Button" BasedOn="{StaticResource HelpFilterChip}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HelpCategoryFilter}" Value="Audio &amp; Media">
-                                        <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                        <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrightBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -118,9 +118,9 @@
                             <Style TargetType="Button" BasedOn="{StaticResource HelpFilterChip}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HelpCategoryFilter}" Value="Scenes &amp; Acoustics">
-                                        <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                        <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrightBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -131,9 +131,9 @@
                             <Style TargetType="Button" BasedOn="{StaticResource HelpFilterChip}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HelpCategoryFilter}" Value="Plugins">
-                                        <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                        <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrightBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -144,9 +144,9 @@
                             <Style TargetType="Button" BasedOn="{StaticResource HelpFilterChip}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HelpCategoryFilter}" Value="Reference">
-                                        <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                        <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrightBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -157,9 +157,9 @@
                             <Style TargetType="Button" BasedOn="{StaticResource HelpFilterChip}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HelpCategoryFilter}" Value="Troubleshooting">
-                                        <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                        <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrightBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -183,8 +183,8 @@
                     </Grid.ColumnDefinitions>
 
                     <TextBlock Grid.Column="0" Text="LIVE SETUP CHECKLIST" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" />
-                    <ProgressBar Grid.Column="2" Height="{skin:Size 7}" Minimum="0" Maximum="100" Value="{Binding SetupChecklistPercent, Mode=OneWay}" Foreground="{DynamicResource AccentEmeraldBrush}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="4" Text="{Binding SetupChecklistProgressText}" FontSize="{DynamicResource FontSize04}" FontWeight="Bold" Foreground="{DynamicResource AccentEmeraldBrush}" VerticalAlignment="Center" />
+                    <ProgressBar Grid.Column="2" Height="{skin:Size 7}" Minimum="0" Maximum="100" Value="{Binding SetupChecklistPercent, Mode=OneWay}" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="4" Text="{Binding SetupChecklistProgressText}" FontSize="{DynamicResource FontSize04}" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
                     <Button Grid.Column="5" Content="{Binding SetupChecklistToggleLabel}" Command="{Binding ToggleSetupChecklistCommand}" Style="{StaticResource SecondaryButton}" Padding="{skin:Space 9,3.5}" FontSize="{DynamicResource FontSize04}" />
                 </Grid>
 
@@ -213,28 +213,28 @@
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                                     <StackPanel Orientation="Horizontal">
-                                                        <Ellipse x:Name="Dot" Width="{skin:Size 7}" Height="{skin:Size 7}" Fill="{DynamicResource AccentAmberBrush}" Margin="{skin:Space 0,0,7,0}" VerticalAlignment="Center" />
+                                                        <Ellipse x:Name="Dot" Width="{skin:Size 7}" Height="{skin:Size 7}" Fill="{DynamicResource WarningBrush}" Margin="{skin:Space 0,0,7,0}" VerticalAlignment="Center" />
                                                         <TextBlock Text="{Binding Title}" FontSize="{DynamicResource FontSize06}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
                                                     <TextBlock Text="{Binding StatusSummary}" FontSize="{DynamicResource FontSize02}" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" Margin="{skin:Space 14,2,0,0}" />
                                                 </StackPanel>
-                                                <Border x:Name="Pill" Grid.Column="1" Background="{DynamicResource AccentAmberSubtleBgDeepBrush}" BorderBrush="{DynamicResource AccentAmberBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,2}" Margin="{skin:Space 8,0,0,0}" VerticalAlignment="Center">
-                                                    <TextBlock x:Name="PillTxt" Text="{Binding ActionLabel}" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource AccentAmberTextBrush}" />
+                                                <Border x:Name="Pill" Grid.Column="1" Background="{DynamicResource WarningBgDeepBrush}" BorderBrush="{DynamicResource WarningBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,2}" Margin="{skin:Space 8,0,0,0}" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="PillTxt" Text="{Binding ActionLabel}" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource WarningTextBrush}" />
                                                 </Border>
                                             </Grid>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <DataTrigger Binding="{Binding IsComplete}" Value="True">
-                                                <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource AccentEmeraldBrush}" />
-                                                <Setter TargetName="ChkBd" Property="BorderBrush" Value="{DynamicResource AccentEmeraldBorderBrush}" />
-                                                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentEmeraldSubtleBgBrush}" />
-                                                <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource AccentEmeraldBrush}" />
+                                                <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                                <Setter TargetName="ChkBd" Property="BorderBrush" Value="{DynamicResource SuccessBorderBrush}" />
+                                                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource SuccessBgBrush}" />
+                                                <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
                                                 <Setter TargetName="PillTxt" Property="Text" Value="✓ READY" />
-                                                <Setter TargetName="PillTxt" Property="Foreground" Value="{DynamicResource AccentEmeraldTextBrush}" />
+                                                <Setter TargetName="PillTxt" Property="Foreground" Value="{DynamicResource SuccessTextBrush}" />
                                             </DataTrigger>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="ChkBd" Property="Background" Value="{DynamicResource ControlBgBrush}" />
-                                                <Setter TargetName="ChkBd" Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
+                                                <Setter TargetName="ChkBd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -296,7 +296,7 @@
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                                         <Setter Property="Background" Value="{DynamicResource Ink08Brush}" />
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -362,7 +362,7 @@
                                 <TextBlock Text="{Binding Category}" FontSize="{DynamicResource FontSize04}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
                             </WrapPanel>
                             <TextBlock Text="{Binding Title}" FontSize="{DynamicResource FontSize12}" FontWeight="Bold" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding Subtitle}" FontSize="{DynamicResource FontSize07}" Foreground="{DynamicResource AccentCyanBrightBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,4,0,10}" />
+                            <TextBlock Text="{Binding Subtitle}" FontSize="{DynamicResource FontSize07}" Foreground="{DynamicResource AccentBrightBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,4,0,10}" />
                             <TextBlock Text="{Binding Overview}" FontSize="{DynamicResource FontSize07}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="20" />
 
                             <!-- 1-Click Quick-Jump Buttons -->
@@ -400,8 +400,8 @@
                                                     <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <Border Grid.Column="0" Width="{skin:Size 30}" Height="{skin:Size 30}" CornerRadius="{DynamicResource Radius03}" Background="{DynamicResource AccentCyanSubtleBgDeepBrush}" BorderBrush="{DynamicResource AccentSkyDeepBrush}" BorderThickness="1" Margin="{skin:Space 0,0,12,0}" VerticalAlignment="Top">
-                                                    <TextBlock Text="{Binding StepNumber}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize05}" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrightBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                <Border Grid.Column="0" Width="{skin:Size 30}" Height="{skin:Size 30}" CornerRadius="{DynamicResource Radius03}" Background="{DynamicResource AccentBgDeepBrush}" BorderBrush="{DynamicResource AccentDeepBrush}" BorderThickness="1" Margin="{skin:Space 0,0,12,0}" VerticalAlignment="Top">
+                                                    <TextBlock Text="{Binding StepNumber}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize05}" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
                                                 <StackPanel Grid.Column="1">
                                                     <TextBlock Text="{Binding Title}" FontSize="{DynamicResource FontSize08}" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -429,8 +429,8 @@
                                                     <ColumnDefinition Width="{skin:Size 120}" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <Border Grid.Column="0" Background="{DynamicResource Ink08Brush}" BorderBrush="{DynamicResource AccentBlueSubtleBgBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 8,2.5}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Keys}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize04}" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrightBrush}" />
+                                                <Border Grid.Column="0" Background="{DynamicResource Ink08Brush}" BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 8,2.5}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Keys}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize04}" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}" />
                                                 </Border>
                                                 <TextBlock Grid.Column="1" Text="{Binding Scope}" FontSize="{DynamicResource FontSize04}" FontWeight="SemiBold" Foreground="{DynamicResource AccentAmberBrush}" VerticalAlignment="Center" />
                                                 <TextBlock Grid.Column="2" Text="{Binding Action}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -470,15 +470,15 @@
                     </Border>
 
                     <!-- Pro Tips Callout -->
-                    <Border Background="{DynamicResource Ink05Brush}" BorderBrush="{DynamicResource AccentCyanBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius06}" Padding="{skin:Space 16,13}" Margin="{skin:Space 0,0,0,12}" Visibility="{Binding HasProTips, Converter={StaticResource BoolToVis}}">
+                    <Border Background="{DynamicResource Ink05Brush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius06}" Padding="{skin:Space 16,13}" Margin="{skin:Space 0,0,0,12}" Visibility="{Binding HasProTips, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
-                            <TextBlock Text="PRO TIPS" FontSize="{DynamicResource FontSize03}" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrightBrush}" Margin="{skin:Space 0,0,0,8}" />
+                            <TextBlock Text="PRO TIPS" FontSize="{DynamicResource FontSize03}" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}" Margin="{skin:Space 0,0,0,8}" />
                             <ItemsControl ItemsSource="{Binding ProTips}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="{skin:Space 0,0,0,6}">
-                                            <TextBlock Text="✦ " Foreground="{DynamicResource AccentCyanBrush}" FontWeight="Bold" Margin="{skin:Space 0,0,6,0}" />
-                                            <TextBlock Text="{Binding}" FontSize="{DynamicResource FontSize06}" Foreground="{DynamicResource AccentBlueTextSoftBrush}" TextWrapping="Wrap" MaxWidth="{skin:Size 760}" />
+                                            <TextBlock Text="✦ " Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" Margin="{skin:Space 0,0,6,0}" />
+                                            <TextBlock Text="{Binding}" FontSize="{DynamicResource FontSize06}" Foreground="{DynamicResource InfoTextSoftBrush}" TextWrapping="Wrap" MaxWidth="{skin:Size 760}" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

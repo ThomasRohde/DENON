@@ -142,7 +142,7 @@
                                HorizontalAlignment="Right"
                                VerticalAlignment="Center"
                                FontSize="{DynamicResource FontSize05}"
-                               Foreground="{DynamicResource AccentCyanBrightBrush}" />
+                               Foreground="{DynamicResource AccentBrightBrush}" />
                 </DockPanel>
             </Border>
         </Grid>
