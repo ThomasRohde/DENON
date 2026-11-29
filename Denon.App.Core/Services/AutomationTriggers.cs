@@ -197,6 +197,47 @@ public static partial class AutomationTriggers
         }
     }
 
+    /// <summary>
+    /// When a sunset or sunrise trigger fires on the local calendar <paramref name="date"/>: the sun time plus the
+    /// node's offset, and the sun time itself. Null when the location is not set or the sun does not rise or set
+    /// that day.
+    /// </summary>
+    public static (DateTimeOffset At, DateTimeOffset Sun)? SunTriggerTime(AutomationNode trigger, LocationSettings location, DateOnly date)
+    {
+        if (!location.IsSet)
+        {
+            return null;
+        }
+
+        var (rise, set) = SunTimes.For(date, location.Latitude!.Value, location.Longitude!.Value);
+        var sun = trigger.Get("event") == "sunrise" ? rise : set;
+        if (sun is not { } time)
+        {
+            return null;
+        }
+
+        var offset = int.TryParse(trigger.Get("offset"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var minutes)
+            ? Math.Clamp(minutes, -240, 240)
+            : 0;
+        return (time.AddMinutes(offset), time);
+    }
+
+    /// <summary>"Sunset 16:02 + 15 min", in local time.</summary>
+    public static string DescribeSun(AutomationNode trigger, DateTimeOffset sun)
+    {
+        var offset = int.TryParse(trigger.Get("offset"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var minutes)
+            ? Math.Clamp(minutes, -240, 240)
+            : 0;
+        var name = trigger.Get("event") == "sunrise" ? "Sunrise" : "Sunset";
+        var shift = offset switch
+        {
+            > 0 => $" + {offset} min",
+            < 0 => $" − {-offset} min",
+            _ => string.Empty,
+        };
+        return $"{name} {sun.ToLocalTime():HH:mm}{shift}";
+    }
+
     /// <summary>"Weekdays", "Weekends", or anything else for every day.</summary>
     public static bool MatchesDays(string? days, DayOfWeek day) =>
         (days?.Trim().ToLowerInvariant()) switch

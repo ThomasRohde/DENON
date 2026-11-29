@@ -64,6 +64,10 @@ public sealed class AutomationEngineService : BackgroundService
     private readonly Dictionary<string, DateOnly> _lastScheduleDayByNode = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AutomationRun> _lastRunResult = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _lastSkipNoticeByTrigger = new(StringComparer.Ordinal);
+    /// <summary>The held triggers (volume stays high, nothing plays, long session); only the tick uses it.</summary>
+    private readonly AutomationHoldTracker _holds = new();
+    /// <summary>Once a day: the last day each node said yes ("graphId/nodeId"), since the app started; under <see cref="_gate"/>.</summary>
+    private readonly Dictionary<string, DateOnly> _oncePerDay = new(StringComparer.Ordinal);
     /// <summary>One ticket per event-started run in the loop window; under <see cref="_gate"/> (runs finish on other threads).</summary>
     private readonly List<LoopTicket> _recentEventRuns = [];
     private readonly Channel<RoomEvent> _pendingEvents = Channel.CreateBounded<RoomEvent>(new BoundedChannelOptions(256)
@@ -299,6 +303,7 @@ public sealed class AutomationEngineService : BackgroundService
         var graphs = EnabledGraphs();
         if (graphs.Count == 0)
         {
+            _holds.Retain(new HashSet<string>());
             return Task.CompletedTask;
         }
 
@@ -369,8 +374,178 @@ public sealed class AutomationEngineService : BackgroundService
             }
         }
 
+        StartSunTriggers(graphs, now, runs, ct);
+        StartHeldTriggers(graphs, now, runs, ct);
         return WhenAllRuns(runs);
     }
+
+    /// <summary>
+    /// Sunset and sunrise: once per day, in the minute of the sun time plus the offset. An offset can move it to the
+    /// next day (sunset 23:50 + 30 min), so yesterday's sun counts too.
+    /// </summary>
+    private void StartSunTriggers(List<AutomationGraph> graphs, DateTimeOffset now, List<Task<AutomationRun>> runs, CancellationToken ct)
+    {
+        var location = _settingsStore.Current.Location;
+        if (!location.IsSet)
+        {
+            return;
+        }
+
+        var today = DateOnly.FromDateTime(now.LocalDateTime);
+        foreach (var graph in graphs)
+        {
+            foreach (var node in graph.Nodes.Where(static n => n.Type == AutomationNodeTypes.TriggerSun))
+            {
+                foreach (var day in new[] { today.AddDays(-1), today })
+                {
+                    if (!AutomationTriggers.MatchesDays(node.Get("days"), day.DayOfWeek) ||
+                        AutomationTriggers.SunTriggerTime(node, location, day) is not { } hit ||
+                        now < hit.At || now >= hit.At + TimeSpan.FromMinutes(1))
+                    {
+                        continue;
+                    }
+
+                    var key = $"{graph.Id}/{node.Id}/sun";
+                    if (_lastScheduleDayByNode.TryGetValue(key, out var lastDay) && lastDay == day)
+                    {
+                        continue;
+                    }
+
+                    _lastScheduleDayByNode[key] = day;
+                    var detail = AutomationTriggers.DescribeSun(node, hit.Sun);
+                    if (!TryMarkRun(graph, node, now, TimeSpan.Zero, out var mark))
+                    {
+                        ReportCooldownSkip(graph, node, now, TimeSpan.Zero, detail);
+                        continue;
+                    }
+
+                    var sunEvent = TickEvent(now, node, ("event", node.Get("event") == "sunrise" ? "sunrise" : "sunset"),
+                        ("sun", hit.Sun.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)));
+                    runs.Add(RunAsync(graph, node, sunEvent, detail, dryRun: false, ct, now, mark));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The triggers that start when a state has held for a while: the volume stays high, nothing plays, a long
+    /// session. Each fires once per stretch (<see cref="AutomationHoldTracker"/>).
+    /// </summary>
+    private void StartHeldTriggers(List<AutomationGraph> graphs, DateTimeOffset now, List<Task<AutomationRun>> runs, CancellationToken ct)
+    {
+        var effects = EffectsOverride ?? _effects;
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        ReceiverFacts? facts = null;
+        ListeningSource? source = null;
+        var sourceRead = false;
+        ListeningSource? Source()
+        {
+            if (!sourceRead)
+            {
+                source = effects.GetCurrentSource();
+                sourceRead = true;
+            }
+
+            return source;
+        }
+
+        foreach (var graph in graphs)
+        {
+            foreach (var node in graph.Nodes.Where(static n => n.Type is AutomationNodeTypes.TriggerVolumeAbove or AutomationNodeTypes.TriggerIdle or AutomationNodeTypes.TriggerLongSession))
+            {
+                facts ??= effects.GetReceiverFacts();
+                if (HeldState(node, facts, Source) is not { } held)
+                {
+                    continue; // Not set up.
+                }
+
+                var key = $"{graph.Id}/{node.Id}/{string.Join("|", node.Config.OrderBy(static kv => kv.Key, StringComparer.Ordinal).Select(static kv => $"{kv.Key}={kv.Value}"))}";
+                keys.Add(key);
+                if (!_holds.Update(key, held.Holds, now, held.Need, held.Grace, out _))
+                {
+                    continue;
+                }
+
+                if (!TryMarkRun(graph, node, now, TimeSpan.Zero, out var mark))
+                {
+                    ReportCooldownSkip(graph, node, now, TimeSpan.Zero, held.Detail);
+                    continue;
+                }
+
+                runs.Add(RunAsync(graph, node, TickEvent(now, node, held.Data), held.Detail, dryRun: false, ct, now, mark));
+            }
+        }
+
+        _holds.Retain(keys);
+    }
+
+    /// <summary>What a held trigger watches now; null when its numbers are not set.</summary>
+    internal static (bool Holds, TimeSpan Need, TimeSpan Grace, string Detail, (string Key, object? Value)[] Data)? HeldState(
+        AutomationNode node, ReceiverFacts facts, Func<ListeningSource?> source)
+    {
+        static int? Whole(AutomationNode node, string key, int min, int max) =>
+            int.TryParse(node.Get(key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? Math.Clamp(value, min, max) : null;
+
+        switch (node.Type)
+        {
+            case AutomationNodeTypes.TriggerVolumeAbove:
+            {
+                if (Whole(node, "level", 0, 98) is not { } level || Whole(node, "seconds", 1, 3600) is not { } seconds)
+                {
+                    return null;
+                }
+
+                var volume = facts.Volume ?? 0;
+                return (facts.IsOn == true && facts.Volume > level, TimeSpan.FromSeconds(seconds), TimeSpan.Zero,
+                    $"Volume {volume:0.#} above {level} for {seconds} s",
+                    [("volume", Math.Round(volume, 1)), ("level", level), ("seconds", seconds)]);
+            }
+
+            case AutomationNodeTypes.TriggerIdle:
+            {
+                if (Whole(node, "minutes", 1, 1440) is not { } minutes)
+                {
+                    return null;
+                }
+
+                // Unknown (no connection yet) is neither idle nor playing: the stretch starts again.
+                var idle = facts.IsOn == false ? node.Get("power") == "any" : facts.IsOn == true && facts.IsPlaying == false;
+                return (idle, TimeSpan.FromMinutes(minutes), TimeSpan.Zero,
+                    $"Nothing played for {minutes} min",
+                    [("minutes", minutes), ("power", facts.IsOn == true ? "on" : "standby")]);
+            }
+
+            case AutomationNodeTypes.TriggerLongSession:
+            {
+                if (Whole(node, "minutes", 1, 1440) is not { } minutes)
+                {
+                    return null;
+                }
+
+                var names = node.Get("source");
+                var kind = node.Get("kind");
+                var filtered = names.Length > 0 || (kind.Length > 0 && kind != "any");
+                var current = filtered || facts.IsOn == true ? source() : null;
+                var playing = facts.IsOn == true && facts.IsPlaying == true &&
+                              (!filtered || AutomationGraphRunner.SourceMatches(current, names, kind));
+                var what = current?.Label ?? "Something";
+                return (playing, TimeSpan.FromMinutes(minutes), SessionGap,
+                    $"{what} has played for {minutes} min",
+                    [("minutes", minutes), ("source", current?.Label), ("kind", current?.Kind)]);
+            }
+
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>A break in a long session shorter than this (a TV that reconnects, a track change) does not end it.</summary>
+    public static readonly TimeSpan SessionGap = TimeSpan.FromMinutes(1);
+
+    /// <summary>The event a tick trigger hands its run: its data is what the run's checks see.</summary>
+    private static RoomEvent TickEvent(DateTimeOffset now, AutomationNode node, params (string Key, object? Value)[] data) =>
+        new(now, EventTelemetryLog.StreamControl, "automation", node.Type, "tick",
+            data.Where(static d => d.Value is not null).ToDictionary(static d => d.Key, static d => d.Value));
 
     private List<AutomationGraph> EnabledGraphs() =>
         (_settingsStore.Current.AutomationGraphs ?? []).Where(static g => g.Enabled).ToList();
@@ -703,6 +878,10 @@ public sealed class AutomationEngineService : BackgroundService
 
         public int GetSafeVolume() => inner.GetSafeVolume();
 
+        public PluginStateFacts? GetPluginState(string pluginId) => inner.GetPluginState(pluginId);
+
+        public bool TryUseOncePerDay(string key, DateOnly day, bool use) => inner.TryUseOncePerDay(key, day, use);
+
         private void Stamp(params string[] domains)
         {
             foreach (var domain in domains)
@@ -721,11 +900,43 @@ public sealed class AutomationEngineService : BackgroundService
         {
             var snapshot = engine._stateStore.Snapshot;
             var status = snapshot.Status;
-            return status is null || !snapshot.IsConnected
-                ? new ReceiverFacts(null, null, null)
-                : new ReceiverFacts(
-                    status is { IsPoweredOn: true, IsMainZoneOn: true }, status.InputSource, status.IsMuted,
-                    HeosPlaying(status), status.VolumeExact > 0.01 ? status.VolumeExact : status.Volume);
+            if (status is null || !snapshot.IsConnected)
+            {
+                return new ReceiverFacts(null, null, null);
+            }
+
+            var on = status is { IsPoweredOn: true, IsMainZoneOn: true };
+            return new ReceiverFacts(
+                on, status.InputSource, status.IsMuted,
+                HeosPlaying(status), status.VolumeExact > 0.01 ? status.VolumeExact : status.Volume,
+                on && ListeningSource.IsPlaying(status, engine._pluginHost.GetPlugins()));
+        }
+
+        public PluginStateFacts? GetPluginState(string pluginId)
+        {
+            var plugin = engine._pluginHost.GetPlugins().FirstOrDefault(p => string.Equals(p.Id, pluginId, StringComparison.OrdinalIgnoreCase));
+            return plugin is null
+                ? null
+                : new PluginStateFacts(plugin.Id, plugin.Name, plugin.IsEnabled && plugin.IsStarted,
+                    plugin.Health.ToString().ToLowerInvariant(), plugin.StatusText, plugin.StatusDetails);
+        }
+
+        public bool TryUseOncePerDay(string key, DateOnly day, bool use)
+        {
+            lock (engine._gate)
+            {
+                if (engine._oncePerDay.TryGetValue(key, out var last) && last >= day)
+                {
+                    return false;
+                }
+
+                if (use)
+                {
+                    engine._oncePerDay[key] = day;
+                }
+
+                return true;
+            }
         }
 
         /// <summary>

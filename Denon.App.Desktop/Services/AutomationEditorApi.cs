@@ -92,6 +92,9 @@ public sealed class AutomationEditorApi
             case ("GET", "catalog"):
                 return (200, BuildCatalog());
 
+            case ("PUT", "location"):
+                return await SetLocationAsync(await ReadBodyAsync(request, ct), ct);
+
             case ("GET", "events"):
             {
                 var limit = Math.Clamp(int.TryParse(request.QueryString["limit"], out var l) ? l : 30, 1, 200);
@@ -162,7 +165,7 @@ public sealed class AutomationEditorApi
         }
 
         graph.Id = id;
-        var problems = AutomationGraphValidator.Validate(graph);
+        var problems = AutomationGraphValidator.Validate(graph, AutomationValidationContext.For(_settingsStore.Current));
         if (problems.Count > 0)
         {
             return (400, new { error = "The automation was not saved.", problems });
@@ -231,7 +234,7 @@ public sealed class AutomationEditorApi
         }
 
         graph.Id = id;
-        var problems = AutomationGraphValidator.Validate(graph);
+        var problems = AutomationGraphValidator.Validate(graph, AutomationValidationContext.For(_settingsStore.Current));
         if (problems.Count > 0)
         {
             return (400, new { error = "Fix the automation before you run it.", problems });
@@ -270,7 +273,70 @@ public sealed class AutomationEditorApi
                 .Select(static p => p.Name),
             webhookBaseUrl = string.IsNullOrWhiteSpace(baseUrl) ? string.Empty : baseUrl.TrimEnd('/') + "/api/hooks/",
             maxSafeVolume = settings.Mcp.MaxSafeVolume,
+            // The Plugin state check: each plugin with its health and the details it reports now.
+            plugins = _pluginHost.GetPlugins().Select(static p => new
+            {
+                id = p.Id,
+                name = p.Name,
+                running = p.IsEnabled && p.IsStarted,
+                health = p.Health.ToString().ToLowerInvariant(),
+                status = p.StatusText,
+                details = p.StatusDetails,
+            }),
+            location = DescribeLocation(settings.Location),
         };
+    }
+
+    /// <summary>The location and today's sun times (local "HH:mm"), or nulls when no location is set.</summary>
+    private static object DescribeLocation(LocationSettings location)
+    {
+        if (!location.IsSet)
+        {
+            return new { latitude = (double?)null, longitude = (double?)null, sunrise = (string?)null, sunset = (string?)null };
+        }
+
+        var (rise, set) = SunTimes.For(DateOnly.FromDateTime(DateTime.Now), location.Latitude!.Value, location.Longitude!.Value);
+        return new
+        {
+            latitude = location.Latitude,
+            longitude = location.Longitude,
+            sunrise = rise?.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            sunset = set?.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+        };
+    }
+
+    /// <summary>
+    /// PUT /api/automations/location { latitude, longitude }: both numbers in range, or both null to clear it.
+    /// Answers with the location and today's sun times.
+    /// </summary>
+    private async Task<(int, object)> SetLocationAsync(string body, CancellationToken ct)
+    {
+        double? latitude, longitude;
+        try
+        {
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+            latitude = ReadNumber(doc.RootElement, "latitude");
+            longitude = ReadNumber(doc.RootElement, "longitude");
+        }
+        catch (Exception ex) when (ex is JsonException or FormatException)
+        {
+            return (400, new { error = $"Send {{ \"latitude\": 55.68, \"longitude\": 12.57 }}: {ex.Message}" });
+        }
+
+        if ((latitude is null) != (longitude is null) || (latitude is not null && !SunTimes.IsValidLocation(latitude, longitude)))
+        {
+            return (400, new { error = "Give both: latitude from -90 to 90 and longitude from -180 to 180 (or neither, to clear it)." });
+        }
+
+        await _settingsStore.UpdateAsync(s => s.Location = new LocationSettings { Latitude = latitude, Longitude = longitude }, ct);
+        return (200, new { location = DescribeLocation(_settingsStore.Current.Location) });
+
+        static double? ReadNumber(JsonElement root, string name) =>
+            !root.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null
+                ? null
+                : value.ValueKind == JsonValueKind.Number
+                    ? value.GetDouble()
+                    : throw new FormatException($"{name} must be a number.");
     }
 
     private static async Task<string> ReadBodyAsync(HttpListenerRequest request, CancellationToken ct)
