@@ -209,6 +209,7 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
     private DateTimeOffset _lastProgramQueryUtc = DateTimeOffset.MinValue;
     private int _loggedCurrentProgramShape;
     private (string ChannelId, LgTvProgram? Program) _onAir;
+    private (string ChannelId, IReadOnlyList<LgTvProgram> Programs) _guide = (string.Empty, []);
 
     public event Action<LgTvLiveState>? StateChanged;
 
@@ -1863,13 +1864,18 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
         _programQueryDue = false;
         _lastProgramQueryUtc = now;
         _programChannelId = state.CurrentChannelId;
-        _onAir = (state.CurrentChannelId, null);
-        await TryQueryAsync("ssap://tv/getChannelCurrentProgramInfo", HandleCurrentProgramInfo, ct);
-        await TryQueryAsync("ssap://tv/getChannelProgramInfo", HandleProgramInfo, ct);
+        var requested = state.CurrentChannelId;
+        _onAir = (requested, null);
+        await TryQueryAsync("ssap://tv/getChannelCurrentProgramInfo", payload => HandleCurrentProgramInfo(payload, requested), ct);
+        await TryQueryAsync("ssap://tv/getChannelProgramInfo", payload => HandleProgramInfo(payload, requested), ct);
     }
 
-    /// <summary>The program on air (DVB EIT present), for the channel it names; the guide may hold another day.</summary>
-    private void HandleCurrentProgramInfo(JsonElement payload)
+    /// <summary>
+    /// The program on air (DVB EIT present) for the channel it was asked for. It is shown at once, so a failed guide
+    /// query after it cannot lose it; the guide only adds "next". A reply for another channel, or an unlabelled one
+    /// after a zap, is dropped.
+    /// </summary>
+    private void HandleCurrentProgramInfo(JsonElement payload, string requested)
     {
         var channelId = GetStringProp(payload, "channelId");
         if (string.IsNullOrEmpty(channelId) && payload.TryGetProperty("channel", out var channel))
@@ -1886,27 +1892,39 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
             DiagnosticLog?.Invoke($"The TV's current-program reply has no program this plugin reads (fields: {keys}); the guide is used alone.");
         }
 
-        var current = CurrentState.CurrentChannelId;
-        if (string.IsNullOrEmpty(channelId) || string.Equals(channelId, current, StringComparison.Ordinal))
+        var state = CurrentState;
+        if (!string.Equals(requested, state.CurrentChannelId, StringComparison.Ordinal) ||
+            (!string.IsNullOrEmpty(channelId) && !string.Equals(channelId, requested, StringComparison.Ordinal)))
         {
-            _onAir = (current, program);
+            return; // Zapped on while we asked, or the reply names another channel.
         }
+
+        _onAir = (requested, program);
+        var guide = string.Equals(_guide.ChannelId, requested, StringComparison.Ordinal) ? _guide.Programs : [];
+        PublishProgram(LgTvProgramGuide.PickCurrent(guide, DateTimeOffset.Now, program));
     }
 
-    private void HandleProgramInfo(JsonElement payload)
+    private void HandleProgramInfo(JsonElement payload, string requested)
     {
         // The guide belongs to the channel it names; the user may have zapped on while we asked.
         var channelId = payload.TryGetProperty("channel", out var channel) ? GetStringProp(channel, "channelId") : string.Empty;
         var state = CurrentState;
-        if (!string.IsNullOrEmpty(channelId) && !string.Equals(channelId, state.CurrentChannelId, StringComparison.Ordinal))
+        if (!string.Equals(requested, state.CurrentChannelId, StringComparison.Ordinal) ||
+            (!string.IsNullOrEmpty(channelId) && !string.Equals(channelId, requested, StringComparison.Ordinal)))
         {
             _programQueryDue = true;
             return;
         }
 
-        var onAir = string.Equals(_onAir.ChannelId, state.CurrentChannelId, StringComparison.Ordinal) ? _onAir.Program : null;
-        var pick = LgTvProgramGuide.PickCurrent(LgTvProgramGuide.Parse(payload), DateTimeOffset.Now, onAir);
+        var programs = LgTvProgramGuide.Parse(payload);
+        _guide = (requested, programs);
+        var onAir = string.Equals(_onAir.ChannelId, requested, StringComparison.Ordinal) ? _onAir.Program : null;
+        PublishProgram(LgTvProgramGuide.PickCurrent(programs, DateTimeOffset.Now, onAir));
+    }
 
+    private void PublishProgram(LgTvProgramGuide.Pick pick)
+    {
+        var state = CurrentState;
         if (state.CurrentProgram != pick.Current || state.NextProgram != pick.Next)
         {
             UpdateState(s => s with { CurrentProgram = pick.Current, NextProgram = pick.Next });
