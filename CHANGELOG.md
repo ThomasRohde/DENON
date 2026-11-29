@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Fixed
+- **TV Power On wakes a TV in "Active Standby"** (Smart TV 2.4.2): with Quick Start+ ("Always Ready") an LG TV keeps
+  its network link in standby and still answers, so Power On said "The TV is already on" and did nothing. On now means
+  connected and out of standby: Power On sends Wake-on-LAN (then HDMI-CEC) until the power state is Active, and turns
+  the screen on when the TV is on in Screen Off. The power state is asked fresh before deciding, a TV on its way down
+  (`processing` "Request Power Off", "Prepare Suspend") counts as standby, and the state is read again on each
+  connection. Live TV on a TV in standby says so instead of doing nothing (it does not wake the TV: automations run
+  it). The plugin card says "Standby … answers on the network". A wake from standby on the same connection (the
+  remote's power button) records `power.changed` and counts as a power-on for "TV on → Live TV"; "turn off with the
+  receiver" skips a TV already in standby.
 - **Questions and notices follow the theme**: Setup check's "Apply recommended settings", Run now on an automation,
   and the automation editor's "Save the automation?" and "Not saved" used the Windows message box. They use the app's
   own dialog now (`AppDialog`): theme and skin colours, type and spacing, buttons that say what they do (Apply, Run now,

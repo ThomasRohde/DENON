@@ -1535,12 +1535,15 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
             var loopCt = _sessionCts.Token;
             _receiveTask = Task.Run(() => ReceiveLoopAsync(ws, loopCt), loopCt);
 
+            // The power state is read again on this connection (hydration); an old "Active Standby" from before
+            // the drop must not stand for it.
             UpdateState(s => s with
             {
                 IsConnected = true,
                 IsDemo = false,
                 TransportLabel = transport,
                 LastError = null,
+                PowerState = "Unknown",
             });
 
             // Fire initial state hydration & live subscriptions on this persistent socket.
@@ -2046,9 +2049,32 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
         }
     }
 
+    /// <summary>Asks the TV for its power state now (a push can be missed). Does nothing when not connected.</summary>
+    public async Task QueryPowerStateAsync(CancellationToken ct = default)
+    {
+        if (_demoMode || _ws is not { State: WebSocketState.Open })
+        {
+            return;
+        }
+
+        await TryQueryAsync("ssap://com.webos.service.tvpower/power/getPowerState", HandlePowerStateUpdate, ct);
+    }
+
+    /// <summary>
+    /// The power state to keep: webOS reports a TV on its way down as <c>state</c> "Active" with <c>processing</c>
+    /// "Request Power Off", "Request Suspend" or "Prepare Suspend"; that counts as the processing step.
+    /// </summary>
+    internal static string? ReadPowerState(string? state, string? processing) =>
+        !string.IsNullOrWhiteSpace(processing) &&
+        (processing.Contains("Power Off", StringComparison.OrdinalIgnoreCase) ||
+         processing.Contains("Suspend", StringComparison.OrdinalIgnoreCase) ||
+         processing.Contains("Standby", StringComparison.OrdinalIgnoreCase))
+            ? processing
+            : state;
+
     private void HandlePowerStateUpdate(JsonElement payload)
     {
-        var state = GetStringProp(payload, "state");
+        var state = ReadPowerState(GetStringProp(payload, "state"), GetStringProp(payload, "processing"));
         if (string.IsNullOrWhiteSpace(state))
         {
             return;
