@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Insights' "Right now" shows what plays elsewhere**: the speakers a plugin drives itself (a HomePod) with what they
+  play, the artist, the app, playing or paused, and the artwork. Any plugin whose status details carry
+  `playbackState` and `title` is listed (the room state's `elsewhere`). The page reads the artwork through
+  `/api/elsewhere-artwork`, which serves only an image file inside that plugin's own data folder.
+
+### Changed
+- **The theme tests cover the external plugins too** (Apple TV, Chromecast, HomePod): a new state use of a hue fails
+  the build, as for the app and the built-in plugins.
+
 ## [2.10.50] - 2026-11-29
 
 ### Changed

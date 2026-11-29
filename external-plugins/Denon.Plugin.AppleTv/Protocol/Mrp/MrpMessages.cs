@@ -9,12 +9,17 @@ internal static class MrpType
     public const int SetArtwork = 5;
     public const int DeviceInfo = 15;
     public const int ClientUpdatesConfig = 16;
+    public const int VolumeControlAvailability = 17;
     public const int GetKeyboardSession = 24;
     public const int PlaybackQueueRequest = 32;
     public const int SetConnectionState = 38;
     public const int GenericMessage = 42;
     public const int SetNowPlayingClient = 46;
     public const int SetNowPlayingPlayer = 47;
+    public const int GetVolume = 49;
+    public const int GetVolumeResult = 50;
+    public const int SetVolume = 51;
+    public const int VolumeDidChange = 52;
     public const int UpdateClient = 55;
     public const int UpdateContentItem = 56;
     public const int UpdatePlayer = 58;
@@ -33,6 +38,11 @@ internal static class MrpExtension
     public const int SetConnectionState = 42;
     public const int SetNowPlayingClient = 50;
     public const int SetNowPlayingPlayer = 51;
+    public const int VolumeControlAvailability = 22;
+    public const int GetVolume = 53;
+    public const int GetVolumeResult = 54;
+    public const int SetVolume = 55;
+    public const int VolumeDidChange = 56;
     public const int UpdateContentItem = 60;
 }
 
@@ -132,4 +142,17 @@ internal static class MrpMessages
             .Bool(13, true)));
 
     public static byte[] Heartbeat(string identifier) => Create(MrpType.GenericMessage, identifier);
+
+    /// <summary>
+    /// SET_VOLUME_MESSAGE (pyatv: messages.set_volume): SetVolumeMessage { volume (1) float 0.0–1.0, outputDeviceUID (2) }.
+    /// No identifier: the device answers with VOLUME_DID_CHANGE_MESSAGE.
+    /// </summary>
+    public static byte[] SetVolume(string outputDeviceUid, double percent) =>
+        Create(MrpType.SetVolume, inner: (MrpExtension.SetVolume, new ProtoWriter()
+            .Float(1, MrpVolume.ToWire(percent))
+            .String(2, outputDeviceUid)));
+
+    /// <summary>GET_VOLUME_MESSAGE: GetVolumeMessage { outputDeviceUID (1) }; the reply is GET_VOLUME_RESULT_MESSAGE { volume (1) }.</summary>
+    public static byte[] GetVolume(string identifier, string outputDeviceUid) =>
+        Create(MrpType.GetVolume, identifier, (MrpExtension.GetVolume, new ProtoWriter().String(1, outputDeviceUid)));
 }

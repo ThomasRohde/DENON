@@ -10,7 +10,7 @@ using Denon.Plugin.Shared.Sessions;
 
 namespace Denon.Plugin.AppleTv;
 
-public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider
+public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider, IPluginActionChecker
 {
     private const string EventStream = "media";
     private const string PairingName = "Denon Desktop";
@@ -985,6 +985,27 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider
                 cts.Dispose();
             }
         });
+    }
+
+    /// <summary>
+    /// Automation dry runs and checks: a "device" that names no known Apple TV (name, id, address, or part of a name, as
+    /// an action finds it) shows before a real run. In memory only: no network.
+    /// </summary>
+    public IReadOnlyList<string> CheckActionParameters(string actionId, IReadOnlyDictionary<string, string> parameters) =>
+        CheckDevice(GetDeviceViews().Select(static v => v.Config).ToList(), Param(parameters, "device"));
+
+    internal static IReadOnlyList<string> CheckDevice(IReadOnlyList<AppleTvDeviceConfig> known, string? key)
+    {
+        if (key is null || known.Count == 0 || known.Any(c =>
+                c.Name.Equals(key, StringComparison.OrdinalIgnoreCase) ||
+                c.Id.Equals(key, StringComparison.OrdinalIgnoreCase) ||
+                c.Host == key ||
+                c.Name.Contains(key, StringComparison.OrdinalIgnoreCase)))
+        {
+            return [];
+        }
+
+        return [$"No Apple TV '{key}'. Known: {string.Join(", ", known.Select(static c => c.Name))}."];
     }
 
     private (AppleTvDeviceClient Client, AppleTvDeviceConfig Config) ResolveDevice(IReadOnlyDictionary<string, string>? parameters)

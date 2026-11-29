@@ -15,7 +15,7 @@ namespace Denon.Plugin.HomePod;
 /// logs listening sessions and can pause the HomePods when the Denon receiver turns on. No pairing PIN: HomePods
 /// accept a transient pairing on each connection, and nothing is stored.
 /// </summary>
-public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
+public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider, IPluginActionChecker
 {
     private const string EventStream = "media";
     private static readonly TimeSpan DiscoveryInterval = TimeSpan.FromMinutes(10);
@@ -188,6 +188,11 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
         new("play-pause", "Play / Pause", "Toggles play and pause on a HomePod.", "Playback") { Parameters = SpeakerOnly, IsDestructive = false },
         new("next", "Next track", "Skips to the next track on a HomePod.", "Playback") { Parameters = SpeakerOnly, IsDestructive = false },
         new("previous", "Previous track", "Goes back to the previous track on a HomePod.", "Playback") { Parameters = SpeakerOnly, IsDestructive = false },
+        new("set-volume", "Set volume", "Sets a HomePod's volume (0–100, its own scale as the Home app shows it).", "Playback")
+        {
+            Parameters = [SpeakerParam, new("level", "integer", "Volume 0–100.", Required: true)],
+            IsDestructive = false,
+        },
     ];
 
     public async Task<PluginActionResult> ExecuteActionAsync(
@@ -224,6 +229,18 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
                     var connected = client ?? throw new InvalidOperationException($"{speaker.Name} is switched off in the plugin.");
                     await CommandAsync(connected, actionId, cancellationToken);
                     return PluginActionResult.Ok($"{speaker.Name}: {actionId} sent.");
+                case "set-volume":
+                {
+                    if (!int.TryParse(parameters?.GetValueOrDefault("level"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var level) ||
+                        level is < 0 or > 100)
+                    {
+                        return PluginActionResult.Fail("Give 'level' as a whole number from 0 to 100.");
+                    }
+
+                    var target = client ?? throw new InvalidOperationException($"{speaker.Name} is switched off in the plugin.");
+                    await target.SetVolumeAsync(level, cancellationToken);
+                    return PluginActionResult.Ok($"{speaker.Name}: volume {level}.");
+                }
                 default:
                     return PluginActionResult.Fail($"Unknown HomePod action '{actionId}'.");
             }
@@ -301,6 +318,18 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
         }
 
         await CommandAsync(client ?? throw new InvalidOperationException("The speaker is switched off in the plugin."), action, ct);
+    }
+
+    /// <summary>The dashboard's Vol − and Vol +: sets the speaker's volume (0–100).</summary>
+    internal async Task SetVolumeAsync(string speakerId, double percent, CancellationToken ct)
+    {
+        HomePodClient? client;
+        lock (_gate)
+        {
+            _clients.TryGetValue(speakerId, out client);
+        }
+
+        await (client ?? throw new InvalidOperationException("The speaker is switched off in the plugin.")).SetVolumeAsync(percent, ct);
     }
 
     internal async Task SetSpeakerEnabledAsync(string speakerId, bool enabled)
@@ -445,6 +474,28 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
         "previous" => client.PreviousAsync(ct),
         _ => throw new ArgumentException($"Unknown command {action}."),
     };
+
+    /// <summary>
+    /// Automation dry runs and checks: a "device" that names no known HomePod or pair (name, id, address or a pair
+    /// member) shows before a real run. In memory only: no network.
+    /// </summary>
+    public IReadOnlyList<string> CheckActionParameters(string actionId, IReadOnlyDictionary<string, string> parameters) =>
+        CheckDevice(GetSpeakerViews().Select(static v => v.Config).ToList(), parameters.GetValueOrDefault("device"));
+
+    internal static IReadOnlyList<string> CheckDevice(IReadOnlyList<HomePodSpeakerConfig> known, string? query)
+    {
+        var key = query?.Trim();
+        if (string.IsNullOrEmpty(key) || known.Count == 0 || known.Any(c =>
+                c.Name.Equals(key, StringComparison.OrdinalIgnoreCase) ||
+                c.Id.Equals(key, StringComparison.OrdinalIgnoreCase) ||
+                c.Host.Equals(key, StringComparison.OrdinalIgnoreCase) ||
+                c.Members.Contains(key, StringComparer.OrdinalIgnoreCase)))
+        {
+            return [];
+        }
+
+        return [$"No HomePod '{key}'. Known: {string.Join(", ", known.Select(static c => c.Name))}."];
+    }
 
     private (HomePodSpeakerConfig Speaker, HomePodClient? Client) ResolveSpeaker(string? query)
     {
@@ -613,6 +664,11 @@ public sealed class HomePodPlugin : IDenonPlugin, IPluginViewProvider
         details["speaker"] = config.Name;
         details["app"] = state.AppName ?? "HomePod";
         details["playbackState"] = state.IsPlaying ? "Playing" : "Paused";
+        if (state.Volume is { } volume)
+        {
+            details["volume"] = Math.Round(volume).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         Add("title", state.NowPlaying.Title);
         Add("artist", state.NowPlaying.Artist);
         Add("album", state.NowPlaying.Album);

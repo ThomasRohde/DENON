@@ -45,6 +45,16 @@ internal sealed class ProtoWriter
 
     public ProtoWriter Message(int field, ProtoWriter message) => Bytes(field, message.ToArray());
 
+    /// <summary>A float (wire type 5, 4 bytes little-endian).</summary>
+    public ProtoWriter Float(int field, float value)
+    {
+        Tag(field, 5);
+        Span<byte> b = stackalloc byte[4];
+        BinaryPrimitives.WriteSingleLittleEndian(b, value);
+        _ms.Write(b);
+        return this;
+    }
+
     public ProtoWriter Double(int field, double value)
     {
         Tag(field, 1);

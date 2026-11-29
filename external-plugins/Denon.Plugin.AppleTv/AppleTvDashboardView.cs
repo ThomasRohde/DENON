@@ -24,9 +24,9 @@ internal sealed class AppleTvDashboardView : UserControl
     private static Brush MutedBrush => HostTheme.Brush("TextMuted");
     private static Brush DimBrush => HostTheme.Brush("TextFaint");
     private static Brush AccentBrush => HostTheme.Brush("TextSoft");
-    private static Brush WarnBrush => HostTheme.Brush("AccentAmber");
-    private static Brush OkBrush => HostTheme.Brush("AccentEmeraldBright");
-    private static Brush ErrorBrush => HostTheme.Brush("AccentCrimsonBright");
+    private static Brush WarnBrush => HostTheme.Brush(HostBrushes.Warning);
+    private static Brush OkBrush => HostTheme.Brush(HostBrushes.SuccessBright);
+    private static Brush ErrorBrush => HostTheme.Brush(HostBrushes.DangerBright);
 
     private static readonly string[] InputCodes = ["", "TV", "BD", "GAME", "MPLAY", "SAT/CBL", "AUX1", "NET"];
     private static readonly string[] SoundModeCodes = ["", "AUTO", "MOVIE", "MUSIC", "STEREO", "DIRECT", "PURE DIRECT", "MCH STEREO"];

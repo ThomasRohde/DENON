@@ -4,6 +4,21 @@ Released separately from Denon Desktop with tags `homepod-vX.Y.Z`.
 
 ## [Unreleased]
 
+Needs Denon Desktop **2.10.49** or later (Plugin SDK 2.6). An older Denon Desktop does not load it and says why.
+
+### Added
+- **Volume.** Each speaker card shows the HomePod's volume (0–100, its own scale as the Home app shows it) and has
+  Vol − and Vol + (5 steps). The `set-volume` action (`device`, `level` 0–100) sets it, and the status details carry
+  `volume`. Over MRP: the plugin asks the volume once after linking (GET_VOLUME) and follows the HomePod's volume
+  changes; a stereo pair is set as one (its cluster id). Changes of other AirPlay speakers are not this one's.
+- **A misspelt device shows in a dry run.** The plugin checks an automation's `device` parameter against the HomePods it
+  knows (name, id or address, or a pair member), so a dry run or the automation check says "No HomePod 'X'. Known: …" instead of a
+  real run failing later. Nothing is checked before the first discovery.
+
+### Changed
+- **State colours.** The card's connection dot and status use the host's state colours (Success, Warning, Danger)
+  instead of fixed hues, so a theme that recolours a state reaches the plugin too. Nothing looks different today.
+
 ## [0.6.0] - 2026-11-29
 
 Needs Denon Desktop **2.10.43** or later (Plugin SDK 2.5). An older Denon Desktop does not load it and says why.

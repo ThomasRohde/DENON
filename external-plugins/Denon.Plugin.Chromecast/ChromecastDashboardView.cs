@@ -23,9 +23,11 @@ internal sealed class ChromecastDashboardView : UserControl
     private static Brush TitleBrush => HostTheme.Brush("TextPrimary");
     private static Brush MutedBrush => HostTheme.Brush("TextMuted");
     private static Brush DimBrush => HostTheme.Brush("TextFaint");
+    // The app name and the "Speaker group" label: receiver-display amber, a look in every state.
     private static Brush AccentBrush => HostTheme.Brush("AccentAmber");
-    private static Brush OkBrush => HostTheme.Brush("AccentEmeraldBright");
-    private static Brush ErrorBrush => HostTheme.Brush("AccentCrimsonBright");
+    private static Brush WarnBrush => HostTheme.Brush(HostBrushes.Warning);
+    private static Brush OkBrush => HostTheme.Brush(HostBrushes.SuccessBright);
+    private static Brush ErrorBrush => HostTheme.Brush(HostBrushes.DangerBright);
 
     private static readonly string[] InputCodes = ["", "TV", "BD", "GAME", "MPLAY", "SAT/CBL", "AUX1", "NET"];
     private static readonly string[] SoundModeCodes = ["", "AUTO", "MOVIE", "MUSIC", "STEREO", "DIRECT", "PURE DIRECT", "MCH STEREO"];
@@ -314,7 +316,7 @@ internal sealed class ChromecastDashboardView : UserControl
             _dot.Fill = state.Connection switch
             {
                 CastConnectionState.Connected => OkBrush,
-                CastConnectionState.Connecting => AccentBrush,
+                CastConnectionState.Connecting => WarnBrush,
                 _ => _config.Enabled ? ErrorBrush : DimBrush,
             };
             _connection.Text = !_config.Enabled

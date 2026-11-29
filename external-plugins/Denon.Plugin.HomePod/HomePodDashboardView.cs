@@ -23,9 +23,9 @@ internal sealed class HomePodDashboardView : UserControl
     private static Brush MutedBrush => HostTheme.Brush("TextMuted");
     private static Brush DimBrush => HostTheme.Brush("TextFaint");
     private static Brush AccentBrush => HostTheme.Brush("TextSoft");
-    private static Brush WarnBrush => HostTheme.Brush("AccentAmber");
-    private static Brush OkBrush => HostTheme.Brush("AccentEmeraldBright");
-    private static Brush ErrorBrush => HostTheme.Brush("AccentCrimsonBright");
+    private static Brush WarnBrush => HostTheme.Brush(HostBrushes.Warning);
+    private static Brush OkBrush => HostTheme.Brush(HostBrushes.SuccessBright);
+    private static Brush ErrorBrush => HostTheme.Brush(HostBrushes.DangerBright);
 
     private readonly HomePodPlugin _plugin;
     private readonly StackPanel _speakerList = new();
@@ -213,7 +213,9 @@ internal sealed class HomePodDashboardView : UserControl
         private readonly TextBlock _app = new() { Foreground = AccentBrush, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) };
         private readonly TextBlock _title = new TextBlock { Foreground = TextBrush, TextTrimming = TextTrimming.CharacterEllipsis }.Token(TextElement.FontSizeProperty, "FontSize10");
         private readonly TextBlock _subtitle = new() { Foreground = MutedBrush, TextTrimming = TextTrimming.CharacterEllipsis };
+        private readonly TextBlock _volume = new() { Foreground = DimBrush, Margin = new Thickness(0, 4, 0, 0) };
         private readonly Button _playPause;
+        private HomePodState? _state;
         private readonly WrapPanel _buttons = new() { Margin = new Thickness(0, 8, 0, 0) };
         private readonly Image _art = new() { Width = 96, Height = 96, Stretch = Stretch.UniformToFill };
         private string? _artPath;
@@ -248,10 +250,13 @@ internal sealed class HomePodDashboardView : UserControl
             info.Children.Add(_app);
             info.Children.Add(_title);
             info.Children.Add(_subtitle);
+            info.Children.Add(_volume);
 
             AddCommand("Previous", "previous");
             _playPause = AddCommand("Play / Pause", "play-pause");
             AddCommand("Next", "next");
+            AddVolume("Vol −", -5);
+            AddVolume("Vol +", +5);
             info.Children.Add(_buttons);
 
             var enabled = new CheckBox
@@ -294,6 +299,24 @@ internal sealed class HomePodDashboardView : UserControl
             return button;
         }
 
+        /// <summary>Five steps quieter or louder on the speaker's own 0–100 scale.</summary>
+        private void AddVolume(string text, int step)
+        {
+            var button = MakeButton(text);
+            button.Click += async (_, _) => await _owner.RunAsync($"{_config.Name}: volume…", async () =>
+            {
+                if (_state?.Volume is not { } now)
+                {
+                    return $"{_config.Name}: the volume is not known yet.";
+                }
+
+                var target = Math.Clamp(Math.Round(now) + step, 0, 100);
+                await _owner._plugin.SetVolumeAsync(_config.Id, target, CancellationToken.None);
+                return $"{_config.Name}: volume {target}.";
+            });
+            _buttons.Children.Add(button);
+        }
+
         /// <summary>Shows the saved artwork of what plays. The file is read and decoded off the UI thread.</summary>
         private async void ShowArtwork(string? path)
         {
@@ -325,6 +348,8 @@ internal sealed class HomePodDashboardView : UserControl
 
         public void Apply(HomePodState state)
         {
+            _state = state;
+            _volume.Text = state.Link == HomePodLink.Connected && state.Volume is { } volume ? $"Volume {Math.Round(volume)}" : "";
             ShowArtwork(state.CurrentArtworkPath);
             _dot.Fill = !_config.Enabled ? DimBrush
                 : state.Link switch

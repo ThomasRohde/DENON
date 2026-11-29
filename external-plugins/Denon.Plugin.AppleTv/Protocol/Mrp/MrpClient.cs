@@ -64,6 +64,52 @@ internal sealed class MrpClient : IAsyncDisposable
     /// <summary>The Apple TV's own DEVICE_INFO reply (name, model, OS build).</summary>
     public ProtoReader? DeviceInfo { get; private set; }
 
+    /// <summary>The device's own output device id, for volume (a stereo pair's cluster id, else the device UID).</summary>
+    public string? OutputDeviceUid => MrpVolume.OwnDeviceUid(DeviceInfo);
+
+    /// <summary>The device's volume, 0–100, as it last said; null until it says.</summary>
+    public double? Volume { get; private set; }
+
+    /// <summary>The device said its volume (0–100).</summary>
+    public event Action<double>? VolumeChanged;
+
+    /// <summary>Asks the device for its volume (GET_VOLUME); null when it does not say.</summary>
+    public async Task<double?> GetVolumeAsync(CancellationToken cancellationToken)
+    {
+        if (OutputDeviceUid is not { } uid)
+        {
+            return null;
+        }
+
+        var reply = await SendAndReceiveAsync(id => MrpMessages.GetVolume(id, uid), cancellationToken, TimeSpan.FromSeconds(3));
+        if (MrpVolume.ReadResult(reply) is { } volume)
+        {
+            SetVolume(volume);
+            return volume;
+        }
+
+        return null;
+    }
+
+    /// <summary>Sets the device's volume (0–100). The device confirms with a volume change, which updates <see cref="Volume"/>.</summary>
+    public Task SetVolumeAsync(double percent, CancellationToken cancellationToken)
+    {
+        var uid = OutputDeviceUid ?? throw new CompanionProtocolException("The device did not say its output device id, so its volume cannot be set.");
+        return _session.DataChannel.SendProtobufAsync(MrpMessages.SetVolume(uid, percent), cancellationToken);
+    }
+
+    private void SetVolume(double volume)
+    {
+        Volume = volume;
+        try
+        {
+            VolumeChanged?.Invoke(volume);
+        }
+        catch
+        {
+        }
+    }
+
     public static async Task<MrpClient> ConnectAsync(
         string host, int airPlayPort, HapCredentials credentials, CompanionIdentity identity, CancellationToken cancellationToken,
         Action<ProtoReader>? onRawMessage = null)
@@ -234,6 +280,19 @@ internal sealed class MrpClient : IAsyncDisposable
         if (message.String(2) is { } identifier && _pending.TryRemove(identifier, out var waiter))
         {
             waiter.TrySetResult(message);
+            return;
+        }
+
+        try
+        {
+            if (MrpVolume.TryReadChange(message, OutputDeviceUid, out var volume))
+            {
+                SetVolume(volume);
+                return;
+            }
+        }
+        catch (FormatException)
+        {
             return;
         }
 

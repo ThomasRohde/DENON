@@ -4,6 +4,18 @@ Released separately from Denon Desktop with tags `chromecast-vX.Y.Z`.
 
 ## [Unreleased]
 
+Needs Denon Desktop **2.10.49** or later (Plugin SDK 2.6). An older Denon Desktop does not load it and says why.
+
+### Added
+- **A misspelt device shows in a dry run.** The plugin checks an automation's `device` parameter against the Cast devices it
+  knows (name, id or address, or "only"), so a dry run or the automation check says "No Cast device 'X'. Known: …" instead of a
+  real run failing later. Nothing is checked before the first discovery.
+
+### Changed
+- **State colours.** The card's connection dot ("connecting" now Warning) use the host's state colours (Success, Warning, Danger)
+  instead of fixed hues, so a theme that recolours a state reaches the plugin too. Nothing looks different today.
+  The app name and the "Speaker group" label keep their amber: a look, not a state.
+
 ## [0.10.0] - 2026-11-29
 
 Needs Denon Desktop **2.10.43** or later (Plugin SDK 2.5). An older Denon Desktop does not load it and says why.
