@@ -144,9 +144,10 @@ state (for example a color-blind theme) without touching the hues or the views:
 | `Info` | neutral news, running checks, info badges | cyan (the color), blue (text and badge border) |
 | `Accent` | selection, focus, primary buttons, links | cyan and sky |
 
-Each has the variants the app uses: every state has `X`, `XText`, `XBg` and `XBorder`; some add `XBright`,
-`XDeep`, `XBgDeep`, `XBgStrong` (Warning, Danger), `XTextSoft` (Info), and the accent `AccentVivid`, `AccentMid`,
-`AccentDim`, `AccentBorderStrong`, `AccentGlow` and `AccentInk` (text on an accent fill).
+Each has the variants the app, the browser pages and the built-in plugins use: every state has `X`, `XText`, `XBg`
+and `XBorder`; some add `XBright`, `XDeep` (Warning, Danger, Accent), `XBgDeep`, `XBgStrong` (Success, Warning,
+Danger, Info), `XTextSoft` (Info), and the accent `AccentVivid`, `AccentMid`, `AccentDim`, `AccentBorderStrong`,
+`AccentGlow` and `AccentInk` (text on an accent fill).
 
 - Every palette defines every alias as a color: `<Color x:Key="SuccessColor">#10B981</Color> <!-- AccentEmerald -->`.
   The comment names the hue the alias stands for, and a test keeps the alias at that hue's color, so editing a hue
@@ -155,10 +156,17 @@ Each has the variants the app uses: every state has `X`, `XText`, `XBg` and `XBo
 - `Brushes.xaml` has a brush per alias (`SuccessBrush` …) and builds `AccentGradient` and `VolumeTrackGradient`
   from the aliases. Code asks for the token: `ThemeResources.Brush("Success")`.
 - A skin sets no colors, so every theme and skin pair gives every alias the theme's color.
+- The browser pages (Insights, the automation editor) get every palette color from `/theme.css` as a CSS variable
+  (`ThemeCss`): an alias is `--success`, `--warning-text`, `--danger-bg`, `--info-bg-strong`, `--accent` …, a hue
+  `--accent-emerald`. A test fails when a page names a state variable that `/theme.css` does not have.
 - A hue that is not a state stays on its hue key: YouTube's red badges, the receiver-display amber of the sound
-  mode and codec badges, the spectrum's source colors. The test `ThemeAliasTests` fails on any other use of a hue
-  that has an alias, in XAML and in code; a new use that is not a state goes in its `NotStates` list with a reason.
-- Plugins get the alias names in `HostBrushes` (Plugin SDK 2.5).
+  mode and codec badges, the spectrum's source colors, the Insights chart series, the editor's trigger and action
+  block colors, the Hue page's lamp-light amber, the Home Assistant page's emerald. The test `ThemeAliasTests` fails
+  on any other use of a hue that has an alias: in the app's XAML and code (`NotStates`), in the built-in plugins
+  (`PluginNotStates`) and in the browser pages' CSS, JS and HTML (`PageNotStates`). A new use that is not a state goes
+  in that list with a reason, and an entry must match the uses that are left.
+- Plugins get the alias names in `HostBrushes` (Plugin SDK 2.5). The external plugins (Apple TV, Chromecast, HomePod)
+  still use the hues; they move with their next release.
 
 ## Skin contract
 

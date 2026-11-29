@@ -201,6 +201,7 @@ Each one needs the real devices, and most change them or play media, so they wai
       Lokal infokanal, Eventkanalen and Kanal Hovedstaden/Tegnsprog have no logo in tv-logos at all.
 
 **Theming**
-- [ ] The browser pages (Insights, the automation editor) and the built-in plugins still color states with the hue
-      variables and keys (`--accent-emerald`, `AccentEmeraldBrush` …). Move them to the state aliases (`--success`,
-      `SuccessBrush` …; docs/theming.md), the plugins with their next release (they need SDK 2.5).
+- [ ] The external plugins (Apple TV, Chromecast, HomePod in `external-plugins/`) still color states with the hue
+      keys (`AccentEmerald`, `AccentCrimsonText` …). Move them to the state aliases (`HostBrushes.Success` …;
+      docs/theming.md) with each plugin's next release (they need SDK 2.5), and add them to the plugin check in
+      `ThemeAliasTests` (`PluginNotStates`).
