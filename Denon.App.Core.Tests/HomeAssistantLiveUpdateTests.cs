@@ -1010,6 +1010,10 @@ public sealed class HomeAssistantLiveUpdateTests
 
         public IPluginWatchHistory WatchHistory { get; } = new NoWatchHistory();
 
+        public void Notify(string title, string message)
+        {
+        }
+
         public IPluginStorage Storage => this;
 
         public IPluginReceiverBridge Receiver => this;

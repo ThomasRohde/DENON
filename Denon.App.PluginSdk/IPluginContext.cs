@@ -136,6 +136,12 @@ public interface IPluginContext
     void ReportStatus(string statusText, PluginHealthState health, IReadOnlyDictionary<string, string>? details);
 
     /// <summary>
+    /// Shows the user a short notification on the PC (the tray balloon), for something they asked to hear about, such
+    /// as a TV reminder (SDK 2.8). Nothing shows while the user has notifications off in Settings. Keep it rare.
+    /// </summary>
+    void Notify(string title, string message);
+
+    /// <summary>
     /// Runs an action of another plugin, as the host does for a Smart Scene step (for example the TV plugin asks the
     /// Cast plugin to wake the TV over HDMI-CEC). Fails, without throwing, when that plugin is missing or disabled,
     /// and for the calling plugin itself. Events the other plugin writes for this change are not "external".

@@ -367,6 +367,10 @@ public partial class App : System.Windows.Application
             _trayIconController = _host.Services.GetRequiredService<TrayIconController>();
             _trayIconController.Initialize(window, ExitApplicationAsync);
 
+            // A plugin's notification (a TV reminder) as the tray balloon; Settings → notifications off shows nothing.
+            _host.Services.GetRequiredService<PluginHostService>().PluginNotified += (_, title, message) =>
+                Dispatcher.InvokeAsync(() => _trayIconController?.ShowBalloon(title, message));
+
             var hotkeyService = _host.Services.GetRequiredService<GlobalHotkeyService>();
             var mainVm = _host.Services.GetRequiredService<MainViewModel>();
             hotkeyService.HotkeyPressed += actionId =>

@@ -111,6 +111,41 @@ public sealed class PluginHostService : IAsyncDisposable
 
     public event Action? PluginsChanged;
 
+    private readonly object _notifySync = new();
+    private readonly List<(string PluginId, string Title, string Message)> _pendingNotifications = [];
+    private Action<string, string, string>? _pluginNotified;
+
+    /// <summary>
+    /// A plugin asked to notify the user (plugin id, title, message); the desktop shows the tray balloon. Notifications
+    /// raised before anyone listens (a reminder due while the app starts) are kept, up to 10, and given to the first
+    /// listener.
+    /// </summary>
+    public event Action<string, string, string>? PluginNotified
+    {
+        add
+        {
+            List<(string PluginId, string Title, string Message)> pending;
+            lock (_notifySync)
+            {
+                _pluginNotified += value;
+                pending = [.. _pendingNotifications];
+                _pendingNotifications.Clear();
+            }
+
+            foreach (var (pluginId, title, message) in pending)
+            {
+                value?.Invoke(pluginId, title, message);
+            }
+        }
+        remove
+        {
+            lock (_notifySync)
+            {
+                _pluginNotified -= value;
+            }
+        }
+    }
+
     public string ExternalPluginsDirectory => AppDataPaths.ExternalPluginsDirectory;
 
     public IReadOnlyList<PluginRecordSnapshot> GetPlugins()
@@ -792,7 +827,8 @@ public sealed class PluginHostService : IAsyncDisposable
                 NotifyPluginsChanged();
             },
             () => IsStoppingAll,
-            (target, action, parameters, ct) => ExecuteActionAsync(target, action, parameters, "plugin", ct));
+            (target, action, parameters, ct) => ExecuteActionAsync(target, action, parameters, "plugin", ct),
+            (title, message) => RaiseNotification(manifest.Id, logger, title, message));
 
         lock (_syncRoot)
         {
@@ -1446,6 +1482,48 @@ public sealed class PluginHostService : IAsyncDisposable
         }
     }
 
+    /// <summary>Logs a plugin's notification and passes it on (trimmed: a title of 64 and a message of 256 characters at most).</summary>
+    internal void RaiseNotification(string pluginId, IPluginLogger logger, string? title, string? message)
+    {
+        var cleanTitle = Trim(title, 64);
+        var cleanMessage = Trim(message, 256);
+        if (cleanTitle.Length == 0 && cleanMessage.Length == 0)
+        {
+            return;
+        }
+
+        logger.Info($"Notification: {cleanTitle}: {cleanMessage}");
+        Action<string, string, string>? handlers;
+        lock (_notifySync)
+        {
+            handlers = _pluginNotified;
+            if (handlers is null)
+            {
+                if (_pendingNotifications.Count < 10)
+                {
+                    _pendingNotifications.Add((pluginId, cleanTitle, cleanMessage));
+                }
+
+                return;
+            }
+        }
+
+        try
+        {
+            handlers(pluginId, cleanTitle, cleanMessage);
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"Notification could not be shown: {ex.Message}");
+        }
+
+        static string Trim(string? text, int max)
+        {
+            var t = (text ?? string.Empty).Trim();
+            return t.Length <= max ? t : t[..(max - 1)] + "…";
+        }
+    }
+
     /// <summary>The origin domain a plugin's actions change: tv for the LG TV, lighting for Hue, else plugin:<id>.</summary>
     public static string MapPluginToDomain(string pluginId) => pluginId.Trim().ToLowerInvariant() switch
     {
@@ -1464,7 +1542,8 @@ public sealed class PluginHostService : IAsyncDisposable
         IPluginWatchHistory watchHistory,
         Action<string, PluginHealthState, IReadOnlyDictionary<string, string>?> reportStatus,
         Func<bool> isAppShuttingDown,
-        Func<string, string, IReadOnlyDictionary<string, string>?, CancellationToken, Task<PluginActionResult>> runPluginAction) : IPluginContext
+        Func<string, string, IReadOnlyDictionary<string, string>?, CancellationToken, Task<PluginActionResult>> runPluginAction,
+        Action<string, string> notify) : IPluginContext
     {
         public string PluginId { get; } = pluginId;
 
@@ -1519,6 +1598,8 @@ public sealed class PluginHostService : IAsyncDisposable
 
         public void ReportStatus(string statusText, PluginHealthState health, IReadOnlyDictionary<string, string>? details) =>
             reportStatus(statusText, health, details);
+
+        public void Notify(string title, string message) => notify(title, message);
 
     }
 }

@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Guide reminders** (Smart TV 2.8.0): a bell on each coming program in the Guide (a click on a Tonight chip does
+  the same). Five minutes before it starts:
+  - a message shows on the TV, only while it is on; it never turns the TV on. Settings → TV GUIDE can turn it off;
+  - the PC shows a notification (the tray balloon; Settings → notifications off shows nothing);
+  - a `tv.reminder` event is written, which automations can start from.
+
+  A bell on a "For you" row reminds you of every episode of that series on its channel. The new Reminders card lists
+  them, with ✕ to remove one. Reminders are kept in the plugin data folder and are told once per airing, also after
+  a restart. New actions, also MCP tools: `tv.remind` (channel, start, series), `tv.reminders` (read-only) and
+  `tv.remind_cancel`.
+- **Plugin SDK 2.8**: `IPluginContext.Notify(title, message)` shows a short notification on the PC.
+
 ## [2.10.59] - 2026-11-29
 
 ### Fixed

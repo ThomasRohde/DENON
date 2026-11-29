@@ -87,6 +87,7 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         _client.Configure(_config.TvIp, _config.ClientKey, _config.DemoMode, _config.LastModelName, _config.LastWebOsVersion);
         _client.StartBackgroundMonitor();
         StartGuideRefresh();
+        StartReminderLoop();
         UpdateHealthStatus();
         return Task.CompletedTask;
     }
@@ -96,6 +97,7 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         _isStarted = false; // EmitTvTelemetryDeltas writes nothing from here: the plugin stopping is not the TV turning off.
         _logoCts?.Cancel();
         StopGuideRefresh();
+        StopReminderLoop();
         await _client.StopBackgroundMonitorAsync();
         _context?.ReportStatus("Stopped", PluginHealthState.Disabled);
     }
@@ -136,6 +138,23 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                 new("day", "string", "Optional day: 0–6 (days from today) or yyyy-MM-dd. Default: today."),
             ],
             IsReadOnly = true,
+            IsDestructive = false,
+        },
+        new("tv.remind", "Remind Me", "Sets a Guide reminder: 5 minutes before the program, a message on the TV (when it is on) and a notification on the PC. Changes nothing on the TV now.", "Guide")
+        {
+            Parameters =
+            [
+                new("channel", "string", "The channel: its number or name as the TV lists it.", Required: true),
+                new("start", "string", "Optional start time of the program (ISO 8601). Default: the next program on the channel."),
+                new("series", "boolean", "Optional: true for every episode of that series on the channel."),
+            ],
+            IsReadOnly = false,
+            IsDestructive = false,
+        },
+        new("tv.reminders", "TV Reminders", "Read-only: the Guide reminders that are set.", "Guide") { Parameters = [], IsReadOnly = true, IsDestructive = false },
+        new("tv.remind_cancel", "Cancel TV Reminder", "Removes a Guide reminder by its id (from TV Reminders).", "Guide")
+        {
+            Parameters = [new("id", "string", "The reminder's id.", Required: true)],
             IsDestructive = false,
         },
         new("tv.watch_channel", "Watch Channel", "Switches the TV to a channel (Live TV first when an app shows). Does not turn the TV on.", "Guide")
@@ -183,6 +202,15 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             {
                 case "tv.whats_on":
                     return WhatsOn(parameters);
+
+                case "tv.remind":
+                    return RemindAction(parameters);
+
+                case "tv.reminders":
+                    return RemindersAction();
+
+                case "tv.remind_cancel":
+                    return CancelReminderAction(parameters);
 
                 case "tv.watch_channel":
                     var wanted = parameters?.GetValueOrDefault("channel")?.Trim();
@@ -655,6 +683,10 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     {
         _channels = channels;
         _scheduleCache?.SetTvChannels(channels);
+        if (_context is { } context)
+        {
+            TvChannelListFile.Save(context.Storage.PluginDataDirectory, channels, context.Logger.Warning);
+        }
         RefreshChannelLogos();
     }
 

@@ -32,6 +32,13 @@ public sealed partial class SmartTvPlugin
             context.Logger.Info,
             context.Logger.Warning);
         _scheduleCache.Updated += OnScheduleUpdated;
+        if (_channels.Count == 0)
+        {
+            // The list the TV sent last time: the Guide and series reminders work while the TV is off.
+            _channels = TvChannelListFile.Load(context.Storage.PluginDataDirectory, context.Logger.Warning);
+        }
+
+        InitializeReminders(context);
         _client.ScheduleLookup = LookupSchedule;
         _guideSourcesKey = null;
         ConfigureGuideSources();

@@ -25,6 +25,9 @@ public sealed partial class SmartTvDashboardViewModel
     private TvGuide _guide = TvGuide.Empty;
     private GuideChannelOption? _selectedGuideChannel;
     private ICommand? _watchChannelCommand;
+    private ICommand? _toggleReminderCommand;
+    private ICommand? _removeReminderCommand;
+    private bool _reminderOnTv = true;
 
     public bool IsGuideTab { get => _selectedTab == SmartTvConfig.GuideTab; set { if (value) SelectTab(SmartTvConfig.GuideTab); } }
 
@@ -68,6 +71,47 @@ public sealed partial class SmartTvDashboardViewModel
     public bool HasHighlights => GuideHighlights.Count > 0;
 
     public bool HasTonight => GuideTonight.Count > 0;
+
+    /// <summary>The reminders that are set, soonest first.</summary>
+    public ObservableCollection<GuideReminderRow> GuideReminders { get; } = [];
+
+    public bool HasReminders => GuideReminders.Count > 0;
+
+    /// <summary>A reminder also shows a message on the TV (Settings → TV GUIDE).</summary>
+    public bool ReminderOnTv
+    {
+        get => _reminderOnTv;
+        set { if (Set(ref _reminderOnTv, value)) TriggerAutoSave(); }
+    }
+
+    /// <summary>Sets or clears the reminder of a program row (a "For you" row: every episode).</summary>
+    public ICommand ToggleReminderCommand => _toggleReminderCommand ??= new AsyncRelayCommand(p =>
+    {
+        if (p is GuideProgramRow { Program: { } program } row)
+        {
+            var set = _plugin.ToggleReminder(row.ChannelName, program, row.SeriesReminder);
+            StatusMessage = set
+                ? row.SeriesReminder
+                    ? $"✓ Reminder set for every {program.Title} on {row.ChannelName}."
+                    : $"✓ Reminder set: {program.Title}, {row.TimeText} on {row.ChannelName}."
+                : $"✓ Reminder removed: {program.Title}.";
+            RefreshGuide();
+        }
+
+        return Task.CompletedTask;
+    });
+
+    /// <summary>Removes a reminder (parameter: its id).</summary>
+    public ICommand RemoveReminderCommand => _removeReminderCommand ??= new AsyncRelayCommand(p =>
+    {
+        if (p is string id && _plugin.Reminders?.Remove(id) == true)
+        {
+            StatusMessage = "✓ Reminder removed.";
+            RefreshGuide();
+        }
+
+        return Task.CompletedTask;
+    });
 
     /// <summary>"Tonight" or "Tonight, Wed 2 Dec" for another day.</summary>
     public string GuideTonightTitle => _guideDay == _guideToday ? "TONIGHT" : $"TONIGHT · {DayLabel(_guideDay).ToUpperInvariant()}";
@@ -210,10 +254,20 @@ public sealed partial class SmartTvDashboardViewModel
                 t.Programs.Select(p => ProgramRow(channel, p, now, withDay: false)).ToList()));
         }
 
+        GuideReminders.Clear();
+        foreach (var r in _plugin.Reminders?.All ?? [])
+        {
+            GuideReminders.Add(new GuideReminderRow(
+                r.Id,
+                r.IsSeries ? "Every episode" : $"{DayLabel(TvScheduleTime.DayOf(r.Start, _plugin.GuideZone))} {Clock(r.Start)}",
+                r.IsSeries ? TvSeriesTitle(r.Title) : r.Title,
+                r.ChannelName));
+        }
+
         GuideHighlights.Clear();
         foreach (var h in guide.Highlights)
         {
-            var row = ProgramRow(h.Channel.Channel, h.Program, now, withDay: true);
+            var row = ProgramRow(h.Channel.Channel, h.Program, now, withDay: true, series: true);
             GuideHighlights.Add(row with { Detail = $"{h.Channel.Channel.Name} · {WatchedText(h.WatchedSeconds)} watched" });
         }
 
@@ -233,6 +287,7 @@ public sealed partial class SmartTvDashboardViewModel
         Raise(nameof(HasOnNow));
         Raise(nameof(HasHighlights));
         Raise(nameof(HasTonight));
+        Raise(nameof(HasReminders));
         Raise(nameof(GuideTonightTitle));
         Raise(nameof(GuideChannelTitle));
     }
@@ -267,7 +322,7 @@ public sealed partial class SmartTvDashboardViewModel
         StatusMessage = result.Success ? $"✓ {result.Message}" : $"⚠ {result.Message}";
     }
 
-    private GuideProgramRow ProgramRow(LgTvChannel channel, TvScheduleProgram p, DateTimeOffset now, bool withDay) =>
+    private GuideProgramRow ProgramRow(LgTvChannel channel, TvScheduleProgram p, DateTimeOffset now, bool withDay, bool series = false) =>
         new(
             channel.Id,
             channel.Name,
@@ -276,7 +331,22 @@ public sealed partial class SmartTvDashboardViewModel
             p.Title,
             Detail(p),
             p.IsOnAir(now),
-            p.End <= now);
+            p.End <= now)
+        {
+            Program = p,
+            SeriesReminder = series,
+            IsReminded = series
+                ? _plugin.Reminders?.Find(channel.Name, p.Start, TvGuideBuilder.SeriesKey(p.Title)) is not null
+                : _plugin.Reminders?.Covers(channel.Name, p) == true,
+            BySeries = !series && _plugin.Reminders?.CoveringReminder(channel.Name, p) is { IsSeries: true },
+        };
+
+    /// <summary>"Kriminalkommissær Barnaby XVI (5)" as "Kriminalkommissær Barnaby XVI": the series, not the episode.</summary>
+    private static string TvSeriesTitle(string title)
+    {
+        var at = title.IndexOf(" (", StringComparison.Ordinal);
+        return at > 0 ? title[..at] : title;
+    }
 
     private string DayLabel(DateOnly date)
     {
@@ -400,6 +470,37 @@ public sealed record GuideProgramRow(
     public bool HasLogo => Logo is not null;
 
     public bool HasDetail => Detail.Length > 0;
+
+    /// <summary>The program itself (for a reminder).</summary>
+    public TvScheduleProgram? Program { get; init; }
+
+    /// <summary>The bell sets a reminder for every episode on the channel ("For you").</summary>
+    public bool SeriesReminder { get; init; }
+
+    public bool IsReminded { get; init; }
+
+    /// <summary>The bell is filled by a reminder for every episode: a click stops that one.</summary>
+    public bool BySeries { get; init; }
+
+    /// <summary>A reminder can be set before the program starts.</summary>
+    public bool CanRemind => Program is not null && !IsOnAir && !IsPast;
+
+    public string ReminderTip => (SeriesReminder || BySeries, IsReminded) switch
+    {
+        (true, true) => "Reminding you of every episode on this channel. Click to stop.",
+        (true, false) => "Remind me of every episode on this channel, 5 minutes before",
+        (false, true) => "Reminder set. Click to remove it.",
+        _ => "Remind me 5 minutes before",
+    };
+
+    /// <summary>The bell's name for Narrator.</summary>
+    public string ReminderName => $"{(IsReminded ? "Remove reminder" : "Remind me")}: {TimeText} {Title}";
+}
+
+/// <summary>A reminder in the Guide's Reminders card.</summary>
+public sealed record GuideReminderRow(string Id, string WhenText, string Title, string ChannelName)
+{
+    public string RemoveName => $"Remove reminder: {Title}";
 }
 
 /// <summary>A top channel's programs tonight.</summary>

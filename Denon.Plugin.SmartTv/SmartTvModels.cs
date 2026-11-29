@@ -75,6 +75,9 @@ public sealed class SmartTvConfig
     /// </summary>
     public bool PublicTvSchedules { get; set; } = true;
 
+    /// <summary>A Guide reminder also shows a message on the TV screen (only while the TV is on).</summary>
+    public bool ReminderOnTv { get; set; } = true;
+
     /// <summary>
     /// An XMLTV schedule (an http(s) address or a file on this PC, plain or .gz) for any country or provider. Its
     /// channels come first; empty uses the built-in sources only.
