@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.43] - 2026-11-29
+
 ### Added
 - **A saved station can have its own logo.** The Stations page has a Logo box per preset (an https address or the
   full path of a PNG, JPEG, GIF or WebP file on this PC) and a "Look up on TuneIn" switch. The own logo wins over
