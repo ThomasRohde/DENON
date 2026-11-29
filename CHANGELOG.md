@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.48] - 2026-11-29
+
 ### Added
 - **Automation receiver commands: sleep timer, Dynamic Volume and Dynamic EQ** (`sleep_timer` minutes 1–120 or off,
   `dynamic_volume` off/light/medium/heavy, `dynamic_eq` on/off), for example "22:30: Dynamic Volume heavy and a
