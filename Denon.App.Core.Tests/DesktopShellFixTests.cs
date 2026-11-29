@@ -36,7 +36,7 @@ public sealed class DesktopShellFixTests
     [Fact]
     public void The_phone_shows_volume_as_the_receivers_number_not_db()
     {
-        var html = RemoteWebUiHtml.PageHtml;
+        var html = RemoteWebUi.PageHtml;
         Assert.DoesNotContain("fmtDb", html);
         Assert.DoesNotContain(" dB", html);
         Assert.Contains("Volume ${v} of", html);

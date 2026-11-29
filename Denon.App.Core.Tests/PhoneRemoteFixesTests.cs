@@ -37,11 +37,13 @@ public sealed class PhoneRemoteFixesTests
     [Fact]
     public void The_page_keeps_the_pairing_code_in_its_address_and_sets_power_explicitly()
     {
-        var html = RemoteWebUiHtml.PageHtml;
+        var html = RemoteWebUi.PageHtml;
         // "Add to Home Screen" saves the address; iOS gives the icon its own storage.
         Assert.Contains("params.set('pair', token)", html);
         Assert.Matches(@"if \(token\)\s*params\.set\('pair', token\)", html); // only a missing token clears it
-        Assert.Contains("post('/api/power', { on: !state.isAwake })", html);
-        Assert.Contains("⏻ Turn off", html);
+        // A tap turns the receiver on; only a press and hold turns it off.
+        Assert.Contains("post('/api/power', { on: true })", html);
+        Assert.Contains("post('/api/power', { on: false })", html);
+        Assert.Contains("Press and hold to turn off", html);
     }
 }

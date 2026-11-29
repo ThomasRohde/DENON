@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<!-- The address holds the pairing code: never send it to the hosts of artwork and thumbnails. -->
+<meta name="referrer" content="no-referrer" />
+<meta name="color-scheme" content="dark light" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1017" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f4f8" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Denon" />
+<meta name="format-detection" content="telephone=no" />
+<!-- The manifest names no start address: the home-screen icon opens the address it was added from, which keeps
+     the pairing code (iOS gives the icon its own storage). -->
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="/icons/icon-180.png" />
+<link rel="icon" type="image/png" href="/icons/icon-192.png" />
+<title>Denon Remote</title>
+<style>
+  :root {
+    --bg: #0b1017; --surface: #141a23; --surface2: #1c2431; --line: #263142; --press: #243044;
+    --text: #eef2f7; --sub: #b9c4d2; --muted: #8a97a9;
+    --accent: #22c3ee; --accent2: #0284c7; --accent-ink: #03161d; --accent-soft: rgba(34,195,238,.14);
+    --good: #22c55e; --warn: #f59e0b; --bad: #f05252; --bad-soft: rgba(240,82,82,.16); --warn-soft: rgba(245,158,11,.14);
+    --shadow: 0 10px 30px rgba(0,0,0,.35);
+    --radius: 18px;
+    --tabbar-h: 3.6rem;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f2f4f8; --surface: #ffffff; --surface2: #edf0f5; --line: #d8dee8; --press: #e2e7ef;
+      --text: #0e1621; --sub: #354152; --muted: #657285;
+      --accent: #0284c7; --accent2: #0369a1; --accent-ink: #ffffff; --accent-soft: rgba(2,132,199,.12);
+      --good: #15803d; --warn: #b45309; --bad: #dc2626; --bad-soft: rgba(220,38,38,.1); --warn-soft: rgba(180,83,9,.1);
+      --shadow: 0 8px 24px rgba(15,23,34,.08);
+    }
+  }
+  /* Dynamic Type: on an iPhone the text follows Settings → Display & Brightness → Text Size. */
+  html { font-size: 17px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  @supports (font: -apple-system-body) { html { font: -apple-system-body; } }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--bg); color: var(--text); }
+  body {
+    margin: 0; min-height: 100vh; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none;
+    padding: calc(env(safe-area-inset-top) + .5rem) calc(env(safe-area-inset-right) + 1rem) calc(env(safe-area-inset-bottom) + var(--tabbar-h) + 1.4rem) calc(env(safe-area-inset-left) + 1rem);
+  }
+  button { font: inherit; color: inherit; }
+  button:disabled { opacity: .45; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Header */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 2.8rem; margin-bottom: .6rem; }
+  .brand { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+  .brand img { width: 2rem; height: 2rem; border-radius: .55rem; flex-shrink: 0; }
+  .brand-name { font-weight: 800; font-size: 1.05rem; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .live { display: inline-flex; align-items: center; gap: .3rem; font-size: .68rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+  .live[data-state="live"] .dot { background: var(--good); box-shadow: 0 0 0 3px rgba(34,197,94,.18); }
+  .live[data-state="poll"] .dot { background: var(--warn); }
+  .live[data-state="offline"] .dot { background: var(--bad); }
+  .head-right { display: flex; align-items: center; gap: .45rem; flex-shrink: 0; }
+  .guest-pill { font-size: .7rem; font-weight: 800; padding: .3rem .6rem; border-radius: 99px; background: var(--warn-soft); color: var(--warn); letter-spacing: .05em; }
+  .power { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; padding: 0 .9rem; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-size: .82rem; font-weight: 700; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+  .power svg { width: 1.05rem; height: 1.05rem; }
+  .power.is-on { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+  .power.is-off { color: var(--sub); }
+  .power .fill { position: absolute; inset: 0; background: var(--bad-soft); transform-origin: left; transform: scaleX(0); pointer-events: none; }
+  .power.holding .fill { transform: scaleX(1); transition: transform .7s linear; }
+  .power > span { position: relative; }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; margin-bottom: .85rem; box-shadow: var(--shadow); }
+  .section-title { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin: 0 0 .7rem; font-size: .74rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .section-title .aside { font-weight: 600; letter-spacing: 0; text-transform: none; font-size: .74rem; }
+  .empty { color: var(--muted); font-size: .85rem; line-height: 1.45; }
+  .hidden { display: none !important; }
+
+  /* Banner */
+  .banner { display: flex; align-items: center; justify-content: space-between; gap: .6rem; border-radius: 14px; padding: .6rem .8rem; margin-bottom: .8rem; font-size: .8rem; line-height: 1.35; background: var(--bad-soft); color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); }
+  .banner.warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2.75rem; padding: 0 1rem; border-radius: 13px; border: 1px solid var(--line); background: var(--surface2); font-size: .9rem; font-weight: 700; cursor: pointer; touch-action: manipulation; transition: transform .08s ease, background .15s; -webkit-user-select: none; user-select: none; }
+  .btn:active, .tile:active, .chip:active, .tbtn:active, .row-btn:active { transform: scale(.96); background: var(--press); }
+  .btn.primary { background: linear-gradient(135deg, var(--accent2), var(--accent)); color: var(--accent-ink); border-color: transparent; }
+  .btn.small { min-height: 2.3rem; padding: 0 .75rem; font-size: .8rem; border-radius: 11px; }
+  .btn.danger { background: var(--bad-soft); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+
+  /* Now playing */
+  .hero { position: relative; overflow: hidden; padding: 1.1rem; }
+  .hero-bg { position: absolute; inset: -30%; width: 160%; height: 160%; object-fit: cover; filter: blur(40px) saturate(1.4); opacity: .35; pointer-events: none; }
+  .hero > *:not(.hero-bg) { position: relative; }
+  .np { display: flex; gap: 1rem; align-items: center; }
+  .art-wrap { width: 6.4rem; height: 6.4rem; flex-shrink: 0; border-radius: 16px; background: var(--surface2); display: grid; place-items: center; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .art-wrap img { width: 100%; height: 100%; object-fit: cover; }
+  .art-wrap svg { width: 2.4rem; height: 2.4rem; color: var(--muted); }
+  .np-meta { min-width: 0; flex: 1; }
+  .badges { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .45rem; }
+  .badge { font-size: .68rem; font-weight: 800; letter-spacing: .03em; padding: .22rem .5rem; border-radius: 7px; background: var(--surface2); color: var(--sub); border: 1px solid var(--line); }
+  .badge.accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  button.badge { cursor: pointer; min-height: 1.7rem; }
+  .np-title { font-size: 1.2rem; font-weight: 800; line-height: 1.22; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .np-sub { margin-top: .2rem; font-size: .85rem; color: var(--sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .transport { display: flex; justify-content: center; align-items: center; gap: 1.1rem; margin-top: 1rem; }
+  .tbtn { width: 3.2rem; height: 3.2rem; border-radius: 50%; border: 1px solid var(--line); background: var(--surface2); display: grid; place-items: center; cursor: pointer; touch-action: manipulation; transition: transform .08s; }
+  .tbtn svg { width: 1.35rem; height: 1.35rem; }
+  .tbtn.play { width: 4.1rem; height: 4.1rem; background: linear-gradient(135deg, var(--accent2), var(--accent)); color: var(--accent-ink); border-color: transparent; }
+  .tbtn.play svg { width: 1.7rem; height: 1.7rem; }
+
+  /* Volume */
+  .vol-top { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+  .vol-read { flex: 1; min-width: 0; touch-action: pan-y; cursor: ew-resize; -webkit-user-select: none; user-select: none; border-radius: 14px; padding: .2rem .4rem; }
+  .vol-read.dragging { background: var(--accent-soft); }
+  .vol-num { font-size: 3.4rem; font-weight: 800; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; color: var(--text); }
+  .vol-num.muted { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 3px; }
+  .vol-cap { font-size: .74rem; color: var(--muted); font-weight: 600; margin-top: .25rem; }
+  .mute { width: 3.6rem; height: 3.6rem; border-radius: 18px; border: 1px solid var(--line); background: var(--surface2); display: grid; place-items: center; cursor: pointer; touch-action: manipulation; flex-shrink: 0; }
+  .mute svg { width: 1.6rem; height: 1.6rem; }
+  .mute.on { background: var(--bad-soft); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+  .slider { -webkit-appearance: none; appearance: none; width: 100%; height: 2.75rem; margin: .8rem 0 .2rem; background: transparent; touch-action: pan-y; }
+  .slider::-webkit-slider-runnable-track { height: .55rem; border-radius: 99px; background: linear-gradient(90deg, var(--accent) 0 var(--fill, 0%), var(--surface2) var(--fill, 0%) 100%); border: 1px solid var(--line); }
+  .slider::-webkit-slider-thumb { -webkit-appearance: none; width: 2rem; height: 2rem; margin-top: -.78rem; border-radius: 50%; background: #fff; border: 1px solid rgba(0,0,0,.12); box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  .slider::-moz-range-track { height: .55rem; border-radius: 99px; background: var(--surface2); }
+  .slider::-moz-range-progress { height: .55rem; border-radius: 99px; background: var(--accent); }
+  .slider::-moz-range-thumb { width: 2rem; height: 2rem; border-radius: 50%; background: #fff; border: none; }
+  .steps { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .steps .btn { min-height: 3.1rem; font-size: 1.25rem; }
+
+  /* Tiles and chips */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr)); gap: .6rem; }
+  .tile { display: flex; align-items: center; gap: .6rem; min-height: 3.6rem; padding: .6rem .75rem; border-radius: 15px; border: 1px solid var(--line); background: var(--surface2); text-align: left; cursor: pointer; touch-action: manipulation; transition: transform .08s; min-width: 0; }
+  .tile .tag { flex-shrink: 0; min-width: 2.1rem; height: 2.1rem; padding: 0 .3rem; border-radius: 10px; display: grid; place-items: center; font-size: .68rem; font-weight: 900; color: #06121a; }
+  .tile .tname { font-size: .88rem; font-weight: 700; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .tile.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .chip { min-height: 2.75rem; padding: 0 .95rem; border-radius: 13px; border: 1px solid var(--line); background: var(--surface2); font-size: .85rem; font-weight: 700; cursor: pointer; touch-action: manipulation; transition: transform .08s; }
+  .chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+  /* TV guide */
+  .days { display: flex; gap: .45rem; overflow-x: auto; padding-bottom: .2rem; margin: 0 -.2rem .8rem; scrollbar-width: none; }
+  .days::-webkit-scrollbar { display: none; }
+  .days .chip { flex-shrink: 0; }
+  .prog { display: flex; align-items: center; gap: .75rem; padding: .75rem 0; border-top: 1px solid var(--line); }
+  .prog:first-child { border-top: none; padding-top: .1rem; }
+  .ch { flex-shrink: 0; width: 2.7rem; height: 2.7rem; border-radius: 12px; background: var(--surface2); border: 1px solid var(--line); display: grid; place-items: center; font-size: .82rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--sub); }
+  .prog-main { flex: 1; min-width: 0; background: none; border: none; padding: 0; text-align: left; cursor: pointer; }
+  .prog-ch { font-size: .72rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prog-title { font-size: .96rem; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .prog-time { font-size: .76rem; color: var(--sub); margin-top: .15rem; }
+  .prog-next { font-size: .74rem; color: var(--muted); margin-top: .15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: .28rem; border-radius: 99px; background: var(--surface2); margin-top: .4rem; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+  .row-btn { flex-shrink: 0; min-height: 2.6rem; padding: 0 .85rem; border-radius: 12px; border: none; background: var(--accent-soft); color: var(--accent); font-size: .82rem; font-weight: 800; cursor: pointer; touch-action: manipulation; transition: transform .08s; }
+  .tonight-ch { font-size: .8rem; font-weight: 800; color: var(--sub); margin: .9rem 0 .35rem; display: flex; justify-content: space-between; align-items: center; }
+  .tonight-ch:first-child { margin-top: 0; }
+  .slot { display: flex; gap: .7rem; padding: .3rem 0; font-size: .88rem; }
+  .slot time { flex-shrink: 0; width: 4.4rem; font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 700; }
+  .slot.now { color: var(--accent); font-weight: 700; }
+  .slot.now time { color: var(--accent); }
+  .guide-src { font-size: .72rem; color: var(--muted); line-height: 1.4; margin-top: .2rem; }
+
+  /* Sheet */
+  .sheet-back { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .sheet-back.open { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 82vh; overflow: auto; background: var(--surface); border-radius: 22px 22px 0 0; border: 1px solid var(--line); padding: .8rem 1rem calc(env(safe-area-inset-bottom) + 1.2rem); transform: translateY(105%); transition: transform .25s ease; }
+  .sheet.open { transform: none; }
+  .grabber { width: 2.4rem; height: .3rem; border-radius: 99px; background: var(--line); margin: 0 auto .8rem; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .6rem; }
+  .sheet-head h2 { margin: 0; font-size: 1.1rem; }
+
+  /* Jukebox */
+  .search { display: flex; gap: .5rem; margin-bottom: .8rem; }
+  .input { flex: 1; min-width: 0; min-height: 2.75rem; border-radius: 13px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); padding: 0 .85rem; font: inherit; font-size: 1rem; }
+  .input:focus { outline: none; border-color: var(--accent); }
+  .track { display: flex; align-items: center; gap: .7rem; padding: .55rem 0; border-top: 1px solid var(--line); }
+  .track:first-child { border-top: none; }
+  .track.current { color: var(--accent); }
+  .thumb { width: 4.2rem; height: 2.4rem; border-radius: 8px; object-fit: cover; background: var(--surface2); flex-shrink: 0; }
+  .qnum { width: 1.6rem; text-align: center; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .tmeta { flex: 1; min-width: 0; }
+  .ttitle { font-size: .9rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tsub { font-size: .76rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tacts { display: flex; gap: .35rem; flex-shrink: 0; }
+
+  /* Devices */
+  .plugin-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .35rem; }
+  .plugin-name { display: flex; align-items: center; gap: .5rem; font-weight: 800; min-width: 0; }
+  .plugin-name .tag { min-width: 1.9rem; height: 1.9rem; border-radius: 9px; display: grid; place-items: center; font-size: .75rem; font-weight: 900; color: #06121a; flex-shrink: 0; }
+  .plugin-status { font-size: .8rem; color: var(--sub); margin-bottom: .7rem; }
+  .switch { min-height: 2.3rem; padding: 0 .8rem; border-radius: 99px; border: 1px solid var(--line); background: var(--surface2); font-size: .74rem; font-weight: 800; cursor: pointer; }
+  .switch.on { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+
+  /* Tab bar */
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: space-around; padding: .3rem calc(env(safe-area-inset-right) + .4rem) calc(env(safe-area-inset-bottom) + .3rem) calc(env(safe-area-inset-left) + .4rem); background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); border-top: 1px solid var(--line); }
+  .tab { flex: 1; max-width: 6rem; display: flex; flex-direction: column; align-items: center; gap: .15rem; min-height: var(--tabbar-h); justify-content: center; border: none; background: none; color: var(--muted); font-size: .64rem; font-weight: 700; cursor: pointer; touch-action: manipulation; border-radius: 12px; }
+  .tab svg { width: 1.5rem; height: 1.5rem; }
+  .tab[aria-selected="true"] { color: var(--accent); }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fade .18s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  /* Toast */
+  .toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + .6rem); transform: translate(-50%, -150%); z-index: 60; max-width: calc(100vw - 2rem); background: var(--text); color: var(--bg); padding: .6rem 1rem; border-radius: 99px; font-size: .84rem; font-weight: 700; box-shadow: var(--shadow); transition: transform .25s ease; text-align: center; }
+  .toast.show { transform: translate(-50%, 0); }
+  .toast.err { background: var(--bad); color: #fff; }
+
+  /* Gates */
+  .gate h1 { font-size: 1.3rem; margin: .2rem 0 .5rem; }
+  .gate p { font-size: .9rem; color: var(--sub); line-height: 1.5; margin: 0 0 .8rem; }
+  .gate ol { margin: 0 0 1rem; padding-left: 1.2rem; color: var(--sub); font-size: .88rem; line-height: 1.55; }
+  .err-text { color: var(--bad); font-size: .82rem; min-height: 1em; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+  @media (min-width: 700px) {
+    body { max-width: 44rem; margin: 0 auto; }
+  }
+</style>
+</head>
+<body>
+<div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<!-- iOS gives a short tap of haptic feedback when a switch toggles; the page toggles this hidden one on a press. -->
+<label id="hapticSwitch" aria-hidden="true" style="position:fixed;left:-200px;top:0;opacity:0;pointer-events:none"><input type="checkbox" switch tabindex="-1" /></label>
+
+<header class="top">
+  <div class="brand">
+    <img src="/icons/icon-180.png" alt="" />
+    <div style="min-width:0">
+      <div id="rxName" class="brand-name">Denon Remote</div>
+      <div id="live" class="live" data-state="poll" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="liveText">Connecting</span></div>
+    </div>
+  </div>
+  <div id="headRight" class="head-right">
+    <span id="guestPill" class="guest-pill hidden">GUEST</span>
+    <button id="powerBtn" class="power owner-only hidden" type="button" aria-label="Turn the receiver on">
+      <span class="fill"></span>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+      <span id="powerText">On</span>
+    </button>
+  </div>
+</header>
+
+<div id="disabledGate" class="card gate hidden" role="alert">
+  <h1>Phone Remote is off</h1>
+  <p id="disabledMsg">Turn on Phone Remote in Denon Desktop → Cast &amp; Phone Remote.</p>
+  <button class="btn primary" type="button" data-act="retry">Try again</button>
+</div>
+
+<div id="pairGate" class="card gate hidden">
+  <h1>Pair this phone</h1>
+  <ol>
+    <li>On the PC, open Denon Desktop → <strong>Cast &amp; Phone Remote</strong>.</li>
+    <li>Scan the Owner (or Guest) QR code with the Camera.</li>
+    <li>In Safari: Share → <strong>Add to Home Screen</strong>. The icon keeps the pairing.</li>
+  </ol>
+  <p>Or paste the pairing code:</p>
+  <div class="search">
+    <input id="pairInput" class="input" type="password" autocomplete="off" placeholder="Pairing code" aria-label="Pairing code" />
+    <button class="btn primary" type="button" data-act="pair">Pair</button>
+  </div>
+  <div id="pairError" class="err-text" role="alert"></div>
+</div>
+
+<main id="appShell" class="hidden">
+  <div id="banner" class="banner hidden" role="alert">
+    <span id="bannerText"></span>
+    <button class="btn small" type="button" data-act="retry">Retry</button>
+  </div>
+
+  <!-- NOW -->
+  <section id="tab-now" class="panel" role="tabpanel" aria-labelledby="tabBtn-now">
+    <div class="card hero" aria-label="Now playing">
+      <img id="heroBg" class="hero-bg hidden" alt="" aria-hidden="true" />
+      <div class="np">
+        <div class="art-wrap">
+          <img id="artImg" class="hidden" alt="" />
+          <svg id="artIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        </div>
+        <div class="np-meta">
+          <div class="badges">
+            <span id="badgeInput" class="badge accent">—</span>
+            <button id="badgeMode" class="badge owner-only" type="button" data-act="modes" aria-label="Sound mode">—</button>
+            <span id="badgeModeRO" class="badge guest-only hidden">—</span>
+          </div>
+          <div id="nowTitle" class="np-title">Connecting…</div>
+          <div id="nowSub" class="np-sub">Looking for Denon Desktop</div>
+        </div>
+      </div>
+      <div class="transport owner-only">
+        <button class="tbtn" type="button" data-act="transport" data-action="prev" aria-label="Previous track"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button id="playBtn" class="tbtn play" type="button" data-act="playpause" aria-label="Play"><svg id="playIcon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+        <button class="tbtn" type="button" data-act="transport" data-action="next" aria-label="Next track"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      </div>
+    </div>
+
+    <div class="card owner-only">
+      <div class="vol-top">
+        <div id="volRead" class="vol-read" aria-hidden="true">
+          <div id="volNum" class="vol-num">—</div>
+          <div id="volCap" class="vol-cap">Volume · drag sideways to adjust</div>
+        </div>
+        <button id="muteBtn" class="mute" type="button" data-act="mute" aria-label="Mute" aria-pressed="false">
+          <svg id="muteIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        </button>
+      </div>
+      <input id="volSlider" class="slider" type="range" min="0" max="98" step="1" value="0" aria-label="Volume" aria-valuetext="Volume 0 of 98" />
+      <div class="steps">
+        <button class="btn" type="button" data-hold="-1" aria-label="Volume down">−</button>
+        <button class="btn" type="button" data-hold="1" aria-label="Volume up">+</button>
+      </div>
+    </div>
+
+    <div id="scenesCard" class="card owner-only">
+      <h2 class="section-title"><span>Scenes</span><span class="aside">One tap</span></h2>
+      <div id="scenesBox" class="tiles"></div>
+    </div>
+
+    <div class="card owner-only">
+      <h2 class="section-title"><span>Inputs</span></h2>
+      <div id="inputsBox" class="chips"></div>
+    </div>
+  </section>
+
+  <!-- TV -->
+  <section id="tab-tv" class="panel owner-only" role="tabpanel" aria-labelledby="tabBtn-tv">
+    <div id="tvDays" class="days" role="group" aria-label="Day"></div>
+    <div id="tvBody"><div class="card"><div class="empty">Loading the TV guide…</div></div></div>
+  </section>
+
+  <!-- RADIO -->
+  <section id="tab-radio" class="panel owner-only" role="tabpanel" aria-labelledby="tabBtn-radio">
+    <div class="card">
+      <h2 class="section-title"><span>Stations</span><span class="aside">Saved in Denon Desktop</span></h2>
+      <div id="stationsBox" class="tiles"></div>
+    </div>
+  </section>
+
+  <!-- JUKEBOX -->
+  <section id="tab-jukebox" class="panel" role="tabpanel" aria-labelledby="tabBtn-jukebox">
+    <div class="card">
+      <h2 class="section-title"><span>YouTube Jukebox</span><span id="jukeboxSubtitle" class="aside">Plays on the receiver</span></h2>
+      <form id="ytForm" class="search" role="search">
+        <input id="ytQuery" class="input" type="search" enterkeyhint="search" aria-label="Search YouTube" placeholder="Search YouTube or paste a link" />
+        <button class="btn primary" type="submit">Search</button>
+      </form>
+      <div id="ytResults"></div>
+    </div>
+    <div class="card">
+      <h2 class="section-title"><span>Up next</span><span id="qCount" class="aside">0 tracks</span></h2>
+      <div id="ytQueue"></div>
+    </div>
+  </section>
+
+  <!-- DEVICES -->
+  <section id="tab-devices" class="panel owner-only" role="tabpanel" aria-labelledby="tabBtn-devices">
+    <div id="pluginsBox"><div class="card"><div class="empty">Loading…</div></div></div>
+  </section>
+</main>
+
+<nav id="tabbar" class="tabbar hidden" role="tablist" aria-label="Sections">
+  <button id="tabBtn-now" class="tab" role="tab" type="button" data-tab="now" aria-controls="tab-now" aria-selected="true">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Now</button>
+  <button id="tabBtn-tv" class="tab hidden" role="tab" type="button" data-tab="tv" aria-controls="tab-tv" aria-selected="false">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>TV</button>
+  <button id="tabBtn-radio" class="tab owner-only" role="tab" type="button" data-tab="radio" aria-controls="tab-radio" aria-selected="false">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4"/><circle cx="12" cy="12" r="1.6"/></svg>Radio</button>
+  <button id="tabBtn-jukebox" class="tab" role="tab" type="button" data-tab="jukebox" aria-controls="tab-jukebox" aria-selected="false">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h12M3 12h12M3 18h8"/><path d="M17 18V8l4-1"/><circle cx="15" cy="18" r="2"/></svg>Jukebox</button>
+  <button id="tabBtn-devices" class="tab owner-only" role="tab" type="button" data-tab="devices" aria-controls="tab-devices" aria-selected="false">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></svg>Devices</button>
+</nav>
+
+<div id="sheetBack" class="sheet-back" data-act="sheet-close"></div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-hidden="true" inert>
+  <div class="grabber" aria-hidden="true"></div>
+  <div class="sheet-head"><h2 id="sheetTitle">—</h2><button class="btn small" type="button" data-act="sheet-close">Close</button></div>
+  <div id="sheetBody"></div>
+</div>
+
+<script>
+'use strict';
+const TOKEN_KEY = 'denon_remote_token_v1';
+const TAB_KEY = 'denon_remote_tab_v2';
+const $ = id => document.getElementById(id);
+let state = null;
+let role = null;
+let currentTab = null;
+let lastOk = null;
+const lastMarkup = {};
+
+// ---------- Pairing code ----------
+// The pairing code stays in the page address. iOS gives a home-screen web app its own storage, so "Add to Home
+// Screen" must save an address that holds the code, or the icon opens at the pairing gate.
+function initTokenFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const p = (params.get('pair') || params.get('token') || '').trim();
+    if (p) localStorage.setItem(TOKEN_KEY, p);
+    keepTokenInUrl(p || getToken());
+  } catch (e) {}
+}
+
+function keepTokenInUrl(token) {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('token');
+    if (token) params.set('pair', token); else params.delete('pair');
+    const url = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+    if (url !== window.location.pathname + window.location.search) window.history.replaceState({}, '', url);
+  } catch (e) {}
+}
+
+function getToken() {
+  try { return localStorage.getItem(TOKEN_KEY) || new URLSearchParams(location.search).get('pair') || ''; }
+  catch (e) { return new URLSearchParams(location.search).get('pair') || ''; }
+}
+
+function authHeaders(extra) {
+  const h = Object.assign({}, extra || {});
+  const t = getToken();
+  if (t) h['X-Denon-Token'] = t;
+  return h;
+}
+
+// ---------- Feedback ----------
+function haptic() {
+  try {
+    if (navigator.vibrate) { navigator.vibrate(8); return; }
+    $('hapticSwitch').click();
+  } catch (e) {}
+}
+
+function toast(msg, isError) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.toggle('err', !!isError);
+  el.classList.add('show');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.classList.remove('show'), 2300);
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// Colours come from settings and plugins. Only a plain hex colour may go into a style attribute.
+function safeColor(c) {
+  return /^#[0-9a-f]{3,8}$/i.test(String(c || '').trim()) ? String(c).trim() : 'var(--muted)';
+}
+
+function patch(el, key, html) {
+  if (lastMarkup[key] === html) return;
+  const active = document.activeElement;
+  const focusKey = active && el.contains(active) ? active.getAttribute('data-focus-key') : null;
+  lastMarkup[key] = html;
+  el.innerHTML = html;
+  if (focusKey) {
+    const again = el.querySelector(`[data-focus-key="${CSS.escape(focusKey)}"]`);
+    if (again) again.focus({ preventScroll: true });
+  }
+}
+
+// ---------- Gates ----------
+function show(id, on) { $(id).classList.toggle('hidden', !on); }
+
+function showPairGate(msg) {
+  stopLive();
+  show('disabledGate', false); show('pairGate', true); show('appShell', false); show('tabbar', false); show('headRight', false);
+  $('pairError').textContent = msg || '';
+  setLive('offline', 'Not paired');
+}
+
+function showDisabledGate(msg) {
+  stopLive();
+  show('pairGate', false); show('disabledGate', true); show('appShell', false); show('tabbar', false); show('headRight', false);
+  $('disabledMsg').textContent = msg || 'Phone Remote is off in Denon Desktop.';
+  setLive('offline', 'Remote off');
+}
+
+function hideGates() {
+  show('pairGate', false); show('disabledGate', false); show('appShell', true); show('tabbar', true); show('headRight', true);
+}
+
+function submitPairToken() {
+  const val = $('pairInput').value.trim();
+  if (!val) return;
+  try { localStorage.setItem(TOKEN_KEY, val); } catch (e) {}
+  keepTokenInUrl(val);
+  $('pairInput').value = '';
+  resume();
+}
+
+function banner(kind, text) {
+  const b = $('banner');
+  if (!kind) { b.classList.add('hidden'); return; }
+  $('bannerText').textContent = text;
+  b.classList.remove('hidden');
+  b.classList.toggle('warn', kind === 'warn');
+}
+
+// ---------- Requests ----------
+async function handleAuthFailure(r, j) {
+  if (r.status === 401) { showPairGate(j.error || 'Pairing required'); return true; }
+  if (r.status === 403 && /disabled/i.test(j.error || '')) { showDisabledGate(j.error); return true; }
+  return false;
+}
+
+async function post(url, body) {
+  try {
+    const r = await fetch(url, { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (await handleAuthFailure(r, j)) return false;
+    if (!r.ok) { toast(j.error || 'That did not work', true); return false; }
+    if (j.message) toast(j.message);
+    if (!liveOpen) setTimeout(refreshStatus, 250);
+    return true;
+  } catch (e) { toast('Denon Desktop is not reachable', true); return false; }
+}
+
+async function getJson(url) {
+  const r = await fetch(url, { headers: authHeaders() });
+  const j = await r.json().catch(() => ({}));
+  if (await handleAuthFailure(r, j)) return null;
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+
+async function refreshStatus() {
+  try {
+    const r = await fetch('/api/status', { headers: authHeaders(), cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (await handleAuthFailure(r, j)) return false;
+    if (r.status === 403) { showDisabledGate(j.error); return false; }
+    if (!r.ok) { banner('err', 'Denon Desktop answered ' + r.status); return false; }
+    applyStatus(j);
+    return true;
+  } catch (e) {
+    const ago = lastOk ? ` Last update ${lastOk.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : '';
+    banner('err', 'Denon Desktop is not reachable.' + ago);
+    setLive('offline', 'Offline');
+    return false;
+  }
+}
+
+// ---------- Live updates (Server-Sent Events, with polling while they are down) ----------
+let events = null;
+let liveOpen = false;
+let pollTimer = null;
+let reconnectTimer = null;
+let backoff = 1000;
+
+function setLive(kind, text) {
+  $('live').dataset.state = kind;
+  $('liveText').textContent = text;
+}
+
+function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(refreshStatus, 3000);
+}
+
+function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
+
+function stopLive() {
+  clearTimeout(reconnectTimer); reconnectTimer = null;
+  stopPolling();
+  if (events) { events.close(); events = null; }
+  liveOpen = false;
+}
+
+function connectEvents() {
+  if (document.hidden || typeof EventSource === 'undefined') { startPolling(); return; }
+  if (events) events.close();
+  const t = getToken();
+  const es = new EventSource('/api/events' + (t ? '?pair=' + encodeURIComponent(t) : ''));
+  events = es;
+  es.addEventListener('status', e => {
+    if (events !== es) return;
+    liveOpen = true; backoff = 1000; stopPolling();
+    try { applyStatus(JSON.parse(e.data)); } catch (err) {}
+    setLive('live', 'Live');
+  });
+  // The access ended (Phone Remote turned off, pairings revoked): ask why and show the gate.
+  es.addEventListener('closed', () => { if (events === es) { stopLive(); refreshStatus(); } });
+  es.onerror = () => {
+    if (events !== es) return;
+    liveOpen = false;
+    if (es.readyState === EventSource.CLOSED) {
+      // The server refused (busy, or the code is no longer valid): ask why, poll, and try a stream again later.
+      events = null;
+      setLive('poll', 'Updating');
+      refreshStatus();
+      startPolling();
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(connectEvents, backoff);
+      backoff = Math.min(backoff * 2, 30000);
+    } else {
+      // The browser opens a new stream by itself (the server renews each one every few minutes): poll only when
+      // that takes longer than a moment.
+      setTimeout(() => { if (events === es && !liveOpen) { startPolling(); setLive('poll', 'Reconnecting'); } }, 2500);
+    }
+  };
+}
+
+function gateShown() { return !$('pairGate').classList.contains('hidden') || !$('disabledGate').classList.contains('hidden'); }
+
+// After the phone slept or the app came back to the front: show the state at once, then follow it live.
+async function resume() {
+  stopLive();
+  const ok = await refreshStatus();
+  if (ok) connectEvents();
+  else if (!gateShown()) startPolling();
+}
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopLive(); else resume(); });
+window.addEventListener('pageshow', e => { if (e.persisted) resume(); });
+window.addEventListener('online', () => resume());
+
+// ---------- Status ----------
+function applyRole(r) {
+  if (r === role) return;
+  role = r;
+  const guest = r === 'guest';
+  document.querySelectorAll('.owner-only').forEach(el => el.classList.toggle('hidden', guest));
+  document.querySelectorAll('.guest-only').forEach(el => el.classList.toggle('hidden', !guest));
+  show('guestPill', guest);
+  $('jukeboxSubtitle').textContent = guest ? 'Add songs to the queue' : 'Plays on the receiver';
+  if (!currentTab || (guest && document.querySelector(`#tabBtn-${currentTab}.owner-only`))) {
+    let saved = null;
+    try { saved = localStorage.getItem(TAB_KEY); } catch (e) {}
+    switchTab(guest ? 'jukebox' : (saved && $('tabBtn-' + saved) ? saved : 'now'));
+  }
+}
+
+function applyStatus(s) {
+  hideGates();
+  state = s;
+  lastOk = new Date();
+  // The TV tab shows only when a plugin offers a guide (never for a guest); set before the role picks a tab.
+  const hasTv = s.role !== 'guest' && !!s.hasTvGuide;
+  $('tabBtn-tv').classList.toggle('hidden', !hasTv);
+  applyRole(s.role || 'owner');
+  if (!hasTv && currentTab === 'tv') switchTab('now');
+
+  if (s.connectionState === 'receiver_unreachable') banner('err', 'The receiver is not reachable. ' + (s.lastError || 'Check its power and network.'));
+  else if (s.connectionState === 'connecting') banner('warn', 'Connecting to the receiver…');
+  else banner(null);
+  if (!liveOpen) setLive('poll', 'Updating');
+
+  $('rxName').textContent = s.receiverName || 'Denon Remote';
+  document.title = s.receiverName ? s.receiverName + ' · Remote' : 'Denon Remote';
+
+  // Power: a tap turns on; turning off needs a press and hold, so a stray tap does not end the evening.
+  const p = $('powerBtn');
+  const offline = s.connectionState === 'receiver_unreachable';
+  p.disabled = offline;
+  p.classList.toggle('is-on', !offline && !!s.isAwake);
+  p.classList.toggle('is-off', offline || !s.isAwake);
+  $('powerText').textContent = offline ? 'Offline' : (s.isAwake ? 'On' : 'Standby');
+  p.setAttribute('aria-label', offline ? 'Receiver offline' : (s.isAwake ? 'Receiver on. Press and hold to turn off' : 'Receiver in standby. Tap to turn on'));
+
+  $('badgeInput').textContent = s.inputDisplay || '—';
+  const mode = s.soundModeDisplay || '';
+  $('badgeMode').textContent = mode || 'Sound mode';
+  $('badgeMode').classList.toggle('hidden', role === 'guest' || !s.isAwake);
+  $('badgeMode').setAttribute('aria-label', 'Sound mode ' + (mode || 'unknown') + '. Change');
+  $('badgeModeRO').textContent = mode;
+  $('badgeModeRO').classList.toggle('hidden', role !== 'guest' || !mode);
+  $('nowTitle').textContent = s.nowPlayingTitle || 'Ready';
+  $('nowSub').textContent = s.nowPlayingDetail || '';
+
+  $('playBtn').setAttribute('aria-label', s.isPlaying ? 'Pause' : 'Play');
+  $('playIcon').innerHTML = s.isPlaying ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
+
+  applyArtwork(s);
+  applyVolumeState(s);
+
+  const m = $('muteBtn');
+  m.classList.toggle('on', !!s.isMuted);
+  m.setAttribute('aria-pressed', s.isMuted ? 'true' : 'false');
+  m.setAttribute('aria-label', s.isMuted ? 'Muted. Unmute' : 'Mute');
+  $('muteIcon').innerHTML = s.isMuted
+    ? '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>'
+    : '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>';
+  $('volNum').classList.toggle('muted', !!s.isMuted);
+
+  const scenes = s.scenes || [];
+  show('scenesCard', role !== 'guest' && scenes.length > 0);
+  patch($('scenesBox'), 'scenes', scenes.map(sc =>
+    `<button class="tile" type="button" data-focus-key="scene:${esc(sc.id)}" data-act="scene" data-id="${esc(sc.id)}"><span class="tag" style="background:${safeColor(sc.accentHex)}" aria-hidden="true">${esc(sc.badge)}</span><span class="tname">${esc(sc.name)}</span></button>`
+  ).join(''));
+
+  patch($('inputsBox'), 'inputs', (s.inputs || []).map(inp =>
+    `<button class="chip ${inp.isActive ? 'active' : ''}" type="button" aria-pressed="${inp.isActive ? 'true' : 'false'}" data-focus-key="input:${esc(inp.code)}" data-act="input" data-code="${esc(inp.code)}">${esc(inp.displayName)}</button>`
+  ).join(''));
+
+  const stations = s.stations || [];
+  patch($('stationsBox'), 'stations', stations.length ? stations.map(st =>
+    `<button class="tile ${st.isPlaying ? 'active' : ''}" type="button" aria-pressed="${st.isPlaying ? 'true' : 'false'}" data-focus-key="station:${esc(st.alias)}" data-act="station" data-alias="${esc(st.alias)}"><span class="tag" style="background:var(--accent)" aria-hidden="true">${st.isPlaying ? '♪' : '▶'}</span><span class="tname">${esc(st.displayName)}</span></button>`
+  ).join('') : '<div class="empty">No saved stations yet. Add them in Denon Desktop → Stations.</div>');
+
+  applyPlugins(s.plugins || []);
+  applyQueue(s.youtubeQueue || []);
+}
+
+let artKey = null;
+let stationLogoKey = null;
+function setArt(src) {
+  const img = $('artImg'), bg = $('heroBg');
+  if (src) {
+    if (img.getAttribute('src') !== src) { img.setAttribute('src', src); bg.setAttribute('src', src); }
+    show('artImg', true); show('heroBg', true); show('artIcon', false);
+  } else {
+    img.removeAttribute('src'); bg.removeAttribute('src');
+    show('artImg', false); show('heroBg', false); show('artIcon', true);
+  }
+}
+
+function applyArtwork(s) {
+  // Set the address only when it changes, so the picture is not loaded again on every update.
+  if (s.artworkUrl) { stationLogoKey = null; if (artKey !== s.artworkUrl) { artKey = s.artworkUrl; setArt(s.artworkUrl); } return; }
+  if (s.stationLogoKey) {
+    // The station's own logo file on the PC: fetched once per logo, as a data: address.
+    if (stationLogoKey !== s.stationLogoKey) { stationLogoKey = s.stationLogoKey; artKey = null; setArt(null); loadStationLogo(stationLogoKey); }
+    return;
+  }
+  // Neither a web picture nor a station logo: clear whichever shows (a logo leaves artKey null).
+  stationLogoKey = null;
+  artKey = null;
+  if ($('artImg').hasAttribute('src') || !$('artImg').classList.contains('hidden')) setArt(null);
+}
+
+async function loadStationLogo(key) {
+  try {
+    const j = await getJson('/api/station-logo');
+    if (!j || stationLogoKey !== key) return;
+    if (typeof j.dataUri === 'string' && j.dataUri.startsWith('data:image/')) setArt(j.dataUri);
+  } catch (e) {
+    // A failed request: forget the key, so the next update asks again.
+    if (stationLogoKey === key) stationLogoKey = null;
+  }
+}
+
+// ---------- Volume (the receiver's own 0-98 number, as on its display) ----------
+let dragging = false;
+let pendingVol = null;
+let ackVol = null;
+let ackAt = 0;
+let volTimer = null;
+let volInFlight = false;
+
+function maxVol() { return (state && state.maxVolume) || 98; }
+
+function showVolume(v) {
+  const max = maxVol();
+  v = Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
+  const sl = $('volSlider');
+  sl.max = max;
+  if (Number(sl.value) !== v) sl.value = v;
+  sl.style.setProperty('--fill', (v / max * 100) + '%');
+  sl.setAttribute('aria-valuetext', `Volume ${v} of ${max}`);
+  $('volNum').textContent = String(v);
+}
+
+function applyVolumeState(s) {
+  if (dragging || pendingVol !== null) return;
+  const fresh = ackVol !== null && (Date.now() - ackAt) < 2800;
+  if (fresh && s.volume === ackVol) ackVol = null;
+  showVolume(fresh && ackVol !== null ? ackVol : (s.volume || 0));
+}
+
+function currentVolume() {
+  const fresh = ackVol !== null && (Date.now() - ackAt) < 2800;
+  return pendingVol !== null ? pendingVol : (fresh ? ackVol : (state ? state.volume : Number($('volSlider').value)));
+}
+
+function setVolume(v, delayMs) {
+  const target = Math.max(0, Math.min(maxVol(), Math.round(v)));
+  if (target === currentVolume() && pendingVol === null) return;
+  pendingVol = target;
+  showVolume(target);
+  scheduleVolume(delayMs);
+}
+
+// A throttle, not a debounce: a flush already planned is kept, so while a finger holds + or drags, the receiver
+// follows every ~120 ms instead of jumping to the end value after the release. A delay of 0 sends at once.
+function scheduleVolume(delayMs) {
+  if (delayMs <= 0) { clearTimeout(volTimer); volTimer = null; flushVolume(); return; }
+  if (volTimer) return;
+  volTimer = setTimeout(() => { volTimer = null; flushVolume(); }, delayMs);
+}
+
+async function flushVolume() {
+  if (volInFlight || pendingVol === null) return;
+  const target = pendingVol;
+  volInFlight = true;
+  try {
+    if (await post('/api/volume', { level: target })) { ackVol = target; ackAt = Date.now(); }
+  } finally {
+    volInFlight = false;
+    if (pendingVol !== null && pendingVol !== target) scheduleVolume(60);
+    else pendingVol = null;
+  }
+}
+
+$('volSlider').addEventListener('input', e => { dragging = true; pendingVol = Number(e.target.value); showVolume(pendingVol); scheduleVolume(150); });
+$('volSlider').addEventListener('change', e => { dragging = false; setVolume(Number(e.target.value), 0); haptic(); });
+
+// Drag sideways on the big number: one step for each 12 px, felt as a tick.
+(function () {
+  const pad = $('volRead');
+  let startX = 0, startVol = 0, lastStep = 0, id = null;
+  pad.addEventListener('pointerdown', e => { id = e.pointerId; pad.setPointerCapture(id); startX = e.clientX; startVol = currentVolume(); lastStep = 0; dragging = true; pad.classList.add('dragging'); });
+  pad.addEventListener('pointermove', e => {
+    if (e.pointerId !== id) return;
+    const step = Math.round((e.clientX - startX) / 12);
+    if (step === lastStep) return;
+    lastStep = step;
+    pendingVol = Math.max(0, Math.min(maxVol(), startVol + step));
+    showVolume(pendingVol);
+    scheduleVolume(120);
+  });
+  const end = e => { if (e.pointerId !== id) return; id = null; dragging = false; pad.classList.remove('dragging'); if (pendingVol !== null) { scheduleVolume(0); haptic(); } };
+  pad.addEventListener('pointerup', end);
+  pad.addEventListener('pointercancel', end);
+})();
+
+// − and +: a tap (a click, so a scroll that starts on the button does nothing) is one step; a press and hold repeats.
+(function () {
+  let holdTimer = null, repeatTimer = null, pressed = null, repeated = false;
+  const stop = () => { clearTimeout(holdTimer); clearInterval(repeatTimer); holdTimer = repeatTimer = null; pressed = null; };
+  const step = d => { setVolume(currentVolume() + d, 120); haptic(); };
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-hold]');
+    if (!b) return;
+    pressed = b; repeated = false;
+    const d = Number(b.dataset.hold);
+    holdTimer = setTimeout(() => { repeated = true; step(d); repeatTimer = setInterval(() => step(d), 110); }, 420);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, e => { if (pressed && (t !== 'pointerleave' || e.target === pressed)) stop(); }, true));
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-hold]');
+    if (!b) return;
+    if (repeated) { repeated = false; return; }
+    step(Number(b.dataset.hold));
+  });
+})();
+
+// ---------- Power: tap to turn on, press and hold to turn off ----------
+(function () {
+  const p = $('powerBtn');
+  let timer = null, fired = false;
+  const cancel = () => { clearTimeout(timer); timer = null; p.classList.remove('holding'); };
+  p.addEventListener('pointerdown', () => {
+    fired = false;
+    if (!state || !state.isAwake) return;
+    p.classList.add('holding');
+    timer = setTimeout(() => { fired = true; cancel(); haptic(); post('/api/power', { on: false }); }, 700);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => p.addEventListener(t, cancel));
+  p.addEventListener('click', () => {
+    if (fired) { fired = false; return; }
+    if (!state) return;
+    if (!state.isAwake) { haptic(); post('/api/power', { on: true }); }
+    else toast('Press and hold to turn off');
+  });
+  // VoiceOver: a custom action is not available, so a double tap and hold (a long press) also works.
+  p.addEventListener('contextmenu', e => e.preventDefault());
+})();
+
+// ---------- Tabs ----------
+function switchTab(id) {
+  const btn = $('tabBtn-' + id);
+  if (!btn || btn.classList.contains('hidden')) id = role === 'guest' ? 'jukebox' : 'now';
+  currentTab = id;
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + id));
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === id ? 'true' : 'false'));
+  try { if (role !== 'guest') localStorage.setItem(TAB_KEY, id); } catch (e) {}
+  if (id === 'tv') loadGuide();
+  window.scrollTo({ top: 0 });
+}
+
+// ---------- Sheet ----------
+// Each open or close of the sheet is a new generation: a slow answer for an earlier sheet must not fill a newer one.
+let sheetGen = 0;
+function openSheet(title, html) {
+  sheetGen++;
+  $('sheetTitle').textContent = title;
+  $('sheetBody').innerHTML = html;
+  $('sheet').classList.add('open'); $('sheetBack').classList.add('open');
+  $('sheet').setAttribute('aria-hidden', 'false');
+  $('sheet').inert = false;
+  $('sheet').querySelector('button')?.focus({ preventScroll: true });
+}
+
+function closeSheet() {
+  sheetGen++;
+  $('sheet').classList.remove('open'); $('sheetBack').classList.remove('open');
+  $('sheet').setAttribute('aria-hidden', 'true');
+  $('sheet').inert = true;
+}
+
+function showSoundModes() {
+  const modes = (state && state.soundModes) || [];
+  const cur = String((state && state.soundMode) || '').toUpperCase();
+  openSheet('Sound mode', `<div class="chips">${modes.map(m =>
+    `<button class="chip ${m.code.toUpperCase() === cur ? 'active' : ''}" type="button" data-act="mode" data-code="${esc(m.code)}">${esc(m.name)}</button>`).join('')}</div>`);
+}
+
+// ---------- TV guide ----------
+let guide = null;
+let guideDay = 0;
+let guideAt = 0;
+let guideLoading = false;
+
+const timeFmt = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
+function hm(iso) { try { return timeFmt.format(new Date(iso)); } catch (e) { return ''; } }
+function minutesLeft(p) { return Math.max(0, Math.round((new Date(p.end) - Date.now()) / 60000)); }
+function leftText(p) { const m = minutesLeft(p); return m < 1 ? 'Ending now' : m + ' min left'; }
+function progress(p) {
+  const a = new Date(p.start).getTime(), b = new Date(p.end).getTime();
+  return b > a ? Math.max(0, Math.min(100, (Date.now() - a) / (b - a) * 100)) : 0;
+}
+function airingNow(p) { const n = Date.now(); return new Date(p.start) <= n && n < new Date(p.end); }
+function chBadge(number, name) { return `<div class="ch" aria-hidden="true">${esc(number || String(name || '?').slice(0, 3))}</div>`; }
+function watchBtn(c) {
+  return guide && guide.canWatch && c.number
+    ? `<button class="row-btn" type="button" data-act="watch" data-channel="${esc(c.number)}" data-name="${esc(c.channel)}" aria-label="Watch ${esc(c.channel)}">Watch</button>` : '';
+}
+function episode(p) { return p.episode ? ` · ${esc(p.episode)}` : ''; }
+
+function renderDays() {
+  const fmt = new Intl.DateTimeFormat([], { weekday: 'short' });
+  const days = [0, 1, 2, 3, 4, 5, 6].map(i => {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmt.format(d);
+    return `<button class="chip ${i === guideDay ? 'active' : ''}" type="button" aria-pressed="${i === guideDay ? 'true' : 'false'}" data-act="day" data-day="${i}">${label}</button>`;
+  });
+  patch($('tvDays'), 'days', days.join(''));
+}
+
+// Each answer keeps the day it was asked for. A day picked while a request runs is loaded when that one ends, and
+// an answer for a day no longer picked is dropped.
+let guideAgain = false;
+async function loadGuide(force) {
+  renderDays();
+  if (guideLoading) { guideAgain = guideAgain || !!force; return; }
+  if (!force && guide && Date.now() - guideAt < 60000 && guide._day === guideDay) { renderGuide(); return; }
+  const day = guideDay;
+  guideLoading = true;
+  try {
+    const j = await getJson('/api/tv?day=' + day);
+    if (!j || day !== guideDay) return;
+    j._day = day;
+    guide = j; guideAt = Date.now();
+    renderGuide();
+  } catch (e) {
+    if (day === guideDay) patch($('tvBody'), 'tv', `<div class="card"><div class="empty">The TV guide could not be loaded. ${esc(e.message)}</div></div>`);
+  } finally {
+    guideLoading = false;
+    if (guideAgain || day !== guideDay) { guideAgain = false; loadGuide(true); }
+  }
+}
+
+function renderGuide() {
+  const g = guide;
+  if (!g) return;
+  if (!g.available || !g.ok || !g.guide) {
+    patch($('tvBody'), 'tv', `<div class="card"><h2 class="section-title"><span>TV guide</span></h2><div class="empty">${esc(g.message || 'No TV guide yet.')}</div></div>`);
+    return;
+  }
+  const d = g.guide;
+  const parts = [];
+  const onNow = (d.onNow || []).filter(n => n.program);
+  if (onNow.length) {
+    parts.push(`<div class="card"><h2 class="section-title"><span>On now</span><span class="aside">Your channels</span></h2>${onNow.map(n => `
+      <div class="prog">${chBadge(n.number, n.channel)}
+        <button class="prog-main" type="button" data-act="channel" data-name="${esc(n.channel)}" aria-label="${esc(n.channel)}: ${esc(n.program.title)}, ${leftText(n.program)}. Show the day">
+          <div class="prog-ch">${esc(n.channel)}</div>
+          <div class="prog-title">${esc(n.program.title)}</div>
+          <div class="prog-time">${leftText(n.program)} · until ${hm(n.program.end)}</div>
+          <div class="bar" aria-hidden="true"><i style="width:${progress(n.program).toFixed(1)}%"></i></div>
+          ${n.next ? `<div class="prog-next">Next ${hm(n.next.start)} ${esc(n.next.title)}</div>` : ''}
+        </button>${watchBtn(n)}
+      </div>`).join('')}</div>`);
+  }
+  const forYou = d.forYou || [];
+  if (forYou.length) {
+    parts.push(`<div class="card"><h2 class="section-title"><span>For you</span><span class="aside">Series you watch</span></h2>${forYou.map(h => {
+      const live = airingNow(h.program);
+      const day = new Date(h.program.start).toDateString() === new Date().toDateString() ? '' : new Intl.DateTimeFormat([], { weekday: 'short' }).format(new Date(h.program.start)) + ' ';
+      return `<div class="prog">${chBadge(h.number, h.channel)}
+        <button class="prog-main" type="button" data-act="channel" data-name="${esc(h.channel)}">
+          <div class="prog-ch">${esc(h.channel)}</div>
+          <div class="prog-title">${esc(h.program.title)}${episode(h.program)}</div>
+          <div class="prog-time">${live ? 'On now · ' + leftText(h.program) : esc(day) + hm(h.program.start) + '–' + hm(h.program.end)}</div>
+        </button>${live ? watchBtn(h) : ''}
+      </div>`; }).join('')}</div>`);
+  }
+  const tonight = (d.tonight || []).filter(t => (t.programs || []).length);
+  if (tonight.length) {
+    parts.push(`<div class="card"><h2 class="section-title"><span>${guideDay === 0 ? 'Tonight' : 'Evening'}</span><span class="aside">This evening</span></h2>${tonight.map(t => `
+      <div class="tonight-ch"><span>${esc(t.number ? t.number + ' · ' : '')}${esc(t.channel)}</span>${guideDay === 0 ? watchBtn(t) : ''}</div>
+      ${t.programs.map(p => `<div class="slot ${airingNow(p) ? 'now' : ''}"><time>${hm(p.start)}</time><span>${esc(p.title)}${episode(p)}</span></div>`).join('')}`).join('')}</div>`);
+  }
+  if (!parts.length) parts.push(`<div class="card"><div class="empty">${esc(g.message || 'Nothing in the guide for this day.')}</div></div>`);
+  parts.push(`<div class="guide-src">${esc(d.source || '')}</div>`);
+  patch($('tvBody'), 'tv', parts.join(''));
+}
+
+async function showChannel(name) {
+  openSheet(name, '<div class="empty">Loading…</div>');
+  const gen = sheetGen;
+  try {
+    const j = await getJson('/api/tv?day=' + guideDay + '&channel=' + encodeURIComponent(name));
+    if (!j || gen !== sheetGen) return;
+    if (!j.ok || !j.guide) { $('sheetBody').innerHTML = `<div class="empty">${esc(j.message || 'No schedule.')}</div>`; return; }
+    const c = j.guide;
+    const progs = c.programs || [];
+    const canWatch = j.canWatch && c.number && guideDay === 0;
+    $('sheetTitle').textContent = (c.number ? c.number + ' · ' : '') + c.channel;
+    $('sheetBody').innerHTML = (canWatch ? `<button class="btn primary" style="width:100%;margin-bottom:.8rem" type="button" data-act="watch" data-channel="${esc(c.number)}" data-name="${esc(c.channel)}">Watch ${esc(c.channel)}</button>` : '')
+      + (progs.length ? progs.map(p => `<div class="slot ${airingNow(p) ? 'now' : ''}"><time>${hm(p.start)}</time><span>${esc(p.title)}${episode(p)}</span></div>`).join('') : '<div class="empty">No programs this day.</div>');
+    $('sheet').querySelector('.slot.now')?.scrollIntoView({ block: 'center' });
+  } catch (e) { if (gen === sheetGen) $('sheetBody').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+async function watch(channel, name) {
+  if (!guide || !guide.pluginId) return;
+  haptic();
+  closeSheet();
+  await post('/api/plugins/action', { pluginId: guide.pluginId, actionId: 'tv.watch_channel', parameters: { channel } });
+}
+
+setInterval(() => { if (currentTab === 'tv' && !document.hidden) { if (Date.now() - guideAt > 60000) loadGuide(); else renderGuide(); } }, 30000);
+
+// ---------- Jukebox ----------
+let ytTracks = [];
+async function searchYt() {
+  const q = $('ytQuery').value.trim();
+  if (!q) return;
+  $('ytQuery').blur();
+  const box = $('ytResults');
+  box.innerHTML = '<div class="empty">Searching…</div>';
+  try {
+    const j = await getJson('/api/youtube/search?q=' + encodeURIComponent(q));
+    if (!j) return;
+    ytTracks = Array.isArray(j.tracks) ? j.tracks : [];
+    if (!ytTracks.length) { box.innerHTML = '<div class="empty">Nothing found.</div>'; return; }
+    const guest = role === 'guest';
+    box.innerHTML = ytTracks.map((t, i) => `
+      <div class="track">
+        <img class="thumb" alt="" src="${esc(t.thumbnailUrl || '')}" />
+        <div class="tmeta"><div class="ttitle">${esc(t.title)}</div><div class="tsub">${esc(t.author)} · ${esc(t.durationDisplay)}</div></div>
+        <div class="tacts">
+          ${guest ? '' : `<button class="btn small primary" type="button" data-act="ytplay" data-index="${i}" aria-label="Play ${esc(t.title)} now">Play</button>`}
+          <button class="btn small ${guest ? 'primary' : ''}" type="button" data-act="ytqueue" data-index="${i}" aria-label="Add ${esc(t.title)} to the queue">Queue</button>
+        </div>
+      </div>`).join('');
+  } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message || 'The search failed.')}</div>`; }
+}
+$('ytForm').addEventListener('submit', e => { e.preventDefault(); searchYt(); });
+
+function applyQueue(q) {
+  $('qCount').textContent = q.length + (q.length === 1 ? ' track' : ' tracks');
+  patch($('ytQueue'), 'queue', q.length ? q.map((t, i) => `
+    <div class="track ${t.isCurrent ? 'current' : ''}">
+      <div class="qnum" aria-hidden="true">${t.isCurrent ? '♪' : i + 1}</div>
+      <div class="tmeta"><div class="ttitle">${t.isCurrent ? '<span class="sr-only">Playing: </span>' : ''}${esc(t.title)}</div><div class="tsub">${esc(t.author)} · ${esc(t.durationDisplay)}</div></div>
+    </div>`).join('') : '<div class="empty">The queue is empty. Search above to add songs.</div>');
+}
+
+// ---------- Devices (plugins) ----------
+function applyPlugins(plugins) {
+  patch($('pluginsBox'), 'plugins', plugins.length ? plugins.map(p => `
+    <div class="card">
+      <div class="plugin-head">
+        <div class="plugin-name"><span class="tag" style="background:${safeColor(p.accentHex)}" aria-hidden="true">${esc(p.iconGlyph)}</span><span>${esc(p.name)}</span></div>
+        <button class="switch ${p.isEnabled ? 'on' : ''}" type="button" role="switch" aria-checked="${p.isEnabled ? 'true' : 'false'}" aria-label="${esc(p.name)}" data-focus-key="ptog:${esc(p.id)}" data-act="ptog" data-plugin="${esc(p.id)}" data-enabled="${p.isEnabled ? 'false' : 'true'}">${p.isEnabled ? 'ON' : 'OFF'}</button>
+      </div>
+      <div class="plugin-status">${esc(p.statusText || p.category)}</div>
+      ${p.isEnabled && (p.actions || []).length ? `<div class="chips">${p.actions.map(a =>
+        `<button class="chip" type="button" data-focus-key="pact:${esc(p.id)}:${esc(a.actionId)}" data-act="pact" data-plugin="${esc(p.id)}" data-action="${esc(a.actionId)}">${esc(a.displayName)}</button>`).join('')}</div>` : ''}
+    </div>`).join('') : '<div class="card"><div class="empty">No plugins.</div></div>');
+}
+
+// ---------- Taps ----------
+// Rendered buttons carry their values in data-* attributes, never inside inline JavaScript.
+// One listener reads them, so a quote in a value cannot run as code.
+document.addEventListener('click', e => {
+  const tab = e.target.closest('[data-tab]');
+  if (tab) { haptic(); switchTab(tab.dataset.tab); return; }
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const d = b.dataset;
+  switch (d.act) {
+    case 'retry': resume(); break;
+    case 'pair': submitPairToken(); break;
+    case 'scene': haptic(); post('/api/scene', { id: d.id }); break;
+    case 'input': haptic(); post('/api/input', { code: d.code }); break;
+    case 'station': haptic(); post('/api/station', { alias: d.alias }); break;
+    case 'mute': haptic(); post('/api/mute'); break;
+    case 'playpause': haptic(); post('/api/transport', { action: state && state.isPlaying ? 'pause' : 'play' }); break;
+    case 'transport': haptic(); post('/api/transport', { action: d.action }); break;
+    case 'modes': showSoundModes(); break;
+    case 'mode': haptic(); closeSheet(); post('/api/soundmode', { mode: d.code }); break;
+    case 'ptog': haptic(); post('/api/plugins/toggle', { pluginId: d.plugin, enabled: d.enabled === 'true' }); break;
+    case 'pact': haptic(); post('/api/plugins/action', { pluginId: d.plugin, actionId: d.action }); break;
+    case 'day': haptic(); guideDay = Number(d.day) || 0; loadGuide(true); break;
+    case 'channel': showChannel(d.name); break;
+    case 'watch': watch(d.channel, d.name); break;
+    case 'sheet-close': closeSheet(); break;
+    case 'ytplay': haptic(); if (ytTracks[+d.index]) post('/api/youtube/play', ytTracks[+d.index]); break;
+    case 'ytqueue': haptic(); if (ytTracks[+d.index]) post('/api/youtube/queue', ytTracks[+d.index]); break;
+  }
+});
+$('pairInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitPairToken(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+initTokenFromUrl();
+resume();
+</script>
+</body>
+</html>

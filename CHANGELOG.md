@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **The phone remote is an iPhone app**: Share → Add to Home Screen gives a full-screen app with its own icon that
+  keeps the pairing, follows Dark and Light, fits around the notch and the home bar, and grows with the iPhone's Text
+  Size (Dynamic Type). A new layout for the couch: a now-playing card with the artwork, the input and the sound mode
+  (tap it to change the mode), the volume as the receiver's 0–98 number with a big slider, a drag sideways on the
+  number, and − / + that repeat while you hold them, Scenes and Inputs as large tiles, and a light tap of haptic
+  feedback on an iPhone with iOS 18. Turning the receiver off needs a press and hold, so a stray tap does not.
+- **TV tab on the phone remote** (with the Smart TV plugin's guide): On now for your channels with a progress bar,
+  what comes next and **Watch**, For you (your series), Tonight, the next 7 days, and the whole day of a channel.
+  Watch switches the TV's channel; it does not turn the TV on.
+- **Watch Channel** (`tv.watch_channel`, Smart TV 2.7.0): switches the TV to a channel by its number or name, also
+  from automations and MCP. Does not turn the TV on.
+
+### Changed
+- **The phone remote updates live**: the app pushes each change (Server-Sent Events on `/api/events`) instead of the
+  page asking every 2 seconds, and the page catches up at once when the iPhone wakes or the app comes back to the
+  front. A stream ends when the pairings are revoked or Phone Remote is turned off.
+- The phone remote's plugin buttons leave out actions that need a value (a channel, a room).
+
+### Fixed
+- The phone remote's volume message showed dB; it shows the receiver's number.
+
 ## [2.10.56] - 2026-11-29
 
 ### Added

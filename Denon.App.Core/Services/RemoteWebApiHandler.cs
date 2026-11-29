@@ -12,7 +12,22 @@ public interface IRemoteWebApiHandler
     Task<RemoteWebResponse> HandleAsync(string method, string path, string? query, string body, string? authToken, CancellationToken cancellationToken);
 }
 
-public sealed record RemoteWebResponse(int StatusCode, string ContentType, string Body);
+/// <summary>
+/// One answer of the phone remote. <see cref="BinaryBody"/> replaces <see cref="Body"/> for a file (an icon);
+/// <see cref="EventStream"/> makes it a live stream (Server-Sent Events) that the server keeps open and writes to.
+/// </summary>
+public sealed record RemoteWebResponse(int StatusCode, string ContentType, string Body)
+{
+    public byte[]? BinaryBody { get; init; }
+
+    /// <summary>The Cache-Control header: JSON is never stored; the page is checked each time; icons are kept a day.</summary>
+    public string CacheControl { get; init; } = "no-store";
+
+    public RemoteEventStream? EventStream { get; init; }
+}
+
+/// <summary>Writes a live stream: <paramref name="write"/> sends one block of Server-Sent Events text.</summary>
+public delegate Task RemoteEventStream(Func<string, CancellationToken, Task> write, CancellationToken cancellationToken);
 
 public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
 {
@@ -79,11 +94,18 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
     {
         try
         {
+            var isGet = method.Equals("GET", StringComparison.OrdinalIgnoreCase);
+
+            // The manifest and the icons hold nothing private: "Add to Home Screen" fetches them without a code.
+            if (isGet && RemoteWebUi.TryGetAsset(path, out var assetType, out var assetBytes))
+            {
+                return new RemoteWebResponse(200, assetType, string.Empty) { BinaryBody = assetBytes, CacheControl = "public, max-age=86400" };
+            }
+
             var remoteCfg = _settingsStore.Current.Remote;
             if (!remoteCfg.Enabled)
             {
-                if (method.Equals("GET", StringComparison.OrdinalIgnoreCase) &&
-                    (path == "/" || path.Equals("/index.html", StringComparison.OrdinalIgnoreCase)))
+                if (isGet && RemoteWebUi.IsPagePath(path))
                 {
                     return new RemoteWebResponse(
                         403,
@@ -94,9 +116,10 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
                 return JsonError(403, "Phone Remote is currently disabled in Denon Desktop.");
             }
 
-            if (method.Equals("GET", StringComparison.OrdinalIgnoreCase) && (path == "/" || path.Equals("/index.html", StringComparison.OrdinalIgnoreCase)))
+            if (isGet && RemoteWebUi.IsPagePath(path))
             {
-                return new RemoteWebResponse(200, "text/html; charset=utf-8", RemoteWebUiHtml.PageHtml);
+                // "no-cache": the phone keeps the page but asks each time, so an app update reaches it at once.
+                return new RemoteWebResponse(200, "text/html; charset=utf-8", RemoteWebUi.PageHtml) { CacheControl = "no-cache" };
             }
 
             var effectiveToken = !string.IsNullOrWhiteSpace(authToken)
@@ -123,9 +146,24 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
                 return JsonError(403, "The webhook token only works for POST /api/hooks/{name}.");
             }
 
-            if (method.Equals("GET", StringComparison.OrdinalIgnoreCase) && path.Equals("/api/status", StringComparison.OrdinalIgnoreCase))
+            if (isGet && path.Equals("/api/status", StringComparison.OrdinalIgnoreCase))
             {
                 return JsonOk(BuildStatusPayload(role));
+            }
+
+            // Live status (Server-Sent Events): the page gets each change at once instead of asking every few seconds.
+            // A browser's EventSource cannot send a header, so the code comes in the address (?pair=), as on the page.
+            if (isGet && path.Equals("/api/events", StringComparison.OrdinalIgnoreCase))
+            {
+                return OpenStatusStream(role, effectiveToken);
+            }
+
+            // The TV guide (read-only) and what a Watch button needs. Owner only: a guest only queues YouTube tracks.
+            if (isGet && path.Equals("/api/tv", StringComparison.OrdinalIgnoreCase))
+            {
+                return role == "owner"
+                    ? await TvGuideAsync(query, cancellationToken)
+                    : JsonError(403, "Owner access required for the TV guide.");
             }
 
             // The logo of the playing station as a data: address (its own logo file on this PC, which the phone cannot
@@ -203,7 +241,7 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
                     {
                         var clamped = Math.Clamp(lvl, 0, 98);
                         await _receiverController.SetVolumeAsync(clamped, cancellationToken);
-                        return JsonOk(new { message = $"Volume {DenonVolumeMath.FormatDecibels(clamped)}" });
+                        return JsonOk(new { message = $"Volume {clamped}" });
                     }
                     return JsonError(400, "Missing 'level'.");
 
@@ -215,6 +253,17 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
                     }
                     await _receiverController.SetInputSourceAsync(code, cancellationToken);
                     return JsonOk(new { message = $"Input: {DenonCatalog.GetFriendlyInputName(code)}" });
+
+                case "/api/soundmode":
+                    var modeCode = root.TryGetProperty("mode", out var modeEl) && modeEl.ValueKind == JsonValueKind.String ? modeEl.GetString() : null;
+                    var mode = DenonCatalog.SoundModes.FirstOrDefault(m => string.Equals(m.Code, modeCode, StringComparison.OrdinalIgnoreCase));
+                    if (mode is null)
+                    {
+                        return JsonError(400, "Unknown sound mode.");
+                    }
+
+                    await _receiverController.SetSoundModeAsync(mode.Code, cancellationToken);
+                    return JsonOk(new { message = $"Sound mode: {mode.DisplayName}" });
 
                 case "/api/scene":
                     var sceneId = root.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
@@ -628,7 +677,6 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
         {
             role,
             connectionState,
-            lastUpdatedUtc = (snapshot.LastSuccessfulRefresh ?? DateTimeOffset.UtcNow).ToString("O"),
             lastError = snapshot.LastError,
             isAvrControlAvailable = _receiverController.IsAvrProtocolAvailable,
             receiverName = status?.Player.Name ?? settings.PlayerName,
@@ -641,11 +689,14 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
             inputCode = status?.InputSource ?? string.Empty,
             inputDisplay = DenonCatalog.GetFriendlyInputName(status?.InputSource),
             soundMode = string.IsNullOrWhiteSpace(status?.SoundMode) ? "—" : status.SoundMode,
+            soundModeDisplay = string.IsNullOrWhiteSpace(status?.SoundMode) ? string.Empty : DenonCatalog.DescribeSoundMode(status.SoundMode),
+            soundModes = role == "owner" ? DenonCatalog.SoundModes.Select(static m => new { code = m.Code, name = m.DisplayName }).ToArray() : [],
             playState = status?.PlayState ?? "Stopped",
             nowPlayingTitle = title,
             nowPlayingDetail = detail,
             artworkUrl = artwork,
             stationLogoKey,
+            hasTvGuide = role == "owner" && FindGuidePlugin() is not null,
             scenes = settings.Scenes.Select(static s => new { id = s.Id, name = s.Name, badge = s.Badge, accentHex = s.AccentHex }),
             inputs = DenonCatalog.InputSources.Select(opt => new
             {
@@ -678,7 +729,8 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
                     isEnabled = p.IsEnabled,
                     health = p.Health.ToString(),
                     statusText = p.StatusText,
-                    actions = p.Actions.Select(static a => new
+                    // An action that needs a value (a channel, a room) has no button: a tap could not give it one.
+                    actions = p.Actions.Where(static a => !(a.Parameters ?? []).Any(static x => x.Required)).Select(static a => new
                     {
                         actionId = a.ActionId,
                         displayName = a.DisplayName,
@@ -687,6 +739,210 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
                 }).ToArray()
                 : Array.Empty<object>(),
         };
+    }
+
+    /// <summary>The action of a plugin that reads the TV guide (read-only), as the Smart TV plugin declares it.</summary>
+    internal const string TvGuideActionId = "tv.whats_on";
+
+    /// <summary>The action that switches the TV to a channel (its number or name in "channel").</summary>
+    internal const string TvWatchActionId = "tv.watch_channel";
+
+    /// <summary>At most this many live streams at once; more get 503 and the page asks every few seconds instead.</summary>
+    internal const int MaxEventStreams = 16;
+
+    /// <summary>How often a stream checks for a change that raised no event (the YouTube queue, a plugin's status).</summary>
+    internal static TimeSpan EventCheckEvery { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>A comment line this often keeps the connection open and finds a phone that went away.</summary>
+    internal static TimeSpan EventHeartbeat { get; set; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// A stream ends after this long and the browser opens a new one (EventSource does that by itself). A phone that
+    /// slept without closing its connection so holds a slot for minutes, not for the whole evening.
+    /// </summary>
+    internal static TimeSpan EventStreamLifetime { get; set; } = TimeSpan.FromMinutes(5);
+
+    private int _openEventStreams;
+
+    internal int OpenEventStreams => Volatile.Read(ref _openEventStreams);
+
+    private RemoteWebResponse OpenStatusStream(string role, string token)
+    {
+        if (role is not ("owner" or "guest"))
+        {
+            return JsonError(403, "Only a paired phone can follow the live status.");
+        }
+
+        if (Interlocked.Increment(ref _openEventStreams) > MaxEventStreams)
+        {
+            Interlocked.Decrement(ref _openEventStreams);
+            return JsonError(503, "Too many live connections. The page asks every few seconds instead.");
+        }
+
+        var claimed = 1;
+        void Release()
+        {
+            if (Interlocked.Exchange(ref claimed, 0) == 1)
+            {
+                Interlocked.Decrement(ref _openEventStreams);
+            }
+        }
+
+        return new RemoteWebResponse(200, "text/event-stream; charset=utf-8", string.Empty)
+        {
+            EventStream = async (write, ct) =>
+            {
+                try
+                {
+                    await StreamStatusAsync(role, token, write, ct);
+                }
+                finally
+                {
+                    Release();
+                }
+            },
+        };
+    }
+
+    /// <summary>
+    /// Sends the status (the same JSON as GET /api/status) at once and again on each change: at once on a receiver
+    /// change, within <see cref="EventCheckEvery"/> for the rest. Ends with a "closed" event when the phone's access
+    /// ends (Phone Remote turned off, pairings revoked), so a revoked phone does not keep watching.
+    /// </summary>
+    internal async Task StreamStatusAsync(string role, string token, Func<string, CancellationToken, Task> write, CancellationToken ct)
+    {
+        using var wake = new SemaphoreSlim(0, 1);
+        void Poke()
+        {
+            try
+            {
+                if (wake.CurrentCount == 0)
+                {
+                    wake.Release();
+                }
+            }
+            catch (Exception ex) when (ex is SemaphoreFullException or ObjectDisposedException)
+            {
+                // Already woken, or the stream ended.
+            }
+        }
+
+        void OnState(ReceiverStateSnapshot _) => Poke();
+        void OnPlugins() => Poke();
+        _stateStore.StateChanged += OnState;
+        _pluginHost.PluginsChanged += OnPlugins;
+        try
+        {
+            // retry: how soon the browser opens a new stream after this one ends.
+            await write("retry: 2000\n\n", ct);
+            var endAt = DateTimeOffset.UtcNow + EventStreamLifetime;
+            var lastWrite = DateTimeOffset.UtcNow;
+            string? lastJson = null;
+            while (!ct.IsCancellationRequested)
+            {
+                var cfg = _settingsStore.Current.Remote;
+                if (!cfg.Enabled || ResolveAccessRole(cfg, token) != role)
+                {
+                    await write("event: closed\ndata: {}\n\n", ct);
+                    return;
+                }
+
+                var now = DateTimeOffset.UtcNow;
+                if (now >= endAt)
+                {
+                    return;
+                }
+
+                var json = JsonSerializer.Serialize(BuildStatusPayload(role), JsonOptions);
+                if (!string.Equals(json, lastJson, StringComparison.Ordinal))
+                {
+                    await write($"event: status\ndata: {json}\n\n", ct);
+                    lastJson = json;
+                    lastWrite = now;
+                }
+                else if (now - lastWrite >= EventHeartbeat)
+                {
+                    await write(": ping\n\n", ct);
+                    lastWrite = now;
+                }
+
+                if (await wake.WaitAsync(EventCheckEvery, ct))
+                {
+                    // A burst (a volume drag) is sent as one event.
+                    await Task.Delay(40, ct);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The server stopped or the phone went away.
+        }
+        finally
+        {
+            _stateStore.StateChanged -= OnState;
+            _pluginHost.PluginsChanged -= OnPlugins;
+        }
+    }
+
+    /// <summary>The first running plugin that offers the read-only TV guide action, or null.</summary>
+    private PluginRecordSnapshot? FindGuidePlugin() =>
+        _pluginHost.GetPlugins().FirstOrDefault(static p => p is { IsEnabled: true, IsStarted: true } &&
+            p.Actions.Any(static a => string.Equals(a.ActionId, TvGuideActionId, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>
+    /// GET /api/tv[?day=0–6][&amp;channel=name]: the guide from the TV plugin's read-only action, with the plugin's id and
+    /// whether it can switch channels (Watch). "available": false when no plugin offers a guide.
+    /// </summary>
+    private async Task<RemoteWebResponse> TvGuideAsync(string? query, CancellationToken ct)
+    {
+        if (FindGuidePlugin() is not { } plugin)
+        {
+            return JsonOk(new { available = false, message = "No TV guide: turn on the Smart TV plugin and its public TV schedules." });
+        }
+
+        var parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (ExtractQueryParam(query, "day")?.Trim() is { Length: > 0 } day)
+        {
+            if (!int.TryParse(day, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var offset) || offset > 6)
+            {
+                return JsonError(400, "'day' is 0–6 (days from today).");
+            }
+
+            parameters["day"] = offset.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        if (ExtractQueryParam(query, "channel")?.Trim() is { Length: > 0 } channel)
+        {
+            if (channel.Length > 64 || channel.Any(char.IsControl))
+            {
+                return JsonError(400, "'channel' is a channel name of at most 64 characters.");
+            }
+
+            parameters["channel"] = channel;
+        }
+
+        var canWatch = plugin.Actions.Any(static a => string.Equals(a.ActionId, TvWatchActionId, StringComparison.OrdinalIgnoreCase));
+        var result = await _pluginHost.ExecuteActionAsync(plugin.Id, TvGuideActionId, parameters, "phone_remote", ct);
+        if (!result.Success)
+        {
+            return JsonOk(new { available = true, ok = false, pluginId = plugin.Id, canWatch, message = result.Message });
+        }
+
+        JsonElement? guide = null;
+        if (!string.IsNullOrWhiteSpace(result.DataJson))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(result.DataJson);
+                guide = doc.RootElement.Clone();
+            }
+            catch (JsonException)
+            {
+                // A plugin that sent no JSON: the message still tells.
+            }
+        }
+
+        return JsonOk(new { available = true, ok = guide is not null, pluginId = plugin.Id, canWatch, message = result.Message, guide });
     }
 
     private static string? ExtractQueryParam(string? query, string key)
