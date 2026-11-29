@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <None Include="Fixtures/Audio/*.*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures/TvSchedule/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

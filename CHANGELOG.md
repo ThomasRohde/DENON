@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Guide tab on the Smart TV page** (Smart TV 2.6.0): 7 days of TV schedules for the TV's own channels, ranked by
+  your Live TV watch time. "On now" for the top channels, with a progress bar, what comes next and **Watch** (switches
+  the TV to that channel; it does not turn the TV on). "Tonight" from 18:00, "For you" with the next airing of each
+  series you watched before, and the whole day of any channel. Demo Mode shows a made-up week.
+- **Public TV schedules** (Settings → TV GUIDE, on by default): tvtid.tv2.dk and dr.dk when Windows' region is
+  Denmark, and any XMLTV address or file for other countries and providers (its channels come first). Whole days for
+  all channels are fetched once a day and kept for 7 days in the plugin data folder, so no server learns which channel
+  you watch. A source that fails or changes shape is logged once and tried again after 6 hours; the cached days, the
+  other sources and the TV's own guide are used meanwhile. The TV's channels are matched by name ("TV 2" is tvtid's
+  "TV 2 Danmark", "HISTORY2" is "History 2"). Rai 1, HISTORY2 and CNBC are in no Danish source: use an XMLTV feed.
+- **"What's On TV"** (`tv.whats_on`, read-only, so also an MCP tool in the Observer tier): on now and next for your top
+  channels, tonight and your series, or one channel's day (`channel`, `day`).
+- **Plugin SDK 2.7**: `IPluginContext.WatchHistory.GetSessions(days)` gives a plugin the watch sessions of its own
+  device from the event log (never another device's; empty while event logging is off).
+
+### Changed
+- **The Live TV program** asks the public schedule second: the program on air from the TV
+  (`getChannelCurrentProgramInfo`) first, then the schedule, then the TV's guide only where it covers now. A TV
+  without a guide now shows the program too.
+
 ## [2.10.55] - 2026-11-29
 
 ### Fixed

@@ -1,0 +1,106 @@
+{
+  "id": "195869",
+  "customFields": {
+    "PathIdSegment": "epg-tv_guide-standard_195869"
+  },
+  "itemTypes": [
+    "channel"
+  ],
+  "description": "",
+  "title": "Kanaler på TV-Guide",
+  "shortDescription": "",
+  "tagline": "",
+  "themes": [],
+  "path": "/liste/epg-tv_guide-standard_195869",
+  "items": [
+    {
+      "channelShortCode": "DR1",
+      "offers": [
+        {
+          "deliveryType": "None",
+          "scopes": [
+            "20875"
+          ],
+          "resolution": "Unknown",
+          "availability": "Available",
+          "ownership": "Free",
+          "price": 0
+        }
+      ],
+      "scopes": [
+        "20875"
+      ],
+      "categories": [
+        "dr"
+      ],
+      "channelPath": "",
+      "customFields": {
+        "CHANNEL_GROUPS": "all,danish,largest,drs,news",
+        "channelHexColour": "#FF001E",
+        "noScheduleTitle_max39char": "Programinformation mangler",
+        "noScheduleText_max145char": "DR1 | Vi har lige nu ikke mulighed for at vise mere information om programmet"
+      },
+      "customId": "DR1",
+      "genres": [],
+      "id": "20875",
+      "type": "channel",
+      "keywords": [],
+      "shortDescription": "Klik ind og se DR1 Live her på DRTV. Fortsæt live eller start programmet forfra. Find TV Guide og DR's andre livekanaler: DR2, Ramasjang & Nyheder",
+      "sports": [],
+      "subtype": "",
+      "themes": [],
+      "title": "DR1",
+      "vodItemWatchPath": "",
+      "path": "/kanal/dr1_20875"
+    },
+    {
+      "channelShortCode": "DR2",
+      "offers": [
+        {
+          "deliveryType": "None",
+          "scopes": [
+            "20876"
+          ],
+          "resolution": "Unknown",
+          "availability": "Available",
+          "ownership": "Free",
+          "price": 0
+        }
+      ],
+      "scopes": [
+        "20876"
+      ],
+      "categories": [
+        "dr"
+      ],
+      "channelPath": "",
+      "customFields": {
+        "CHANNEL_GROUPS": "all,danish,largest,drs,news",
+        "channelHexColour": "#00C8FF",
+        "noScheduleTitle_max39char": "Programinformation mangler",
+        "noScheduleText_max145char": "DR2 | Vi har lige nu ikke mulighed for at vise mere information om programmet"
+      },
+      "customId": "DR2",
+      "genres": [],
+      "id": "20876",
+      "type": "channel",
+      "keywords": [],
+      "shortDescription": "Klik ind og se DR2 Live her på DRTV. Fortsæt live eller start programmet forfra. Find TV Guide og DR's andre livekanaler: DR1, Ramasjang & Nyheder",
+      "sports": [],
+      "subtype": "",
+      "themes": [],
+      "title": "DR2",
+      "vodItemWatchPath": "",
+      "path": "/kanal/dr2_20876"
+    }
+  ],
+  "size": 70,
+  "paging": {
+    "total": 1,
+    "page": 1,
+    "size": 100,
+    "options": {
+      "pageSize": 100
+    }
+  }
+}

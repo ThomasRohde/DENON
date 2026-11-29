@@ -1,0 +1,198 @@
+[
+  {
+    "id": "1",
+    "programs": [
+      {
+        "stop": 1795932000,
+        "start": 1795928400,
+        "categories": [
+          "Fritid",
+          "Programmer"
+        ],
+        "id": "VEnAuSBm",
+        "title": "Hotel Romantik Sverige",
+        "availableAsVod": false,
+        "programPartIndex": 0,
+        "rerun": false,
+        "premiere": false,
+        "live": false
+      },
+      {
+        "stop": 1795935600,
+        "start": 1795932000,
+        "categories": [
+          "Fritid",
+          "Programmer"
+        ],
+        "id": "VEnAv05V",
+        "title": "Hotel Romantik Sverige",
+        "availableAsVod": false,
+        "programPartIndex": 0,
+        "rerun": false,
+        "premiere": false,
+        "live": false
+      },
+      {
+        "stop": 1795936500,
+        "start": 1795935600,
+        "categories": [
+          "Nyheder",
+          "Programmer"
+        ],
+        "id": "52Nvhhiiw",
+        "title": "TV AVISEN",
+        "availableAsVod": false,
+        "programPartIndex": 0,
+        "rerun": false,
+        "premiere": false,
+        "live": true
+      },
+      {
+        "stop": 1795940100,
+        "start": 1795936500,
+        "categories": [
+          "Fakta",
+          "Programmer"
+        ],
+        "id": "52Nvh4nlL",
+        "title": "Små dyr på episke rejser",
+        "availableAsVod": false,
+        "programPartIndex": 0,
+        "rerun": false,
+        "premiere": false,
+        "live": false
+      }
+    ]
+  },
+  {
+    "id": "3",
+    "programs": [
+      {
+        "stop": 1795935600,
+        "start": 1795932000,
+        "categories": [],
+        "id": "JPVSZEYRL7ko",
+        "title": "Nyhederne og Vejret",
+        "availableAsVod": false,
+        "programPartIndex": 0,
+        "rerun": false,
+        "premiere": false,
+        "live": false
+      },
+      {
+        "stop": 1795950000,
+        "start": 1795935600,
+        "categories": [],
+        "id": "JPVSZEYRL7bq",
+        "title": "Go' morgen Danmark",
+        "availableAsVod": false,
+        "programPartIndex": 0,
+        "rerun": false,
+        "premiere": false,
+        "live": false
+      },
+      {
+        "stop": 1795951500,
+        "start": 1795950000,
+        "categories": [],
+        "id": "JPVSZEYRL7cW",
+        "title": "12 News",
+        "availableAsVod": false,
+        "programPartIndex": 0,
+        "rerun": false,
+        "premiere": false,
+        "live": false
+      },
+      {
+        "stop": 1795957500,
+        "start": 1795951500,
+        "categories": [
+          "Film",
+          "Film",
+          "Drama & Fiktion",
+          "Familie"
+        ],
+        "id": "JPVSV8aXBTPz",
+        "title": "Mafiaen - det er osse mig!",
+        "availableAsVod": true,
+        "programPartIndex": 0,
+        "rerun": true,
+        "premiere": false,
+        "live": false
+      }
+    ]
+  },
+  {
+    "id": "31",
+    "programs": [
+      {
+        "stop": 1795931400,
+        "start": 1795926300,
+        "categories": [
+          "Film",
+          "Film",
+          "Drama & Fiktion",
+          "Voksne"
+        ],
+        "id": "JPVSYIRr74rf",
+        "title": "Hailey Dean Mystery: Dødelig dating",
+        "availableAsVod": false,
+        "programPartIndex": 0,
+        "rerun": true,
+        "premiere": false,
+        "live": false
+      },
+      {
+        "stop": 1795934400,
+        "start": 1795931400,
+        "categories": [
+          "Drama",
+          "Serie",
+          "Drama & Fiktion",
+          "Voksne"
+        ],
+        "id": "JPVSZEXCzRRX",
+        "title": "Mordene i Marlow",
+        "availableAsVod": false,
+        "programPartIndex": 0,
+        "rerun": true,
+        "premiere": false,
+        "live": false
+      },
+      {
+        "stop": 1795938300,
+        "start": 1795934400,
+        "categories": [
+          "Dokumentar",
+          "Programmer",
+          "Aktualitet & Debat",
+          "Voksne"
+        ],
+        "id": "JPVSYgWWfNmh",
+        "title": "Fergie og Andrew - en storm af skandaler",
+        "availableAsVod": true,
+        "programPartIndex": 0,
+        "rerun": true,
+        "premiere": false,
+        "live": false
+      },
+      {
+        "stop": 1795941600,
+        "start": 1795938300,
+        "categories": [
+          "Drama",
+          "Serie",
+          "Drama & Fiktion",
+          "Voksne"
+        ],
+        "id": "JPVSZEXzRekY",
+        "title": "The Lady",
+        "availableAsVod": true,
+        "programPartIndex": 0,
+        "rerun": true,
+        "premiere": false,
+        "live": false
+      }
+    ]
+  }
+]

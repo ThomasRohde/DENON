@@ -137,6 +137,36 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- A program row in the Guide: time, title and details, and Watch while it is on air. -->
+        <DataTemplate x:Key="GuideProgramRowTemplate">
+            <Border x:Name="Row" Background="Transparent" BorderBrush="{DynamicResource Ink08Brush}" BorderThickness="0,0,0,1" Padding="{skin:Space 4,6}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="{skin:Size 46}" />
+                        <ColumnDefinition Width="{skin:Size 8}" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="{skin:Size 8}" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding TimeText}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Top" Margin="{skin:Space 0,1,0,0}" />
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="{Binding Title}" FontSize="{DynamicResource FontSize05}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Detail}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextFaintBrush}" TextWrapping="Wrap" Visibility="{Binding HasDetail, Converter={StaticResource TvBoolToVis}}" />
+                    </StackPanel>
+                    <Button x:Name="WatchBtn" Grid.Column="4" Content="Watch" Command="{Binding DataContext.WatchChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding ChannelId}" Style="{StaticResource TvBtn}" Padding="{skin:Space 9,4}" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="On now: switch the TV to this channel" />
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsOnAir}" Value="True">
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                    <Setter TargetName="WatchBtn" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPast}" Value="True">
+                    <Setter TargetName="Row" Property="Opacity" Value="0.55" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="{skin:Space 0,0,4,16}">
@@ -239,6 +269,7 @@
             <StackPanel Orientation="Horizontal" Margin="{skin:Space 0,0,0,12}" KeyboardNavigation.DirectionalNavigation="Cycle">
                 <RadioButton Content="Watch" GroupName="TvTabs" IsChecked="{Binding IsWatchTab}" Style="{StaticResource TvTab}" ToolTip="Power, inputs, sound and volume" />
                 <RadioButton Content="Remote" GroupName="TvTabs" IsChecked="{Binding IsRemoteTab}" Style="{StaticResource TvTab}" ToolTip="D-pad, keyboard, screen preview and trackpad" />
+                <RadioButton Content="Guide" GroupName="TvTabs" IsChecked="{Binding IsGuideTab}" Style="{StaticResource TvTab}" ToolTip="7 days of TV schedules: on now, tonight and the series you watch" />
                 <RadioButton Content="Apps" GroupName="TvTabs" IsChecked="{Binding IsAppsTab}" Style="{StaticResource TvTab}" ToolTip="Installed apps and YouTube" />
                 <RadioButton Content="Settings" GroupName="TvTabs" IsChecked="{Binding IsSettingsTab}" Style="{StaticResource TvTab}" ToolTip="TV connection, receiver sync and the Chromecast on this TV" />
             </StackPanel>
@@ -599,6 +630,169 @@
                 </StackPanel>
             </Border>
 
+            <!-- ======================== GUIDE ======================== -->
+            <!-- 7 days of public schedules for the TV's channels, ranked by the user's Live TV time. -->
+            <StackPanel Visibility="{Binding IsGuideTab, Converter={StaticResource TvBoolToVis}}">
+                <Border Style="{StaticResource SurfaceCard}" Margin="{skin:Space 0,0,0,14}">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding GuideDays}" KeyboardNavigation.DirectionalNavigation="Cycle">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Content="{Binding Label}" GroupName="TvGuideDays" IsChecked="{Binding IsSelected, Mode=TwoWay}" Style="{StaticResource TvTab}" Margin="{skin:Space 0,0,6,6}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding GuideStatusText}" FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="{skin:Space 0,4,0,0}" skin:LiveRegion.Polite="True" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource SurfaceCard}" Visibility="{Binding HasNoGuide, Converter={StaticResource TvBoolToVis}}">
+                    <TextBlock Text="{Binding GuideEmptyText}" FontSize="{DynamicResource FontSize06}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                </Border>
+
+                <Grid Visibility="{Binding HasGuide, Converter={StaticResource TvBoolToVis}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.08*" />
+                        <ColumnDefinition Width="{skin:Size 14}" />
+                        <ColumnDefinition Width="0.92*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <!-- On now: the top channels' programs, with Watch -->
+                        <Border Style="{StaticResource SurfaceCard}" Margin="{skin:Space 0,0,0,14}" Visibility="{Binding HasOnNow, Converter={StaticResource TvBoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="ON NOW · YOUR CHANNELS" FontSize="{DynamicResource FontSize03}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,10}" />
+                                <ItemsControl ItemsSource="{Binding GuideOnNow}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource TelemetryTile}" Margin="{skin:Space 0,0,0,8}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="{skin:Size 44}" />
+                                                        <ColumnDefinition Width="{skin:Size 10}" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="{skin:Size 10}" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Image Grid.Column="0" Source="{Binding Logo}" Height="{skin:Size 26}" Stretch="Uniform" VerticalAlignment="Center" Visibility="{Binding HasLogo, Converter={StaticResource TvBoolToVis}}" />
+                                                    <TextBlock Grid.Column="0" Text="{Binding ChannelNumber}" FontSize="{DynamicResource FontSize08}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasLogo}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Title}" FontSize="{DynamicResource FontSize06}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis">
+                                                            <Run Text="{Binding ChannelName, Mode=OneWay}" />
+                                                            <Run Text=" · " />
+                                                            <Run Text="{Binding TimeText, Mode=OneWay}" />
+                                                        </TextBlock>
+                                                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="{skin:Size 4}" Margin="{skin:Space 0,5,0,4}" AutomationProperties.Name="Program progress" />
+                                                        <TextBlock Text="{Binding NextText}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextFaintBrush}" TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                    <Button Grid.Column="4" Content="Watch" Command="{Binding DataContext.WatchChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding ChannelId}" Style="{StaticResource TvBtn}" VerticalAlignment="Center" ToolTip="Switch the TV to this channel (Live TV)" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Tonight: the top channels from 18:00 -->
+                        <Border Style="{StaticResource SurfaceCard}" Visibility="{Binding HasTonight, Converter={StaticResource TvBoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding GuideTonightTitle}" FontSize="{DynamicResource FontSize03}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,10}" />
+                                <ItemsControl ItemsSource="{Binding GuideTonight}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="{skin:Space 0,0,0,10}">
+                                                <StackPanel Orientation="Horizontal" Margin="{skin:Space 0,0,0,5}">
+                                                    <Image Source="{Binding Logo}" Height="{skin:Size 16}" MaxWidth="{skin:Size 40}" Stretch="Uniform" Margin="{skin:Space 0,0,8,0}" VerticalAlignment="Center" Visibility="{Binding HasLogo, Converter={StaticResource TvBoolToVis}}" />
+                                                    <TextBlock Text="{Binding ChannelName}" FontSize="{DynamicResource FontSize05}" FontWeight="SemiBold" Foreground="{DynamicResource TextStrongBrush}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <ItemsControl ItemsSource="{Binding Programs}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <WrapPanel />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border x:Name="Chip" Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource Ink12Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius03}" Padding="{skin:Space 8,4}" Margin="{skin:Space 0,0,6,6}" ToolTip="{Binding Detail}">
+                                                                <TextBlock FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextPrimaryBrush}">
+                                                                    <Run Text="{Binding TimeText, Mode=OneWay}" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource TextMutedBrush}" />
+                                                                    <Run Text=" " />
+                                                                    <Run Text="{Binding Title, Mode=OneWay}" />
+                                                                </TextBlock>
+                                                            </Border>
+                                                            <DataTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding IsOnAir}" Value="True">
+                                                                    <Setter TargetName="Chip" Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                                                    <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
+                                                                </DataTrigger>
+                                                            </DataTemplate.Triggers>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <!-- For you: the next airing of each series watched before -->
+                        <Border Style="{StaticResource SurfaceCard}" Margin="{skin:Space 0,0,0,14}">
+                            <StackPanel>
+                                <TextBlock Text="FOR YOU · SERIES YOU WATCHED" FontSize="{DynamicResource FontSize03}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,10}" />
+                                <TextBlock Text="Series you watch on Live TV show here when they are on again this week."
+                                           FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasHighlights}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <ItemsControl ItemsSource="{Binding GuideHighlights}" ItemTemplate="{StaticResource GuideProgramRowTemplate}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- One channel's day -->
+                        <Border Style="{StaticResource SurfaceCard}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding GuideChannelTitle}" FontSize="{DynamicResource FontSize03}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,8}" />
+                                <ComboBox ItemsSource="{Binding GuideChannels}"
+                                          DisplayMemberPath="Label"
+                                          SelectedItem="{Binding SelectedGuideChannel}"
+                                          AutomationProperties.Name="Channel to show the day of"
+                                          Margin="{skin:Space 0,0,0,10}" />
+                                <ScrollViewer MaxHeight="{skin:Size 440}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl ItemsSource="{Binding GuideChannelPrograms}" ItemTemplate="{StaticResource GuideProgramRowTemplate}" />
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+
             <!-- ======================== APPS ======================== -->
             <StackPanel Visibility="{Binding IsAppsTab, Converter={StaticResource TvBoolToVis}}">
                 <Border Style="{StaticResource SurfaceCard}" Margin="{skin:Space 0,0,0,14}">
@@ -813,7 +1007,18 @@
                                    TextWrapping="Wrap"
                                    Margin="{skin:Space 0,0,0,10}" />
 
-                        <TextBlock Text="Changes save automatically. All 24 Smart TV actions (Screen Off, eARC, HDMI 1–4, YouTube, Netflix, Plex, Play/Pause, Toasts) are also available in Smart Scenes 2.0, Global Hotkeys &amp; Couch Phone Remote!"
+                        <TextBlock Text="TV GUIDE" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,6}" />
+                        <CheckBox Content="Public TV schedules (Guide tab and the Live TV program)" IsChecked="{Binding PublicTvSchedules}" Foreground="{DynamicResource TextStrongBrush}" Margin="{skin:Space 0,0,0,8}"
+                                  ToolTip="Whole days for all channels are fetched once a day and kept for 7 days, so no server learns which channel you watch. In Denmark: tvtid.tv2.dk and dr.dk." />
+                        <TextBlock Text="XMLTV ADDRESS OR FILE (ANY COUNTRY, OPTIONAL)" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,4}" />
+                        <TextBox AutomationProperties.Name="XMLTV address or file" Text="{Binding TvGuideXmltvUrl}" Style="{StaticResource TvInput}" FontFamily="{DynamicResource MonoFont}" Tag="https://…/guide.xml.gz" Margin="{skin:Space 0,0,0,4}" />
+                        <TextBlock Text="An XMLTV schedule from your provider or an EPG site (plain or .gz). Its channels come first; the TV's own guide fills in the rest."
+                                   FontSize="{DynamicResource FontSize04}"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="{skin:Space 0,0,0,10}" />
+
+                        <TextBlock Text="Changes save automatically. All 25 Smart TV actions (Screen Off, eARC, HDMI 1–4, YouTube, Netflix, Plex, Play/Pause, Toasts) are also available in Smart Scenes 2.0, Global Hotkeys &amp; Couch Phone Remote!"
                                    FontSize="{DynamicResource FontSize04}"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    TextWrapping="Wrap" />

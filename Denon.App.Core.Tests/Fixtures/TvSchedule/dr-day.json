@@ -1,0 +1,426 @@
+[
+  {
+    "channelId": "20875",
+    "startDate": "2026-11-29T00:00:00Z",
+    "endDate": "2026-11-30T00:00:00Z",
+    "schedules": [
+      {
+        "id": "4c47ac8",
+        "channelId": "20875",
+        "startDate": "2026-11-28T23:45:00Z",
+        "endDate": "2026-11-29T01:40:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T00:45:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T02:40:00+01:00",
+        "item": {
+          "id": "575459",
+          "watchPath": "/se/crisis_575459",
+          "path": "/program/crisis_575459",
+          "title": "Crisis",
+          "description": "Amerikansk thriller fra 2021.\nUSA befinder sig midt i en opioidkrise. Narkostrømeren Jake er gået undercover for at afsl…(trimmed)",
+          "type": "program",
+          "broadcastChannel": "DR1",
+          "broadcastChannelStart": "2026-11-28T23:45:00Z",
+          "prdNumber": "00022430450",
+          "classificationRating": "MRAM-15",
+          "keywords": [
+            "editorialptaxtop_film",
+            "editorialptaxsub_thriller/krimi",
+            "mood_følelsesladet",
+            "mood_nervepirrende",
+            "culturalorigin_ikke-dansk"
+          ],
+          "shortDescription": "Amerikansk thriller fra 2021.\nUSA befinder sig midt i en opioidkrise. Narkostrømeren Jake er gået undercover for at afsl…(trimmed)"
+        },
+        "live": false
+      },
+      {
+        "id": "4691f9f",
+        "channelId": "20875",
+        "startDate": "2026-11-29T01:40:00Z",
+        "endDate": "2026-11-29T03:10:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T02:40:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T04:10:00+01:00",
+        "item": {
+          "id": "627387",
+          "watchPath": "/se/kriminalkommissaer-barnaby_-mordene-i-koebenhavn_627387",
+          "path": "/episode/kriminalkommissaer-barnaby_-mordene-i-koebenhavn_627387",
+          "title": "Kriminalkommissær Barnaby XVI (5): Mordene i københavn",
+          "description": "Engelsk krimiserie fra 2014.\n(Midsomer Murders: The Killings of Copenhagen)\n\"Mordene i københavn\".\nEn mystisk mordsag br…(trimmed)",
+          "type": "episode",
+          "seasonNumber": 16,
+          "episodeNumber": 5,
+          "broadcastChannel": "DR1",
+          "broadcastChannelStart": "2026-11-29T01:40:00Z",
+          "prdNumber": "00021377170",
+          "classificationRating": "MRAM-11",
+          "keywords": [
+            "editorialptaxtop_serier",
+            "editorialptaxsub_krimi",
+            "culturalorigin_ikke-dansk"
+          ],
+          "shortDescription": "Engelsk krimiserie fra 2014.\n(Midsomer Murders: The Killings of Copenhagen)\n\"Mordene i københavn\".\nEn mystisk mordsag br…(trimmed)"
+        },
+        "live": false
+      },
+      {
+        "id": "4f58cde",
+        "channelId": "20875",
+        "startDate": "2026-11-29T03:10:00Z",
+        "endDate": "2026-11-29T03:40:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T04:10:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T04:40:00+01:00",
+        "item": {
+          "id": "622444",
+          "watchPath": "/se/kommissionen_-mettes-befolkningsudskiftning-gambling-i-boernehoejde-saudi_arabiens-danske-arkitekter_622444",
+          "path": "/episode/kommissionen_-mettes-befolkningsudskiftning-gambling-i-boernehoejde-saudi_arabiens-danske-arkitekter_622444",
+          "title": "Kommissionen - Mettes befolkningsudskiftning, gambling i børnehøjde, Saudi-Arabiens danske arkitekter",
+          "description": "Mette Frederiksen er på udlændingepolitisk stram slingrekurs inklusiv en kovending efter taler om fare for befolkningsud…(trimmed)",
+          "type": "episode",
+          "seasonNumber": 2026,
+          "episodeNumber": 20,
+          "broadcastChannel": "DR1",
+          "broadcastChannelStart": "2026-11-29T03:10:00Z",
+          "prdNumber": "00922615980",
+          "classificationRating": "MRAM-15",
+          "keywords": [
+            "editorialptaxtop_tv-program",
+            "editorialptaxsub_humor/satire",
+            "editorialptaxsub_underholdning",
+            "culturalorigin_dansk"
+          ],
+          "shortDescription": "Mette Frederiksen er på udlændingepolitisk stram slingrekurs inklusiv en kovending efter taler om fare for befolkningsud…(trimmed)"
+        },
+        "live": false
+      },
+      {
+        "id": "5338fb7",
+        "channelId": "20875",
+        "startDate": "2026-11-29T05:00:00Z",
+        "endDate": "2026-11-29T06:00:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T06:00:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T07:00:00+01:00",
+        "item": {
+          "id": "479083",
+          "watchPath": "/se/hotel-romantik-sverige_479083",
+          "path": "/episode/hotel-romantik-sverige_479083",
+          "title": "Hotel Romantik Sverige II (2:8)",
+          "description": "Svensk datingprogram fra 2024. \n(Hotell Romantik)\nBørn, familier og venner hjælper med at matche de bedste par på hotell…(trimmed)",
+          "type": "episode",
+          "seasonNumber": 2,
+          "episodeNumber": 2,
+          "broadcastChannel": "DR1",
+          "broadcastChannelStart": "2026-11-29T05:00:00Z",
+          "prdNumber": "00022410260",
+          "classificationRating": "MRAM-07",
+          "keywords": [
+            "editorialptaxtop_tv-program",
+            "editorialptaxsub_romantik/kærlighed",
+            "culturalorigin_ikke-dansk"
+          ],
+          "shortDescription": "Svensk datingprogram fra 2024. \n(Hotell Romantik)\nBørn, familier og venner hjælper med at matche de bedste par på hotell…(trimmed)"
+        },
+        "live": false
+      }
+    ]
+  },
+  {
+    "channelId": "20876",
+    "startDate": "2026-11-29T00:00:00Z",
+    "endDate": "2026-11-30T00:00:00Z",
+    "schedules": [
+      {
+        "id": "27979fd",
+        "channelId": "20876",
+        "startDate": "2026-11-28T23:45:00Z",
+        "endDate": "2026-11-29T01:18:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T00:45:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T02:18:00+01:00",
+        "item": {
+          "id": "628769",
+          "watchPath": "/se/seberg_628769",
+          "path": "/program/seberg_628769",
+          "title": "Seberg",
+          "description": "Amerikansk autentisk drama fra 2019.\nFBI-agenten Jack Solomon får til opgave at efterforske den berømte skuespiller Jean…(trimmed)",
+          "type": "program",
+          "broadcastChannel": "DR2",
+          "broadcastChannelStart": "2026-11-28T23:45:00Z",
+          "prdNumber": "00022430600",
+          "classificationRating": "MRAM-15",
+          "keywords": [
+            "editorialptaxtop_film",
+            "editorialptaxsub_historisk drama",
+            "mood_autentisk/realistisk",
+            "mood_følelsesladet",
+            "culturalorigin_ikke-dansk"
+          ],
+          "shortDescription": "Amerikansk autentisk drama fra 2019.\nFBI-agenten Jack Solomon får til opgave at efterforske den berømte skuespiller Jean…(trimmed)"
+        },
+        "live": false
+      },
+      {
+        "id": "db2e862",
+        "channelId": "20876",
+        "startDate": "2026-11-29T01:17:21Z",
+        "endDate": "2026-11-29T01:20:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T02:17:21+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T02:20:00+01:00",
+        "item": {
+          "id": "575153",
+          "watchPath": "/se/paa-skuldrene-af-h-c-oersted_-hvor-meget-vejer-et-kilo-egentligt_575153",
+          "path": "/episode/paa-skuldrene-af-h-c-oersted_-hvor-meget-vejer-et-kilo-egentligt_575153",
+          "title": "På skuldrene af H. C. Ørsted - Hvor meget vejer et kilo egentligt?",
+          "description": "En historie om vægten af ting for hvor meget vejer et kilo guld egentligt? Indtil for et år siden blev et kilo hele tide…(trimmed)",
+          "type": "episode",
+          "seasonNumber": 1,
+          "episodeNumber": 1,
+          "broadcastChannel": "DR2",
+          "broadcastChannelStart": "2026-11-29T01:17:21Z",
+          "prdNumber": "00922023190",
+          "classificationRating": "MRAM-ALL",
+          "keywords": [
+            "editorialptaxtop_dokumentar",
+            "editorialptaxsub_teknologi/videnskab",
+            "culturalorigin_dansk"
+          ],
+          "shortDescription": "En historie om vægten af ting for hvor meget vejer et kilo guld egentligt? Indtil for et år siden blev et kilo hele tide…(trimmed)"
+        },
+        "live": false
+      },
+      {
+        "id": "d3d2327",
+        "channelId": "20876",
+        "startDate": "2026-11-29T01:20:00Z",
+        "endDate": "2026-11-29T02:15:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T02:20:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T03:15:00+01:00",
+        "item": {
+          "id": "441951",
+          "watchPath": "/se/japans-verdenskrig_-forberedelse-og-angreb_441951",
+          "path": "/episode/japans-verdenskrig_-forberedelse-og-angreb_441951",
+          "title": "Japans verdenskrig (2:4)",
+          "description": "Tysk dokumentarserie fra 2022.\n(Inside Japan's War)\nDen japanske stat bliver stadig mere militaristisk og undertrykkende…(trimmed)",
+          "type": "episode",
+          "seasonNumber": 1,
+          "episodeNumber": 2,
+          "broadcastChannel": "DR2",
+          "broadcastChannelStart": "2026-11-29T01:20:00Z",
+          "prdNumber": "00022215850",
+          "classificationRating": "MRAM-ALL",
+          "keywords": [
+            "editorialptaxtop_dokumentar",
+            "editorialptaxsub_historie",
+            "editorialptaxsub_militær/krig",
+            "culturalorigin_ikke-dansk"
+          ],
+          "shortDescription": "Tysk dokumentarserie fra 2022.\n(Inside Japan's War)\nDen japanske stat bliver stadig mere militaristisk og undertrykkende…(trimmed)"
+        },
+        "live": false
+      },
+      {
+        "id": "6c58d28",
+        "channelId": "20876",
+        "startDate": "2026-11-29T02:15:00Z",
+        "endDate": "2026-11-29T03:05:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T03:15:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T04:05:00+01:00",
+        "item": {
+          "id": "478031",
+          "watchPath": "/se/danske-modstandskvinder_-fisken-i-vandet-_--sabotoeren_478031",
+          "path": "/episode/danske-modstandskvinder_-fisken-i-vandet-_--sabotoeren_478031",
+          "title": "Danske modstandskvinder (1:3)",
+          "description": "Fisken i vandet -  Sabotøren\nHedda var jernbanesabotør og transporterede sprængstoffer under besættelsen. Dengang blev h…(trimmed)",
+          "type": "episode",
+          "seasonNumber": 1,
+          "episodeNumber": 1,
+          "broadcastChannel": "DR2",
+          "broadcastChannelStart": "2026-11-29T02:15:00Z",
+          "prdNumber": "00921201310",
+          "classificationRating": "MRAM-15",
+          "keywords": [
+            "thesaurus_2. verdenskrig",
+            "thesaurus_besættelsestiden",
+            "thesaurus_danmark",
+            "thesaurus_kvinder",
+            "thesaurus_modstandsbevægelsen",
+            "thesaurus_personalhistorie",
+            "editorialptaxtop_dokumentar",
+            "editorialptaxsub_historie",
+            "culturalorigin_dansk"
+          ],
+          "shortDescription": "Fisken i vandet -  Sabotøren\nHedda var jernbanesabotør og transporterede sprængstoffer under besættelsen. Dengang blev h…(trimmed)"
+        },
+        "live": false
+      }
+    ]
+  },
+  {
+    "channelId": "20892",
+    "startDate": "2026-11-29T00:00:00Z",
+    "endDate": "2026-11-30T00:00:00Z",
+    "schedules": [
+      {
+        "id": "683459f",
+        "channelId": "20892",
+        "startDate": "2026-11-28T22:00:00Z",
+        "endDate": "2026-11-29T00:15:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-28T23:00:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T01:15:00+01:00",
+        "item": {
+          "id": "209438",
+          "watchPath": "/se/ramasjang-sover-_-zzz_-zzz_209438",
+          "path": "/episode/ramasjang-sover-_-zzz_-zzz_209438",
+          "title": "Ramasjang sover",
+          "description": ".",
+          "type": "episode",
+          "seasonNumber": 1,
+          "episodeNumber": 13,
+          "broadcastChannel": "DR Ramasjang",
+          "broadcastChannelStart": "2026-11-28T22:00:00Z",
+          "prdNumber": "00921809620",
+          "classificationRating": "MRAM-ALL",
+          "keywords": [
+            "editorialptaxtop_børn",
+            "editorialptaxsub_fakta",
+            "mood_zen",
+            "format_serie",
+            "recommendationgenre_drama"
+          ],
+          "shortDescription": "."
+        },
+        "live": false
+      },
+      {
+        "id": "eaaba72",
+        "channelId": "20892",
+        "startDate": "2026-11-29T00:45:00Z",
+        "endDate": "2026-11-29T03:05:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T01:45:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T04:05:00+01:00",
+        "item": {
+          "id": "209438",
+          "watchPath": "/se/ramasjang-sover-_-zzz_-zzz_209438",
+          "path": "/episode/ramasjang-sover-_-zzz_-zzz_209438",
+          "title": "Ramasjang sover",
+          "description": ".",
+          "type": "episode",
+          "seasonNumber": 1,
+          "episodeNumber": 13,
+          "broadcastChannel": "DR Ramasjang",
+          "broadcastChannelStart": "2026-11-29T00:45:00Z",
+          "prdNumber": "00921809620",
+          "classificationRating": "MRAM-ALL",
+          "keywords": [
+            "editorialptaxtop_børn",
+            "editorialptaxsub_fakta",
+            "mood_zen",
+            "format_serie",
+            "recommendationgenre_drama"
+          ],
+          "shortDescription": "."
+        },
+        "live": false
+      },
+      {
+        "id": "f6e2e10",
+        "channelId": "20892",
+        "startDate": "2026-11-29T03:45:00Z",
+        "endDate": "2026-11-29T04:00:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T04:45:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T05:00:00+01:00",
+        "item": {
+          "id": "",
+          "title": "Ramasjang sover - lidt endnu",
+          "description": ".",
+          "type": "",
+          "episodeNumber": 17,
+          "broadcastChannel": "DR Ramasjang",
+          "broadcastChannelStart": "2026-11-29T03:45:00Z",
+          "prdNumber": "00921809660",
+          "classificationRating": "MRAM-ALL",
+          "shortDescription": "."
+        },
+        "live": false
+      },
+      {
+        "id": "14c8fab",
+        "channelId": "20892",
+        "startDate": "2026-11-29T04:00:00Z",
+        "endDate": "2026-11-29T04:32:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T05:00:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T05:32:00+01:00",
+        "item": {
+          "id": "551943",
+          "watchPath": "/se/ramasjang-mysteriet_-hvilken-skurk-har-dog-snuppet-kalles-tromme_551943",
+          "path": "/episode/ramasjang-mysteriet_-hvilken-skurk-har-dog-snuppet-kalles-tromme_551943",
+          "title": "Ramasjang Mysteriet V (2)",
+          "description": "Hvilken skurk har dog snuppet Kalles tromme? Det er det helt store spørgsmål i Ramasjang. Trommen er nemlig blevet stjål…(trimmed)",
+          "type": "episode",
+          "seasonNumber": 5,
+          "episodeNumber": 2,
+          "broadcastChannel": "DR Ramasjang",
+          "broadcastChannelStart": "2026-11-29T04:00:00Z",
+          "prdNumber": "00951678120",
+          "classificationRating": "MRAM-ALL",
+          "keywords": [
+            "editorialptaxtop_børn",
+            "editorialptaxsub_fiktion",
+            "agetargetgroup_4-5 år",
+            "agetargetgroup_6-8 år",
+            "format_serie",
+            "recommendationgenre_drama",
+            "theme_mysterier og gåder"
+          ],
+          "shortDescription": "Hvilken skurk har dog snuppet Kalles tromme? Det er det helt store spørgsmål i Ramasjang. Trommen er nemlig blevet stjål…(trimmed)"
+        },
+        "live": false
+      }
+    ]
+  },
+  {
+    "channelId": "22463",
+    "startDate": "2026-11-29T00:00:00Z",
+    "endDate": "2026-11-30T00:00:00Z",
+    "schedules": [
+      {
+        "id": "4847693",
+        "channelId": "22463",
+        "startDate": "2026-11-29T05:00:00Z",
+        "endDate": "2026-11-29T06:00:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T06:00:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T07:00:00+01:00",
+        "item": {
+          "id": "",
+          "title": "Nyhederne og Vejret",
+          "description": "Nyhederne fra ind- og udland samt en kort gennemgang af vejret for i dag og de næste dage.",
+          "type": "",
+          "broadcastChannel": "TV 2",
+          "broadcastChannelStart": "2026-11-29T05:00:00Z",
+          "prdNumber": "27687377",
+          "classificationRating": "MRAM-NOT-RATED",
+          "shortDescription": "Nyhederne fra ind- og udland samt en kort gennemgang af vejret for i dag og de næste dage."
+        },
+        "live": false
+      },
+      {
+        "id": "51fd92c",
+        "channelId": "22463",
+        "startDate": "2026-11-29T06:00:00Z",
+        "endDate": "2026-11-29T07:00:00Z",
+        "startTimeInDefaultTimeZone": "2026-11-29T07:00:00+01:00",
+        "endTimeInDefaultTimeZone": "2026-11-29T08:00:00+01:00",
+        "item": {
+          "id": "",
+          "title": "Nyhederne og Vejret",
+          "description": "Nyhederne fra ind- og udland samt en kort gennemgang af vejret for i dag og de næste dage.",
+          "type": "",
+          "broadcastChannel": "TV 2",
+          "broadcastChannelStart": "2026-11-29T06:00:00Z",
+          "prdNumber": "27687381",
+          "classificationRating": "MRAM-NOT-RATED",
+          "shortDescription": "Nyhederne fra ind- og udland samt en kort gennemgang af vejret for i dag og de næste dage."
+        },
+        "live": false
+      }
+    ]
+  }
+]

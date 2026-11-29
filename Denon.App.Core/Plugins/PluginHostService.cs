@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
@@ -780,6 +781,7 @@ public sealed class PluginHostService : IAsyncDisposable
                 ? new PluginReceiverControlImpl(manifest.Id, _receiverController, _stateStore, _logStore)
                 : null,
             new PluginEventLoggerImpl(manifest.Id, _telemetry),
+            new PluginWatchHistoryImpl(manifest.Id, _telemetry),
             (statusText, health, details) =>
             {
                 entry.StatusText = statusText;
@@ -1367,6 +1369,83 @@ public sealed class PluginHostService : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// A plugin's own watch sessions from the <c>media</c> stream: those its device logged. The host logs the LG TV's
+    /// sessions itself, as device <c>lg-tv</c>; a plugin's own events carry its id.
+    /// </summary>
+    internal sealed class PluginWatchHistoryImpl(string pluginId, EventTelemetryLog telemetry) : IPluginWatchHistory
+    {
+        public IReadOnlyList<PluginWatchSession> GetSessions(int days)
+        {
+            if (!telemetry.IsEnabled)
+            {
+                return [];
+            }
+
+            var now = DateTimeOffset.Now;
+            days = Math.Clamp(days, 1, 90);
+            var events = telemetry.ReadEventsSince(EventTelemetryLog.StreamMedia, WatchTimeReport.ReadFrom(now, days), "session.ended");
+            return ParseSessions(events, DevicesOf(pluginId), DateOnly.FromDateTime(now.LocalDateTime).AddDays(-(days - 1)));
+        }
+
+        /// <summary>The sessions of <paramref name="devices"/> that started on or after <paramref name="fromDate"/> (local).</summary>
+        internal static IReadOnlyList<PluginWatchSession> ParseSessions(IEnumerable<JsonElement> events, IReadOnlySet<string> devices, DateOnly fromDate)
+        {
+            var list = new List<PluginWatchSession>();
+            foreach (var ev in events)
+            {
+                if (!ev.TryGetProperty("device", out var device) || device.ValueKind != JsonValueKind.String ||
+                    !devices.Contains(device.GetString() ?? string.Empty) ||
+                    !ev.TryGetProperty("event", out var name) || name.GetString() != "session.ended" ||
+                    !ev.TryGetProperty("ts", out var ts) || ts.ValueKind != JsonValueKind.String ||
+                    !DateTimeOffset.TryParse(ts.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var end) ||
+                    !ev.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                var duration = Number(data, "durationSec") ?? 0;
+                var seconds = Number(data, "exclusiveSec") ?? duration;
+                var start = end.AddSeconds(-Math.Max(0, duration));
+                if (seconds <= 0 || DateOnly.FromDateTime(start.LocalDateTime) < fromDate)
+                {
+                    continue;
+                }
+
+                var details = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var field in data.EnumerateObject())
+                {
+                    if (field.Value.ValueKind == JsonValueKind.String && field.Value.GetString() is { Length: > 0 } text)
+                    {
+                        details[field.Name] = text;
+                    }
+                }
+
+                list.Add(new PluginWatchSession(
+                    start,
+                    seconds,
+                    details.GetValueOrDefault("kind") ?? "unknown",
+                    details.GetValueOrDefault("title") ?? string.Empty,
+                    details));
+            }
+
+            list.Sort(static (a, b) => a.Start.CompareTo(b.Start));
+            return list;
+
+            static int? Number(JsonElement data, string field) =>
+                data.TryGetProperty(field, out var v) && v.ValueKind == JsonValueKind.Number ? (int)Math.Round(v.GetDouble()) : null;
+        }
+
+        /// <summary>The event-log devices of a plugin: its id, and <c>lg-tv</c> for the Smart TV plugin.</summary>
+        internal static IReadOnlySet<string> DevicesOf(string pluginId)
+        {
+            var id = pluginId.Trim().ToLowerInvariant();
+            return id == "smart-tv"
+                ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) { id, "lg-tv" }
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase) { id };
+        }
+    }
+
     /// <summary>The origin domain a plugin's actions change: tv for the LG TV, lighting for Hue, else plugin:<id>.</summary>
     public static string MapPluginToDomain(string pluginId) => pluginId.Trim().ToLowerInvariant() switch
     {
@@ -1382,6 +1461,7 @@ public sealed class PluginHostService : IAsyncDisposable
         IPluginReceiverBridge receiver,
         IPluginReceiverControl? receiverControl,
         IPluginEventLogger events,
+        IPluginWatchHistory watchHistory,
         Action<string, PluginHealthState, IReadOnlyDictionary<string, string>?> reportStatus,
         Func<bool> isAppShuttingDown,
         Func<string, string, IReadOnlyDictionary<string, string>?, CancellationToken, Task<PluginActionResult>> runPluginAction) : IPluginContext
@@ -1408,6 +1488,8 @@ public sealed class PluginHostService : IAsyncDisposable
         public IPluginReceiverControl? ReceiverControl { get; } = receiverControl;
 
         public IPluginEventLogger Events { get; } = events;
+
+        public IPluginWatchHistory WatchHistory { get; } = watchHistory;
 
         public HttpClient CreateHttpClient(bool allowLocalSelfSignedTls = false, TimeSpan? timeout = null)
         {

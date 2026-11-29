@@ -213,6 +213,12 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
 
     public event Action<LgTvLiveState>? StateChanged;
 
+    /// <summary>
+    /// The public schedule of a channel (by its name) around a time, from <see cref="TvScheduleCache"/>: second in the
+    /// order of the Live TV program, after the TV's on-air program and before its own guide.
+    /// </summary>
+    public Func<string, DateTimeOffset, IReadOnlyList<LgTvProgram>>? ScheduleLookup { get; set; }
+
     /// <summary>The TV's channel list, read once per connection (the plugin fetches the channels' logos from it).</summary>
     public event Action<IReadOnlyList<LgTvChannel>>? ChannelListLoaded;
 
@@ -344,6 +350,37 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
 
         await EnsureConnectedAsync(allowInteractivePairing: string.IsNullOrWhiteSpace(_configuredClientKey), forcePairing: false, ct: ct);
         return await SendRequestCoreAsync(uri, payload, ct, timeout ?? TimeSpan.FromSeconds(8));
+    }
+
+    /// <summary>
+    /// Switches Live TV to <paramref name="channel"/> (<c>ssap://tv/openChannel</c>). Another app is closed by starting
+    /// Live TV first, which then needs a moment before it takes a channel.
+    /// </summary>
+    public async Task OpenChannelAsync(LgTvChannel channel, CancellationToken ct = default)
+    {
+        if (_demoMode)
+        {
+            UpdateState(s => s with
+            {
+                ForegroundAppId = "com.webos.app.livetv",
+                ForegroundAppTitle = "Live TV",
+                CurrentChannelId = channel.Id,
+                CurrentChannelName = channel.Name,
+                CurrentChannelNumber = channel.Number,
+                CurrentProgram = null,
+                NextProgram = null,
+            });
+            return;
+        }
+
+        if (!CurrentState.IsLiveTv)
+        {
+            await LaunchAppAsync("com.webos.app.livetv", null, ct);
+            await Task.Delay(TimeSpan.FromSeconds(2), ct);
+        }
+
+        await RequestAsync("ssap://tv/openChannel", new { channelId = channel.Id }, ct);
+        _programQueryDue = true;
     }
 
     /// <summary>
@@ -1868,6 +1905,37 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
         _onAir = (requested, null);
         await TryQueryAsync("ssap://tv/getChannelCurrentProgramInfo", payload => HandleCurrentProgramInfo(payload, requested), ct);
         await TryQueryAsync("ssap://tv/getChannelProgramInfo", payload => HandleProgramInfo(payload, requested), ct);
+
+        // Neither reply may come (a TV without a guide): the public schedule still names the program.
+        if (string.Equals(requested, CurrentState.CurrentChannelId, StringComparison.Ordinal))
+        {
+            PublishProgram(PickFor(requested));
+        }
+    }
+
+    /// <summary>The public schedule changed: pick the current program again at the next refresh.</summary>
+    public void ScheduleChanged() => _programQueryDue = true;
+
+    /// <summary>The program for the channel asked for: on air from the TV, the public schedule, then the TV's guide.</summary>
+    private LgTvProgramGuide.Pick PickFor(string requested)
+    {
+        var now = DateTimeOffset.Now;
+        var onAir = string.Equals(_onAir.ChannelId, requested, StringComparison.Ordinal) ? _onAir.Program : null;
+        var guide = string.Equals(_guide.ChannelId, requested, StringComparison.Ordinal) ? _guide.Programs : [];
+        IReadOnlyList<LgTvProgram> schedule = [];
+        if (ScheduleLookup is { } lookup && CurrentState.CurrentChannelName is { Length: > 0 } name)
+        {
+            try
+            {
+                schedule = lookup(name, now);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+            {
+                DiagnosticLog?.Invoke($"The public TV schedule could not be read: {ex.Message}");
+            }
+        }
+
+        return LgTvProgramGuide.PickCurrent(guide, now, onAir, schedule);
     }
 
     /// <summary>
@@ -1900,8 +1968,7 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
         }
 
         _onAir = (requested, program);
-        var guide = string.Equals(_guide.ChannelId, requested, StringComparison.Ordinal) ? _guide.Programs : [];
-        PublishProgram(LgTvProgramGuide.PickCurrent(guide, DateTimeOffset.Now, program));
+        PublishProgram(PickFor(requested));
     }
 
     private void HandleProgramInfo(JsonElement payload, string requested)
@@ -1918,8 +1985,7 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
 
         var programs = LgTvProgramGuide.Parse(payload);
         _guide = (requested, programs);
-        var onAir = string.Equals(_onAir.ChannelId, requested, StringComparison.Ordinal) ? _onAir.Program : null;
-        PublishProgram(LgTvProgramGuide.PickCurrent(programs, DateTimeOffset.Now, onAir));
+        PublishProgram(PickFor(requested));
     }
 
     private void PublishProgram(LgTvProgramGuide.Pick pick)
