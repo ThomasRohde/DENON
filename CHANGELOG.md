@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Volume is the receiver's 0–98 number everywhere but the Deck's readout.** The Brain page's safe ceiling ("65",
+  was "65 (-15.0 dB)") and its status lines, the learned preferences ("Evening: ~41"), the Room Doctor hints ("Late-night
+  volume is high (52)", "lowering to 34", were "52.0" and "34.0"), the preset status line, the silent-volume hint, the
+  Insights activity feed ("Volume 54 → 50") and its volume chart axis, and the MCP replies ("Set Denon AVR volume to
+  52") no longer show dB. The 0–98 readout on the Deck shows "52", or "52.5" on a half step, instead of "52.0". The
+  Deck's readout keeps its switch to dB (Settings → Primary dB readout). The Insights report, the room state and the
+  MCP cards no longer carry `averageDb`, `volumeDb`, `maxSafeVolumeDb` or `levelDb`.
+- **MCP server instructions name the server as the client config does.** They say resources are read from
+  `denon-desktop` (with a hyphen, even where a client shows tool names as `denon_desktop`), with a ready Codex example:
+  `read_mcp_resource({server: "denon-desktop", uri: "denon://room/state"})`. Codex had tried `denon_desktop` and got
+  "unknown MCP server". They also ask clients to give volume as the 0–98 number, not in dB.
+
 ## [2.10.44] - 2026-11-29
 
 ### Fixed

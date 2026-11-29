@@ -335,7 +335,7 @@ public sealed class RoomIntelligenceService
                     Id: "avr-inaudible-volume",
                     Severity: "Suggestion",
                     Category: "Audio",
-                    Title: $"Volume is nearly silent ({status.Volume} / {FormatDb(status.Volume)})",
+                    Title: $"Volume is nearly silent ({status.Volume})",
                     Explanation: "Playback is active at an inaudible volume level.",
                     FixLabel: "Set Vol 26",
                     FixActionKey: "avr.safe_volume"));
@@ -349,8 +349,8 @@ public sealed class RoomIntelligenceService
                     Id: "late-night-loud",
                     Severity: "Suggestion",
                     Category: "Acoustics",
-                    Title: $"Late-night volume is high ({status.Volume}.0)",
-                    Explanation: "It's late — enabling Dynamic Volume (Heavy) and lowering to 34.0 keeps dialogue crisp without disturbing others.",
+                    Title: $"Late-night volume is high ({status.Volume})",
+                    Explanation: "It's late — enabling Dynamic Volume (Heavy) and lowering to 34 keeps dialogue crisp without disturbing others.",
                     FixLabel: "Late-Night Mode",
                     FixActionKey: "avr.late_night_comfort"));
             }
@@ -698,7 +698,6 @@ public sealed class RoomIntelligenceService
                     muted = g.IsMuted,
                 }),
                 volume = st?.Volume ?? 0,
-                volumeDb = st is not null ? FormatDb(st.Volume) : "—",
                 muted = st?.IsMuted ?? false,
                 inputSource = st?.InputSource ?? string.Empty,
                 soundMode = st?.SoundMode ?? string.Empty,
@@ -776,7 +775,6 @@ public sealed class RoomIntelligenceService
             {
                 permissionTier = settings.Mcp.PermissionTier.ToString(),
                 maxSafeVolume = settings.Mcp.MaxSafeVolume,
-                maxSafeVolumeDb = FormatDb(settings.Mcp.MaxSafeVolume),
             },
         };
     }
@@ -859,7 +857,6 @@ public sealed class RoomIntelligenceService
                     {
                         samples = kv.Value.SampleCount,
                         averageVolume = Math.Round(kv.Value.AverageVolume, 1),
-                        averageDb = FormatDb((int)Math.Round(kv.Value.AverageVolume)),
                         minVolume = kv.Value.MinVolume,
                         maxVolume = kv.Value.MaxVolume,
                     }),
@@ -893,7 +890,7 @@ public sealed class RoomIntelligenceService
             if (habits.VolumeByTimeBlock.TryGetValue(block, out var b) && b.SampleCount > 0)
             {
                 var avg = (int)Math.Round(b.AverageVolume);
-                parts.Add($"{block}: ~{avg} ({FormatDb(avg)})");
+                parts.Add($"{block}: ~{avg}");
             }
         }
 
@@ -905,14 +902,6 @@ public sealed class RoomIntelligenceService
         }
 
         return summary;
-    }
-
-    public static string FormatDb(int volume)
-    {
-        var db = volume - 80.0;
-        return db >= 0
-            ? $"+{db.ToString("0.0", CultureInfo.InvariantCulture)} dB"
-            : $"{db.ToString("0.0", CultureInfo.InvariantCulture)} dB";
     }
 
     public static string GetCurrentTimeBlock() => DateTime.Now.Hour switch

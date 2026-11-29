@@ -368,7 +368,6 @@ public sealed partial class DenonMcpServer
             inputName = DenonCatalog.GetFriendlyInputName(status.InputSource),
             soundMode = status.SoundMode,
             volume = Math.Round(volume, 1),
-            volumeDb = DenonVolumeMath.FormatDecibels(volume),
             maxVolume = status.MaxVolume,
             safeVolume,
             muted = status.IsMuted,
@@ -658,10 +657,9 @@ public sealed partial class DenonMcpServer
                 volume = new
                 {
                     r.Receiver.Volume.Average,
-                    r.Receiver.Volume.AverageDb,
                     r.Receiver.Volume.Changes,
-                    byBlock = r.Receiver.Volume.ByBlock.Select(b => new { b.Label, b.Average, b.AverageDb }),
-                    byApp = r.Receiver.Volume.ByApp.Take(6).Select(a => new { a.Label, a.Average, a.AverageDb }),
+                    byBlock = r.Receiver.Volume.ByBlock.Select(b => new { b.Label, b.Average }),
+                    byApp = r.Receiver.Volume.ByApp.Take(6).Select(a => new { a.Label, a.Average }),
                 },
             },
             automations = new
@@ -737,7 +735,6 @@ public sealed partial class DenonMcpServer
                 kind = l.Kind,
                 label = l.Label,
                 level = Math.Round(l.Level),
-                levelDb = DenonVolumeMath.FormatDecibels(Math.Round(l.Level)),
                 minutes = (int)Math.Round(l.Seconds / 60),
                 updated = l.UpdatedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
             }),

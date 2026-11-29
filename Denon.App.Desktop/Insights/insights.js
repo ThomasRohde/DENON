@@ -104,11 +104,6 @@ function shortDuration(sec) {
 }
 
 const pct = (share) => `${Math.round((share || 0) * 100)} %`;
-const db = (volume) => {
-  const v = volume - 80;
-  return `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1).replace(/\.0$/, "")} dB`;
-};
-
 const dateOf = (iso) => {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
@@ -745,7 +740,7 @@ function volumeChart(vol, period) {
   const innerH = height - pad.t - pad.b;
   const from = dateOf(period.from).getTime();
   const to = Date.now();
-  const pts = vol.points.map((p) => ({ t: new Date(p.ts).getTime(), v: p.volume, db: p.db }));
+  const pts = vol.points.map((p) => ({ t: new Date(p.ts).getTime(), v: p.volume }));
   let lo = Math.min(...pts.map((p) => p.v));
   let hi = Math.max(...pts.map((p) => p.v));
   if (hi - lo < 6) {
@@ -765,7 +760,7 @@ function volumeChart(vol, period) {
 
   for (const v of [lo, Math.round((lo + hi) / 2), hi]) {
     svg.append(s("line", { class: "grid-line", x1: pad.l, x2: width - pad.r, y1: y(v), y2: y(v) }));
-    svg.append(s("text", { x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, db(v)));
+    svg.append(s("text", { x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, String(v)));
   }
 
   // Steps: the volume holds until the next change.

@@ -176,9 +176,6 @@ Each one needs the real devices, and most change them or play media, so they wai
       volume above the safe ceiling, power off, or which Chromecast. Needs a client that supports it.
 - [ ] Room-state updates reach only session clients; 2026-07-28 clients get none until the SDK fans out resource
       updates over `subscriptions/listen` (csharp-sdk #1662). Claude Code is one of them (2.1.332 uses 2026-07-28).
-- [ ] dB is still shown beside the volume in UI text. Seen on the v2.10.44 Brain page: the safe ceiling "65 (-15.0 dB)"
-      and its status line, Learned preferences "~41 (-39.0 dB)"; the Room Doctor card shows "52.0" and "34.0" with a
-      decimal. The Insights feed builds "Volume 54 → 50 (−30 dB)" (`ActivityFeed`). Show the receiver's 0–98 number only.
 
 **Automations and plugins**
 - [ ] A node that two branches reach runs once per branch. A "join" node would need run state.

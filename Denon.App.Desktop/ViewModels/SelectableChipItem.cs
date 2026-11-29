@@ -60,14 +60,11 @@ public sealed class VolumePresetItem : ObservableObject
     {
         Level = level;
         Name = name;
-        DbLabel = DenonVolumeMath.FormatDecibels(level);
     }
 
     public int Level { get; }
 
     public string Name { get; }
-
-    public string DbLabel { get; }
 
     public string LevelLabel => Level.ToString();
 
