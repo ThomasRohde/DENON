@@ -105,10 +105,10 @@ Each one needs the real devices, and most change them or play media, so they wai
       second monitor with another scale opens at the right size; the tray flyout and Cinema window in Light and in
       each skin; the plugin grid with six or more plugins in a narrow window.
 - [ ] iPhone: remove the old phone-remote icon, scan the QR code, add it to the Home Screen again, and open it.
-- [ ] MCP: the now-playing card's play/pause button, the cards in Claude Desktop, and which protocol version Claude
-      Code and Claude Desktop choose.
-- [ ] #77 with real clients: an MCP call from Claude Code writes an audit line with the client name and 127.0.0.1;
-      a tool turned off on the Brain page disappears from the client's list after Save & Apply.
+- [ ] MCP in Claude Desktop: the now-playing card's play/pause button, the other cards, and which protocol version it
+      chooses. Claude Desktop has no Denon server set up yet (its config takes stdio only, so the local HTTP server needs
+      a bridge such as `mcp-remote`, then a restart of Claude Desktop). Claude Code 2.1.332 chooses 2026-07-28: it
+      starts with `server/discover`, no `initialize` (checked on v2.10.44, 2026-11-29).
 - [ ] #77 iPhone: switch the "arrive home" Shortcut to the webhook token (Cast & Remote → WEBHOOK TOKEN), and check
       it still runs; with LAN only on, it works on the home Wi-Fi and gets 403 over mobile data with a VPN.
 - [ ] #63 after the update that encrypts (the receiver, Hue, the LG TV and an MCP client were checked on
@@ -175,7 +175,10 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] Ask instead of refusing: input-required results (`InputRequiredException` with an elicitation) to confirm a
       volume above the safe ceiling, power off, or which Chromecast. Needs a client that supports it.
 - [ ] Room-state updates reach only session clients; 2026-07-28 clients get none until the SDK fans out resource
-      updates over `subscriptions/listen` (csharp-sdk #1662).
+      updates over `subscriptions/listen` (csharp-sdk #1662). Claude Code is one of them (2.1.332 uses 2026-07-28).
+- [ ] dB is still shown beside the volume in UI text. Seen on the v2.10.44 Brain page: the safe ceiling "65 (-15.0 dB)"
+      and its status line, Learned preferences "~41 (-39.0 dB)"; the Room Doctor card shows "52.0" and "34.0" with a
+      decimal. The Insights feed builds "Volume 54 → 50 (−30 dB)" (`ActivityFeed`). Show the receiver's 0–98 number only.
 
 **Automations and plugins**
 - [ ] A node that two branches reach runs once per branch. A "join" node would need run state.
