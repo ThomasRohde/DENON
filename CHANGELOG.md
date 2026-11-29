@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.45] - 2026-11-29
+
 ### Changed
 - **Volume is the receiver's 0–98 number everywhere but the Deck's readout.** The Brain page's safe ceiling ("65",
   was "65 (-15.0 dB)") and its status lines, the learned preferences ("Evening: ~41"), the Room Doctor hints ("Late-night
