@@ -32,6 +32,7 @@ public sealed partial class SmartTvPlugin
             context.Logger.Info,
             context.Logger.Warning);
         _scheduleCache.Updated += OnScheduleUpdated;
+        InitializeReminders(context);
         _client.ScheduleLookup = LookupSchedule;
         _guideSourcesKey = null;
         ConfigureGuideSources();

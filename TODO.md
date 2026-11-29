@@ -32,6 +32,10 @@ Each one needs the real devices, and most change them or play media, so they wai
       Reference Level Offset row (it needs Dynamic EQ on) and the Direct / Pure Direct rows (blocked by mode).
 
 **Smart TV and casting**
+- [ ] Guide reminders on the real TV: set a bell on a program 6–10 min ahead; at 5 min before, the TV shows the
+      message (while on), the PC shows the balloon and the log says "TV reminder: …". A series bell from "For you".
+- [ ] Phone remote: bells in the TV tab (with `tv.remind`, `tv.reminders`, `tv.remind_cancel`) and the reminder on
+      the phone when it is open.
 - [ ] Guide tab with the real TV: the log says "TV guide: tvtid.tv2.dk gave 7 days …" and "N of the TV's 125 channels
       have a schedule"; the deck shows the right film on TV 2 during a film; one Watch on a show on now switches the
       channel (ask first). Try an XMLTV feed (for example epgshare01's DK1) for Rai 1, HISTORY2 and CNBC.

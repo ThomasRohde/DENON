@@ -111,6 +111,9 @@ public sealed class PluginHostService : IAsyncDisposable
 
     public event Action? PluginsChanged;
 
+    /// <summary>A plugin asked to notify the user (plugin id, title, message); the desktop shows the tray balloon.</summary>
+    public event Action<string, string, string>? PluginNotified;
+
     public string ExternalPluginsDirectory => AppDataPaths.ExternalPluginsDirectory;
 
     public IReadOnlyList<PluginRecordSnapshot> GetPlugins()
@@ -792,7 +795,8 @@ public sealed class PluginHostService : IAsyncDisposable
                 NotifyPluginsChanged();
             },
             () => IsStoppingAll,
-            (target, action, parameters, ct) => ExecuteActionAsync(target, action, parameters, "plugin", ct));
+            (target, action, parameters, ct) => ExecuteActionAsync(target, action, parameters, "plugin", ct),
+            (title, message) => RaiseNotification(manifest.Id, logger, title, message));
 
         lock (_syncRoot)
         {
@@ -1446,6 +1450,33 @@ public sealed class PluginHostService : IAsyncDisposable
         }
     }
 
+    /// <summary>Logs a plugin's notification and passes it on (trimmed: a title of 64 and a message of 256 characters at most).</summary>
+    private void RaiseNotification(string pluginId, IPluginLogger logger, string? title, string? message)
+    {
+        var cleanTitle = Trim(title, 64);
+        var cleanMessage = Trim(message, 256);
+        if (cleanTitle.Length == 0 && cleanMessage.Length == 0)
+        {
+            return;
+        }
+
+        logger.Info($"Notification: {cleanTitle}: {cleanMessage}");
+        try
+        {
+            PluginNotified?.Invoke(pluginId, cleanTitle, cleanMessage);
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"Notification could not be shown: {ex.Message}");
+        }
+
+        static string Trim(string? text, int max)
+        {
+            var t = (text ?? string.Empty).Trim();
+            return t.Length <= max ? t : t[..(max - 1)] + "…";
+        }
+    }
+
     /// <summary>The origin domain a plugin's actions change: tv for the LG TV, lighting for Hue, else plugin:<id>.</summary>
     public static string MapPluginToDomain(string pluginId) => pluginId.Trim().ToLowerInvariant() switch
     {
@@ -1464,7 +1495,8 @@ public sealed class PluginHostService : IAsyncDisposable
         IPluginWatchHistory watchHistory,
         Action<string, PluginHealthState, IReadOnlyDictionary<string, string>?> reportStatus,
         Func<bool> isAppShuttingDown,
-        Func<string, string, IReadOnlyDictionary<string, string>?, CancellationToken, Task<PluginActionResult>> runPluginAction) : IPluginContext
+        Func<string, string, IReadOnlyDictionary<string, string>?, CancellationToken, Task<PluginActionResult>> runPluginAction,
+        Action<string, string> notify) : IPluginContext
     {
         public string PluginId { get; } = pluginId;
 
@@ -1519,6 +1551,8 @@ public sealed class PluginHostService : IAsyncDisposable
 
         public void ReportStatus(string statusText, PluginHealthState health, IReadOnlyDictionary<string, string>? details) =>
             reportStatus(statusText, health, details);
+
+        public void Notify(string title, string message) => notify(title, message);
 
     }
 }

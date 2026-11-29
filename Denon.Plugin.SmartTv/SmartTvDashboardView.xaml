@@ -15,6 +15,8 @@
         <Geometry x:Key="TvIconRewind">M11.5,12L20,18V6M11,18V6L2.5,12L11,18Z</Geometry>
         <Geometry x:Key="TvIconForward">M13,6V18L21.5,12M4,18L12.5,12L4,6V18Z</Geometry>
         <Geometry x:Key="TvIconStop">M18,18H6V6H18V18Z</Geometry>
+        <Geometry x:Key="TvIconBell">M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21</Geometry>
+        <Geometry x:Key="TvIconBellOutline">M10,21H14A2,2 0 0,1 12,23A2,2 0 0,1 10,21M21,19V20H3V19L5,17V11C5,7.9 7,5.2 10,4.3V4A2,2 0 0,1 12,2A2,2 0 0,1 14,4V4.3C17,5.2 19,7.9 19,11V17L21,19M17,11A5,5 0 0,0 12,6A5,5 0 0,0 7,11V18H17V11Z</Geometry>
 
         <Style x:Key="TelemetryTile" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource SidebarBgBrush}" />
@@ -138,7 +140,7 @@
             </Setter>
         </Style>
 
-        <!-- A program row in the Guide: time, title and details, and Watch while it is on air. -->
+        <!-- A program row in the Guide: time, title and details; a bell (reminder) before it starts, Watch while it is on air. -->
         <DataTemplate x:Key="GuideProgramRowTemplate">
             <Border x:Name="Row" Background="Transparent" BorderBrush="{DynamicResource Ink08Brush}" BorderThickness="0,0,0,1" Padding="{skin:Space 4,6}">
                 <Grid>
@@ -155,9 +157,19 @@
                         <TextBlock Text="{Binding Detail}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextFaintBrush}" TextWrapping="Wrap" Visibility="{Binding HasDetail, Converter={StaticResource TvBoolToVis}}" />
                     </StackPanel>
                     <Button x:Name="WatchBtn" Grid.Column="4" Content="Watch" Command="{Binding DataContext.WatchChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding ChannelId}" Style="{StaticResource TvBtn}" Padding="{skin:Space 9,4}" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="On now: switch the TV to this channel" />
+                    <Button x:Name="BellBtn" Grid.Column="4" Command="{Binding DataContext.ToggleReminderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                            Style="{StaticResource TvChipBtn}" Padding="{skin:Space 7,5}" VerticalAlignment="Center"
+                            Visibility="{Binding CanRemind, Converter={StaticResource TvBoolToVis}}"
+                            ToolTip="{Binding ReminderTip}" AutomationProperties.Name="{Binding ReminderName}">
+                        <Path x:Name="BellIcon" Data="{StaticResource TvIconBellOutline}" Width="{skin:Size 14}" Height="{skin:Size 14}" Stretch="Uniform" Fill="{DynamicResource TextFaintBrush}" />
+                    </Button>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsReminded}" Value="True">
+                    <Setter TargetName="BellIcon" Property="Data" Value="{StaticResource TvIconBell}" />
+                    <Setter TargetName="BellIcon" Property="Fill" Value="{DynamicResource AccentBrightBrush}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsOnAir}" Value="True">
                     <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentBgBrush}" />
                     <Setter TargetName="WatchBtn" Property="Visibility" Value="Visible" />
@@ -730,19 +742,40 @@
                                                     </ItemsControl.ItemsPanel>
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <Border x:Name="Chip" Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource Ink12Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius03}" Padding="{skin:Space 8,4}" Margin="{skin:Space 0,0,6,6}" ToolTip="{Binding Detail}">
-                                                                <TextBlock FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextPrimaryBrush}">
-                                                                    <Run Text="{Binding TimeText, Mode=OneWay}" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource TextMutedBrush}" />
-                                                                    <Run Text=" " />
-                                                                    <Run Text="{Binding Title, Mode=OneWay}" />
-                                                                </TextBlock>
-                                                            </Border>
-                                                            <DataTemplate.Triggers>
-                                                                <DataTrigger Binding="{Binding IsOnAir}" Value="True">
-                                                                    <Setter TargetName="Chip" Property="Background" Value="{DynamicResource AccentBgBrush}" />
-                                                                    <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
-                                                                </DataTrigger>
-                                                            </DataTemplate.Triggers>
+                                                            <Button Command="{Binding DataContext.ToggleReminderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                                    IsEnabled="{Binding CanRemind}" Cursor="Hand" Margin="{skin:Space 0,0,6,6}" Focusable="True"
+                                                                    ToolTip="{Binding ReminderTip}" AutomationProperties.Name="{Binding ReminderName}">
+                                                                <Button.Template>
+                                                                    <ControlTemplate TargetType="Button">
+                                                                        <Border x:Name="Chip" Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource Ink12Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius03}" Padding="{skin:Space 8,4}">
+                                                                            <StackPanel Orientation="Horizontal">
+                                                                                <Path x:Name="ChipBell" Data="{StaticResource TvIconBell}" Width="{skin:Size 11}" Height="{skin:Size 11}" Stretch="Uniform" Fill="{DynamicResource AccentBrightBrush}" Margin="{skin:Space 0,0,5,0}" VerticalAlignment="Center" Visibility="Collapsed" />
+                                                                                <TextBlock FontSize="{DynamicResource FontSize04}" Foreground="{DynamicResource TextPrimaryBrush}">
+                                                                                    <Run Text="{Binding TimeText, Mode=OneWay}" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource TextMutedBrush}" />
+                                                                                    <Run Text=" " />
+                                                                                    <Run Text="{Binding Title, Mode=OneWay}" />
+                                                                                </TextBlock>
+                                                                            </StackPanel>
+                                                                        </Border>
+                                                                        <ControlTemplate.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsOnAir}" Value="True">
+                                                                                <Setter TargetName="Chip" Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                                                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding IsReminded}" Value="True">
+                                                                                <Setter TargetName="ChipBell" Property="Visibility" Value="Visible" />
+                                                                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
+                                                                            </DataTrigger>
+                                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
+                                                                            </Trigger>
+                                                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
+                                                                            </Trigger>
+                                                                        </ControlTemplate.Triggers>
+                                                                    </ControlTemplate>
+                                                                </Button.Template>
+                                                            </Button>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
@@ -755,6 +788,39 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="2">
+                        <!-- Reminders: 5 minutes before, on the TV and the PC -->
+                        <Border Style="{StaticResource SurfaceCard}" Margin="{skin:Space 0,0,0,14}" Visibility="{Binding HasReminders, Converter={StaticResource TvBoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="REMINDERS · 5 MIN BEFORE" FontSize="{DynamicResource FontSize03}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,8}" />
+                                <ItemsControl ItemsSource="{Binding GuideReminders}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="{skin:Space 0,0,0,6}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="{skin:Size 8}" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="{skin:Size 8}" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Path Grid.Column="0" Data="{StaticResource TvIconBell}" Width="{skin:Size 12}" Height="{skin:Size 12}" Stretch="Uniform" Fill="{DynamicResource AccentBrightBrush}" VerticalAlignment="Center" />
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="{Binding Title}" FontSize="{DynamicResource FontSize05}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource TextFaintBrush}">
+                                                        <Run Text="{Binding WhenText, Mode=OneWay}" />
+                                                        <Run Text=" · " />
+                                                        <Run Text="{Binding ChannelName, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <Button Grid.Column="4" Content="✕" Command="{Binding DataContext.RemoveReminderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Id}"
+                                                        Style="{StaticResource TvChipBtn}" Padding="{skin:Space 8,3}" VerticalAlignment="Center" ToolTip="Remove this reminder" AutomationProperties.Name="{Binding RemoveName}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
                         <!-- For you: the next airing of each series watched before -->
                         <Border Style="{StaticResource SurfaceCard}" Margin="{skin:Space 0,0,0,14}">
                             <StackPanel>
@@ -1010,6 +1076,8 @@
                         <TextBlock Text="TV GUIDE" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,6}" />
                         <CheckBox Content="Public TV schedules (Guide tab and the Live TV program)" IsChecked="{Binding PublicTvSchedules}" Foreground="{DynamicResource TextStrongBrush}" Margin="{skin:Space 0,0,0,8}"
                                   ToolTip="Whole days for all channels are fetched once a day and kept for 7 days, so no server learns which channel you watch. In Denmark: tvtid.tv2.dk and dr.dk." />
+                        <CheckBox Content="Show Guide reminders on the TV screen" IsChecked="{Binding ReminderOnTv}" Foreground="{DynamicResource TextStrongBrush}" Margin="{skin:Space 0,0,0,8}"
+                                  ToolTip="5 minutes before a program with a bell, a message on the TV while it is on (it never turns the TV on). The PC shows a notification too." />
                         <TextBlock Text="XMLTV ADDRESS OR FILE (ANY COUNTRY, OPTIONAL)" FontSize="{DynamicResource FontSize02}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,4}" />
                         <TextBox AutomationProperties.Name="XMLTV address or file" Text="{Binding TvGuideXmltvUrl}" Style="{StaticResource TvInput}" FontFamily="{DynamicResource MonoFont}" Tag="https://…/guide.xml.gz" Margin="{skin:Space 0,0,0,4}" />
                         <TextBlock Text="An XMLTV schedule from your provider or an EPG site (plain or .gz). Its channels come first; the TV's own guide fills in the rest."
@@ -1018,7 +1086,7 @@
                                    TextWrapping="Wrap"
                                    Margin="{skin:Space 0,0,0,10}" />
 
-                        <TextBlock Text="Changes save automatically. All 25 Smart TV actions (Screen Off, eARC, HDMI 1–4, YouTube, Netflix, Plex, Play/Pause, Toasts) are also available in Smart Scenes 2.0, Global Hotkeys &amp; Couch Phone Remote!"
+                        <TextBlock Text="Changes save automatically. All 30 Smart TV actions (Screen Off, eARC, HDMI 1–4, YouTube, Netflix, Plex, Play/Pause, Toasts) are also available in Smart Scenes 2.0, Global Hotkeys &amp; Couch Phone Remote!"
                                    FontSize="{DynamicResource FontSize04}"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    TextWrapping="Wrap" />

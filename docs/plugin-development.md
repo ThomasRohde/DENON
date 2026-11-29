@@ -9,7 +9,7 @@ See also: [CONTRIBUTING.md](../CONTRIBUTING.md) and [SECURITY.md](../SECURITY.md
 ## The Plugin SDK
 
 - The SDK is the project `Denon.App.PluginSdk`. Its version is `<Version>` in
-  [`Denon.App.PluginSdk.csproj`](../Denon.App.PluginSdk/Denon.App.PluginSdk.csproj) (now 2.7.0).
+  [`Denon.App.PluginSdk.csproj`](../Denon.App.PluginSdk/Denon.App.PluginSdk.csproj) (now 2.8.0).
 - A plugin is a public, non-abstract class that implements `IDenonPlugin` and has a constructor with no
   parameters. The host creates it with `Activator.CreateInstance`. The only SDK attribute is `[PluginSecret]`
   (see [Secrets](#secrets)).
@@ -151,6 +151,7 @@ plugin (see `ReceiverControl` below). Declare the others so that they agree with
 | `WatchHistory` | `GetSessions(days)`: the ended watch sessions of the plugin's own device (the `session.ended` events on `media` with its id as the device; the LG TV's are `lg-tv`), never another device's. `Seconds` counts as in Insights; `Details` has the event's text fields. Empty while event logging is off (SDK 2.7). |
 | `CreateHttpClient(allowLocalSelfSignedTls, timeout)` | An `HttpClient` for LAN devices. The default timeout is 8 seconds. With `allowLocalSelfSignedTls`, a self-signed certificate is accepted only from a LAN address or a `.local` name. |
 | `ReportStatus(text, health)` and `ReportStatus(text, health, details)` | The status line and health on the Plugins page. `details` is a string dictionary; each report replaces the previous details. |
+| `Notify(title, message)` | A short notification on the PC (the tray balloon) for something the user asked to hear about, such as a TV reminder. Nothing shows while notifications are off in Settings (SDK 2.8). |
 | `RunPluginActionAsync(pluginId, actionId, parameters)` | Runs an action of another plugin. It fails without an exception when that plugin is missing or disabled. |
 
 ### Storage

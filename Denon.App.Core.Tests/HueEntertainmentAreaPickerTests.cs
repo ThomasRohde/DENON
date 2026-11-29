@@ -163,6 +163,10 @@ public sealed class HueEntertainmentAreaPickerTests
 
         public IPluginWatchHistory WatchHistory { get; } = new NoWatchHistory();
 
+        public void Notify(string title, string message)
+        {
+        }
+
         public IPluginStorage Storage => storage;
 
         public IPluginReceiverBridge Receiver => this;

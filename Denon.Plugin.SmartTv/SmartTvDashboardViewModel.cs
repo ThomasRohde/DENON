@@ -556,6 +556,7 @@ public sealed partial class SmartTvDashboardViewModel : INotifyPropertyChanged
                 ShowSceneToast = cfg.ShowSceneToastOnTv;
                 ChannelLogos = cfg.ChannelLogos;
                 PublicTvSchedules = cfg.PublicTvSchedules;
+                ReminderOnTv = cfg.ReminderOnTv;
                 TvGuideXmltvUrl = cfg.TvGuideXmltvUrl;
                 SwitchToArcOnDenon = cfg.SwitchToArcOnDenonPowerOn;
                 MuteSpeakersOnDenon = cfg.MuteTvSpeakersOnDenonPowerOn;
@@ -854,6 +855,7 @@ public sealed partial class SmartTvDashboardViewModel : INotifyPropertyChanged
             ChannelLogos = ChannelLogos,
             ChannelLogoOverrides = _plugin.Config.ChannelLogoOverrides,
             PublicTvSchedules = PublicTvSchedules,
+            ReminderOnTv = ReminderOnTv,
             TvGuideXmltvUrl = TvGuideXmltvUrl,
             SwitchToArcOnDenonPowerOn = SwitchToArcOnDenon,
             MuteTvSpeakersOnDenonPowerOn = MuteSpeakersOnDenon,
