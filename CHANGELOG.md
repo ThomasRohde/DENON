@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   A choice of another output (optical, Bluetooth) is left alone.
 - **A wake the Denon asks for logs its failure**: "Wake TV when Denon powers ON" (and the other Denon-linked TV
   actions) dropped a failed result, so a wake that did nothing left no trace. It is a warning in the log now.
+- **The Live TV program is today's, or none** (Smart TV 2.5.1): the TV's guide (`getChannelProgramInfo`) can hold
+  another day, and a day shift then showed tomorrow's 15:10 show during today's film (TV 2). The day shift is gone;
+  the program on air from the TV (`getChannelCurrentProgramInfo`) comes first and shows at once, the guide only when it
+  covers now, and "next" must follow the current program. Replies are bound to the channel they were asked for.
 - **No MAC address, no talk of Wake-on-LAN**: without a MAC the HDMI-CEC wake says "No MAC address for Wake-on-LAN"
   instead of "The TV did not answer Wake-on-LAN in 15 s".
 
