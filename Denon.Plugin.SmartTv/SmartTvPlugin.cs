@@ -222,6 +222,13 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                     return ReportAction("Switched TV to HDMI 4.");
 
                 case "tv.livetv":
+                    if (!_config.DemoMode && _client.IsConnected && !IsTvOn(_client.CurrentState))
+                    {
+                        // A TV in standby takes the launch and stays dark. No wake here: automations run this action,
+                        // and only Power On may turn the TV on.
+                        return PluginActionResult.Fail("The TV is in standby. Press Power On first.");
+                    }
+
                     await _client.LaunchAppAsync("com.webos.app.livetv", null, cancellationToken);
                     return ReportAction("Switched TV to Live TV.");
 
@@ -366,7 +373,7 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                         }
                     }
                 }
-                else if (!receiverEvent.Snapshot.IsPoweredOn && _config.TurnOffWithDenonStandby && _client.IsConnected)
+                else if (!receiverEvent.Snapshot.IsPoweredOn && _config.TurnOffWithDenonStandby && IsTvOn(_client.CurrentState))
                 {
                     await ExecuteActionAsync("tv.power_off", null, cancellationToken);
                 }
@@ -694,6 +701,14 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
          powerState.Contains("Suspend", StringComparison.OrdinalIgnoreCase) ||
          powerState.Contains("Power Off", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// The TV is on: connected and not in a standby power state. With Quick Start+ ("Always Ready") webOS keeps its
+    /// network link in "Active Standby" and still answers, so a connection alone does not mean the TV is on.
+    /// "Screen Off" (audio only) is on.
+    /// </summary>
+    internal static bool IsTvOn(LgTvLiveState state) =>
+        state.IsConnected && !IsStandbyPowerState(state.PowerState);
+
     private void EmitTvTelemetryDeltas(LgTvLiveState state)
     {
         if (state.IsDemo || _context is null || !_isStarted)
@@ -727,19 +742,27 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             }
         }
 
+        // A wake from a standby seen on this same connection is a power-on (the socket never dropped). A connect
+        // starts with the power state unknown, so a reconnect's first app is not counted twice.
+        var wokeOnSameConnection = prev.IsConnected && state.IsConnected && IsStandbyPowerState(prev.PowerState) && IsTvOn(state);
+
         if (now < _baselineUntil)
         {
             return;
         }
 
-        if (prev.IsConnected != state.IsConnected)
+        // On and standby follow the power state too: with Quick Start+ the TV stays connected in "Active Standby",
+        // and the remote's power button then changes only the power state.
+        var wasOn = IsTvOn(prev);
+        var isOn = IsTvOn(state);
+        if (wasOn != isOn)
         {
             _context.Events.RecordEvent(
                 "power.changed",
                 new Dictionary<string, object?>
                 {
-                    ["from"] = prev.IsConnected ? "on" : "standby",
-                    ["to"] = state.IsConnected ? "on" : "standby",
+                    ["from"] = wasOn ? "on" : "standby",
+                    ["to"] = isOn ? "on" : "standby",
                     ["powerState"] = state.PowerState,
                     ["model"] = state.ModelName,
                 },
@@ -764,7 +787,12 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         }
 
         var fromAppId = prev.ForegroundAppId;
-        if (string.IsNullOrWhiteSpace(fromAppId) && _appBeforeDisconnect is { } before &&
+        if (wokeOnSameConnection)
+        {
+            // Woke from standby on the same connection: a power-on, like a reconnect after standby.
+            fromAppId = string.Empty;
+        }
+        else if (string.IsNullOrWhiteSpace(fromAppId) && _appBeforeDisconnect is { } before &&
             !string.IsNullOrWhiteSpace(state.ForegroundAppId))
         {
             // The first app after a reconnect. A power-on reports fromAppId "" ("TV on → Live TV" keys on it); a
@@ -1300,6 +1328,18 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     {
         if (_client.IsConnected)
         {
+            await _client.QueryPowerStateAsync(ct); // A push can be missed: ask before deciding.
+        }
+
+        var live = _client.CurrentState;
+        if (IsTvOn(live))
+        {
+            if (live.IsScreenOff)
+            {
+                await _client.TurnOnScreenAsync(ct);
+                return ReportAction("The TV was on with the screen off; turned the screen on.");
+            }
+
             return ReportAction("The TV is already on.");
         }
 
@@ -1328,7 +1368,7 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                         return ReportAction("Sent Wake-on-LAN magic packets to TV.");
                     }
 
-                    if (await TryConnectAsync(ct))
+                    if (await IsAwakeAsync(ct))
                     {
                         return ReportAction($"The TV woke on Wake-on-LAN after {clock.Elapsed.TotalSeconds:0} s.");
                     }
@@ -1371,7 +1411,7 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             var cec = System.Diagnostics.Stopwatch.StartNew();
             while (cec.Elapsed < CecWakeWindow)
             {
-                if (await TryConnectAsync(ct))
+                if (await IsAwakeAsync(ct))
                 {
                     if (!launched)
                     {
@@ -1579,6 +1619,23 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         return false;
     }
 
+    /// <summary>One try: true when the TV answers and is out of standby (it can answer in "Active Standby").</summary>
+    private async Task<bool> IsAwakeAsync(CancellationToken ct)
+    {
+        if (!await TryConnectAsync(ct))
+        {
+            return false;
+        }
+
+        if (IsTvOn(_client.CurrentState))
+        {
+            return true;
+        }
+
+        await _client.QueryPowerStateAsync(ct);
+        return IsTvOn(_client.CurrentState);
+    }
+
     /// <summary>One connect try. True when the TV answers.</summary>
     private async Task<bool> TryConnectAsync(CancellationToken ct)
     {
@@ -1622,7 +1679,12 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             return;
         }
 
-        if (live.IsConnected)
+        if (live.IsConnected && IsStandbyPowerState(live.PowerState))
+        {
+            var standbyLabel = string.IsNullOrWhiteSpace(live.ModelName) ? _config.TvName : live.ModelName;
+            _context?.ReportStatus($"Standby • {standbyLabel} • answers on the network (Quick Start+)", PluginHealthState.Idle, BuildStatusDetails(live));
+        }
+        else if (live.IsConnected)
         {
             var label = string.IsNullOrWhiteSpace(live.ModelName) ? _config.TvName : live.ModelName;
             var screenTag = live.IsScreenOff ? " • Screen Off" : string.Empty;
