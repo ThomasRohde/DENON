@@ -725,7 +725,7 @@ public sealed class AutomationEngineService : BackgroundService
                 ? new ReceiverFacts(null, null, null)
                 : new ReceiverFacts(
                     status is { IsPoweredOn: true, IsMainZoneOn: true }, status.InputSource, status.IsMuted,
-                    HeosPlaying(status));
+                    HeosPlaying(status), status.VolumeExact > 0.01 ? status.VolumeExact : status.Volume);
         }
 
         /// <summary>
@@ -834,6 +834,27 @@ public sealed class AutomationEngineService : BackgroundService
                     var own = await receiver.GetOwnHeosPlayerAsync(ct);
                     await receiver.LeaveHeosGroupAsync(own.PlayerId, ct);
                     return $"{own.Name} plays alone";
+                }
+                case "sleep_timer":
+                {
+                    // "off" or 0 ends it; otherwise minutes, 1–120 (the receiver's range).
+                    var minutes = AutomationGraphValidator.SleepMinutes(value);
+                    await receiver.SetSleepTimerAsync(minutes, ct);
+                    return minutes is { } m ? $"Sleep timer {m} min" : "Sleep timer off";
+                }
+                case "dynamic_volume":
+                {
+                    var mode = AutomationGraphValidator.DynamicVolumeMode(value)
+                               ?? throw new InvalidOperationException($"'{value}' is not a Dynamic Volume setting (off, light, medium, heavy).");
+                    await receiver.SetDynamicVolumeAsync(mode, ct);
+                    return $"Dynamic Volume {mode}";
+                }
+                case "dynamic_eq":
+                {
+                    var on = AutomationGraphValidator.OnOff(value)
+                             ?? throw new InvalidOperationException($"Dynamic EQ takes on or off, not '{value}'.");
+                    await receiver.SetDynamicEqAsync(on, ct);
+                    return on ? "Dynamic EQ on" : "Dynamic EQ off";
                 }
                 case "group_volume":
                 {

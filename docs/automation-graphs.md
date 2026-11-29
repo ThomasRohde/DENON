@@ -32,7 +32,8 @@ editor, a page that the app serves on `127.0.0.1` (the Insights server) and show
 - `config`: a flat map of strings. Plugin action parameters use keys `p:<name>`, e.g. `p:roomId`.
 - `edges`: `port` is the output port of `from`. Every node except a trigger has one input.
 - `filter` (on triggers and conditions): `key=value` terms, comma-separated, all of which must match;
-  `key!=value` for "not"; `a|b` for either value (`source=DR1|TV 2`; `source!=DR1|TV 2` matches neither). `stream`,
+  `key!=value` for "not"; `a|b` for either value (`source=DR1|TV 2`; `source!=DR1|TV 2` matches neither);
+  `key>50`, `key>=50`, `key<50`, `key<=50` compare numbers (a missing or non-number value never matches). `stream`,
   `device` and `origin` test the event itself, other keys its data.
 
 ## Node types
@@ -46,12 +47,12 @@ editor, a page that the app serves on `127.0.0.1` (the Insights server) and show
 | `trigger.source` | trigger | `out` | `source` (a source name such as `DR1`, `Netflix`, `Media Player`; empty for any), `filter` (`kind=tv_channel`, `from=…`) |
 | `condition.event` | condition | `yes`, `no` | `filter`: tests the data of the event that started the run |
 | `condition.time` | condition | `yes`, `no` | `from`, `to` (`HH:mm`, may pass midnight), `days` |
-| `condition.receiver` | condition | `yes`, `no` | `power` (`any`, `on`, `standby`, `idle` = standby, or on with HEOS stopped or paused; another input is never idle), `input` (code or empty), `muted` (`any`, `yes`, `no`) |
+| `condition.receiver` | condition | `yes`, `no` | `power` (`any`, `on`, `standby`, `idle` = standby, or on with HEOS stopped or paused; another input is never idle), `input` (code or empty), `muted` (`any`, `yes`, `no`), `minVolume` and `maxVolume` (optional, 0–98: the volume must be in that range) |
 | `condition.recent_event` | condition | `yes`, `no` | `event` (names, comma-separated, `*` suffix allowed), `seconds` (1–3600), `filter` (e.g. `origin=external`): yes when a matching event happened that recently; the triggering event never counts |
 | `condition.source` | condition | `yes`, `no` | What plays now, as Volume memory names it: `source` (names, `a|b` for either; empty for any), `kind` (`any`, `tv_channel`, `tv_app`, `cast`, `appletv`, `input`). No in standby and while the TV has not said what plays |
 | `action.scene` | action | `out` | `sceneId` |
 | `action.plugin` | action | `out` | `pluginId`, `actionId`, `p:<name>` parameters |
-| `action.receiver` | action | `out` | `command` (`power_on`, `power_off`, `mute`, `unmute`, `volume`, `input`, `sound_mode`, `zone2_on`, `zone2_off`, `zone2_volume`, `zone2_source`, `zone2_mute`, `zone2_unmute`, `group_with`, `ungroup`, `group_volume`), `value` |
+| `action.receiver` | action | `out` | `command` (`power_on`, `power_off`, `mute`, `unmute`, `volume`, `input`, `sound_mode`, `zone2_on`, `zone2_off`, `zone2_volume`, `zone2_source`, `zone2_mute`, `zone2_unmute`, `group_with`, `ungroup`, `group_volume`, `sleep_timer`, `dynamic_volume`, `dynamic_eq`), `value` |
 | `action.delay` | action | `out` | `seconds` (1–600) |
 | `action.learned_volume` | action | `out` | `pin` (optional, 0–98): without it, sets the Volume memory level of what plays now; with it, pins what plays now at that level first, so Volume memory keeps it there and stops learning it (Forget on the Volume memory page undoes it). Capped at the safe volume |
 
@@ -70,6 +71,8 @@ The `value` of `action.receiver` by command:
 - `group_with`: HEOS player names (or ids), comma-separated. This receiver leads the group and the players play what it
   plays. `ungroup` takes this receiver out of its group (a leader ends the group). `group_volume` sets the volume of the
   group this receiver is in.
+- `sleep_timer`: minutes 1–120, or `off` (or `0`). `dynamic_volume`: `off`, `light`, `medium`, `heavy` (or the codes
+  `OFF`, `LIT`, `MED`, `HEV`). `dynamic_eq`: `on` or `off`.
 - The other commands take no value.
 
 ## How a run works
@@ -91,7 +94,8 @@ The `value` of `action.receiver` by command:
 5. A webhook call starts its automations itself and waits up to 4 s for them, then answers
    `200 { hook, automations: [name], results: [{ automation, outcome, message }], message }`. `outcome` is `ran`,
    `nothing` (its checks said no; the message says why), `skipped` (in its cooldown; the message says until when),
-   `paused`, `failed` or `running` (still busy after 4 s). `message` has one line per automation, for example
+   `paused`, `failed` or `running` (still busy after 4 s; its message says how long its Wait steps take at most, for
+   example "goodnight: running; it waits up to 5 min 5 s in all"). `message` has one line per automation, for example
    `iPhone: arrive home → Morning Jazz: nothing to do: the receiver is on`. An iPhone Shortcut shows it with
    Get Dictionary Value `message` → Show Result.
 

@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Automation receiver commands: sleep timer, Dynamic Volume and Dynamic EQ** (`sleep_timer` minutes 1–120 or off,
+  `dynamic_volume` off/light/medium/heavy, `dynamic_eq` on/off), for example "22:30: Dynamic Volume heavy and a
+  60-minute sleep timer".
+- **A volume range in the Receiver state check** ("Volume at least" / "Volume at most", 0–98), for example "only when
+  the volume is 55 or more".
+- **Filters compare numbers**: `to>50`, `>=`, `<`, `<=` in every trigger and condition filter (`volume.settled` with
+  `to>55`). A missing or non-number value never matches.
+
+### Changed
+- **A webhook that is still running after 4 s says how long it can take**: "goodnight: running; it waits up to 5 min
+  5 s in all, so it finishes within about 5 min 10 s. The activity log shows what it did." (was "still running").
+- **The MCP preview of an automation reads as a tree** for hosts without the card: one step per line, indented by
+  branch, with "yes:" and "no:" (was one "→" chain that mixed the branches).
+
+### Fixed
+- **Crash recovery keeps whole numbers whole.** The session data the app saves for a crash came back with every number
+  as a decimal (5 read as 5.0), because `cond ? long : double` widens the long. The plugins' checkpoint was right.
+
 ## [2.10.47] - 2026-11-29
 
 ### Added

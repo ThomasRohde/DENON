@@ -233,7 +233,13 @@ public sealed class McpServerIntegrationTests : IAsyncLifetime
                 ["edges"] = new object[] { new { from = "t", port = "out", to = "w" }, new { from = "w", port = "yes", to = "a" } },
             },
         };
-        var data = (await client.CallToolAsync("preview_automation", good)).StructuredContent!.Value;
+        var result = await client.CallToolAsync("preview_automation", good);
+        var data = result.StructuredContent!.Value;
+
+        // Hosts without the card read the text: one step per line, indented by branch.
+        var text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(static c => c.Text));
+        Assert.Contains("\n  - Time window (", text);
+        Assert.Contains("\n    - yes: Smart Scene (", text);
         Assert.Equal("preview", data.GetProperty("mode").GetString());
         Assert.Equal(0, data.GetProperty("problems").GetArrayLength());
         var steps = data.GetProperty("steps").EnumerateArray().ToList();

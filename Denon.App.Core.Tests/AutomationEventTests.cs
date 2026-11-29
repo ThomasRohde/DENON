@@ -841,6 +841,97 @@ public sealed class AutomationEventTests : IDisposable
     }
 
     [Fact]
+    public void Filters_compare_numbers()
+    {
+        var loud = Event("volume.settled", data: [("to", 54), ("from", "48.5")]);
+        Assert.True(AutomationTriggers.FilterMatches(loud, AutomationTriggers.ParseFilter("to>50")));
+        Assert.True(AutomationTriggers.FilterMatches(loud, AutomationTriggers.ParseFilter("to>=54, from<50")));
+        Assert.False(AutomationTriggers.FilterMatches(loud, AutomationTriggers.ParseFilter("to<54")));
+        Assert.True(AutomationTriggers.FilterMatches(loud, AutomationTriggers.ParseFilter("from <= 48.5")));
+        Assert.False(AutomationTriggers.FilterMatches(loud, AutomationTriggers.ParseFilter("missing>1")));  // no value: no match
+        Assert.False(AutomationTriggers.FilterMatches(Event("x", data: [("to", "loud")]), AutomationTriggers.ParseFilter("to>1")));
+        Assert.Equal(">=", Assert.Single(AutomationTriggers.ParseFilter("to >= 50")).Op);
+    }
+
+    [Fact]
+    public void The_receiver_condition_checks_a_volume_range()
+    {
+        var effects = new FakeEffects { Facts = new ReceiverFacts(true, "TV", false, Volume: 52) };
+        var ev = Event("manual");
+        (bool Pass, string Why) Check(string min, string max) =>
+            AutomationGraphRunner.Evaluate(Node("c", AutomationNodeTypes.ConditionReceiver, ("power", "on"), ("minVolume", min), ("maxVolume", max)), ev, effects, DateTimeOffset.Now);
+
+        Assert.Equal((true, "Yes: the receiver is on, the volume is 52."), Check("48", ""));
+        Assert.Equal((false, "No: the volume is 52, not 40–50."), Check("40", "50"));
+        Assert.Equal((false, "No: the volume is 52, not 50 or less."), Check("", "50"));
+        Assert.True(Check("", "").Pass);
+
+        effects.Facts = new ReceiverFacts(true, "TV", false);
+        Assert.Equal((false, "No: the volume is not known."), Check("40", ""));
+
+        var graph = new AutomationGraph
+        {
+            Id = "v", Name = "v",
+            Nodes = [Node("t", AutomationNodeTypes.TriggerWebhook, ("hook", "v")), Node("c", AutomationNodeTypes.ConditionReceiver, ("power", "any"), ("minVolume", "120"))],
+            Edges = [Edge("t", "c")],
+        };
+        Assert.Equal("c", Assert.Single(AutomationGraphValidator.Validate(graph)).NodeId);
+    }
+
+    [Theory]
+    [InlineData("sleep_timer", "30", "receiver:sleep_timer:30")]
+    [InlineData("sleep_timer", "off", "receiver:sleep_timer:off")]
+    [InlineData("dynamic_volume", "heavy", "receiver:dynamic_volume:heavy")]
+    [InlineData("dynamic_eq", "on", "receiver:dynamic_eq:on")]
+    public async Task New_receiver_commands_validate_and_run(string command, string value, string call)
+    {
+        var graph = new AutomationGraph
+        {
+            Id = "r", Name = "r",
+            Nodes = [Node("t", AutomationNodeTypes.TriggerWebhook, ("hook", "r")), Node("a", AutomationNodeTypes.ActionReceiver, ("command", command), ("value", value))],
+            Edges = [Edge("t", "a")],
+        };
+        Assert.Empty(AutomationGraphValidator.Validate(graph));
+        var effects = new FakeEffects();
+        await AutomationGraphRunner.RunAsync(graph, graph.FindNode("t")!, null, "Run", effects, dryRun: false, DateTimeOffset.Now, default);
+        Assert.Equal([call], effects.Calls);
+
+        graph.FindNode("a")!.Config["value"] = "loud";
+        Assert.Single(AutomationGraphValidator.Validate(graph));
+    }
+
+    [Fact]
+    public void The_receiver_values_read_as_the_receiver_codes()
+    {
+        Assert.Equal(30, AutomationGraphValidator.SleepMinutes("30"));
+        Assert.Equal(120, AutomationGraphValidator.SleepMinutes("200"));
+        Assert.Null(AutomationGraphValidator.SleepMinutes("off"));
+        Assert.Equal("HEV", AutomationGraphValidator.DynamicVolumeMode("Heavy"));
+        Assert.Equal("LIT", AutomationGraphValidator.DynamicVolumeMode("lit"));
+        Assert.Null(AutomationGraphValidator.DynamicVolumeMode("loud"));
+        Assert.True(AutomationGraphValidator.OnOff("ON"));
+        Assert.False(AutomationGraphValidator.OnOff("0"));
+    }
+
+    [Fact]
+    public void The_longest_wait_follows_the_longest_path()
+    {
+        var graph = new AutomationGraph
+        {
+            Id = "w", Name = "w",
+            Nodes =
+            [
+                Node("t", AutomationNodeTypes.TriggerWebhook, ("hook", "goodnight")),
+                Node("w5", AutomationNodeTypes.ActionDelay, ("seconds", "5")),
+                Node("w300", AutomationNodeTypes.ActionDelay, ("seconds", "300")),
+                Node("w60", AutomationNodeTypes.ActionDelay, ("seconds", "60")),
+            ],
+            Edges = [Edge("t", "w5"), Edge("w5", "w300"), Edge("t", "w60")],
+        };
+        Assert.Equal(305, AutomationGraphRunner.LongestWaitSeconds(graph, "t"));
+    }
+
+    [Fact]
     public void Filters_take_alternatives_with_a_bar()
     {
         var tv2 = Event("source.changed", data: [("source", "TV 2"), ("kind", "tv_channel")]);
@@ -1047,7 +1138,7 @@ public sealed class AutomationEventTests : IDisposable
         {
             var reply = await rig.Handler.HandleAsync("POST", "/api/hooks/slow", null, "", rig.Store.Current.Remote.OwnerToken, CancellationToken.None);
             Assert.Contains("\"outcome\":\"running\"", reply.Body);
-            Assert.Contains("slow: still running.", reply.Body);
+            Assert.Contains("slow: running; it waits up to 5 s in all, so it finishes within about 10 s.", reply.Body);
         }
         finally
         {
