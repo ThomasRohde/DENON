@@ -827,7 +827,11 @@ public sealed class AppSettingsStore
             var alias = SlugNormalizer.Normalize(string.IsNullOrWhiteSpace(station.Alias) ? displayName : station.Alias);
             alias = EnsureUniqueAlias(alias, seenAliases);
 
-            normalized.Add(new StationPreset(alias, displayName.Trim(), station.Url.Trim()));
+            normalized.Add(new StationPreset(alias, displayName.Trim(), station.Url.Trim())
+            {
+                LogoUrl = station.LogoUrl?.Trim() ?? string.Empty,
+                TuneInLogo = station.TuneInLogo,
+            });
         }
 
         return normalized.Count == 0 && seedDefaultsIfEmpty ? ReceiverSettings.CreateDefaultStations() : normalized;

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Denon.App.Core.Infrastructure;
+using Denon.App.Core.Models;
 
 namespace Denon.App.Core.Services;
 
@@ -12,8 +13,9 @@ public sealed record TuneInStation(string Name, string ImageUrl, string GuideId)
 /// <summary>
 /// Logos for the saved stations. The receiver gives no picture for a station that this app starts from a stream
 /// address (HEOS reports "Url Stream" with an empty image), so the logo comes from TuneIn's public directory: one
-/// search by the station's name, once per station. The logo's address is kept in <c>station-logos.json</c>; later
-/// starts ask nothing. Only the station's name goes to TuneIn.
+/// search by the station's name, once per station, over https. The logo's address is kept in <c>station-logos.json</c>;
+/// later starts ask nothing. Only the station's name goes to TuneIn. A station can have its own logo instead (an https
+/// address or an image file) and can turn the TuneIn lookup off (<see cref="StationPreset.LogoUrl"/>, <see cref="StationPreset.TuneInLogo"/>).
 /// </summary>
 public sealed class StationLogoService
 {
@@ -26,7 +28,11 @@ public sealed class StationLogoService
     private readonly object _sync = new();
     private readonly Dictionary<string, StoredLogo> _logos = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Task<string?>> _lookups = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _dataUris = new(StringComparer.Ordinal);
     private bool _loaded;
+
+    private const int MaxLogoBytes = 512 * 1024;
+    private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase) { ".png", ".jpg", ".jpeg", ".gif", ".webp" };
 
     public StationLogoService(AppLogStore logStore)
         : this(logStore, handler: null, cacheFile: null)
@@ -42,8 +48,199 @@ public sealed class StationLogoService
         _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("DenonDesktop/2.0");
     }
 
+    /// <summary>The deadline for a logo download (the headers and the body).</summary>
+    internal TimeSpan DownloadTimeout { get; init; } = TimeSpan.FromSeconds(8);
+
     /// <summary>A lookup found a logo for this station name. Raised on a thread-pool thread.</summary>
     public event Action<string>? LogoFound;
+
+    /// <summary>
+    /// The logo of a saved station, never from the network: its own logo address when it has a valid one, else the
+    /// TuneIn logo from the file on this PC (when its TuneIn lookup is on), else null.
+    /// </summary>
+    public string? TryGet(StationPreset? station)
+    {
+        if (station is null)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(station.LogoUrl))
+        {
+            return OwnLogoAddress(station.LogoUrl);
+        }
+
+        return station.TuneInLogo ? TryGet(station.DisplayName) : null;
+    }
+
+    /// <summary>
+    /// The logo of a saved station: its own logo, else one TuneIn search (when its TuneIn lookup is on). A station
+    /// with its own logo address never goes to TuneIn, even when the address does not work.
+    /// </summary>
+    public Task<string?> EnsureAsync(StationPreset? station, CancellationToken cancellationToken = default)
+    {
+        if (station is null)
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        if (!string.IsNullOrWhiteSpace(station.LogoUrl))
+        {
+            return Task.FromResult(OwnLogoAddress(station.LogoUrl));
+        }
+
+        return station.TuneInLogo ? EnsureAsync(station.DisplayName, cancellationToken) : Task.FromResult<string?>(null);
+    }
+
+    /// <summary>
+    /// A station's own logo as an address the app can show: an https address, or an image file on this PC (a full
+    /// path or a file:// address) as a file:// address. Null for anything else (plain http, a relative path, a file
+    /// that is not there, an unknown picture type).
+    /// </summary>
+    public static string? OwnLogoAddress(string? logo)
+    {
+        var text = logo?.Trim().Trim('"');
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        if (Uri.TryCreate(text, UriKind.Absolute, out var uri))
+        {
+            if (uri.Scheme == Uri.UriSchemeHttps)
+            {
+                return uri.AbsoluteUri;
+            }
+
+            if (!uri.IsFile)
+            {
+                return null;
+            }
+
+            text = uri.LocalPath;
+        }
+
+        if (!Path.IsPathFullyQualified(text) || text.StartsWith(@"\\", StringComparison.Ordinal) ||
+            !ImageExtensions.Contains(Path.GetExtension(text)) || !File.Exists(text))
+        {
+            return null;
+        }
+
+        return new Uri(text).AbsoluteUri;
+    }
+
+    /// <summary>
+    /// TuneIn's logo servers answer over https too, so a TuneIn logo is always fetched over https. Other addresses
+    /// are kept as they are.
+    /// </summary>
+    internal static string SecureTuneInAddress(string url)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttp &&
+            (uri.Host.EndsWith(".tunein.com", StringComparison.OrdinalIgnoreCase) ||
+             uri.Host.EndsWith(".radiotime.com", StringComparison.OrdinalIgnoreCase)))
+        {
+            return new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri.AbsoluteUri;
+        }
+
+        return url;
+    }
+
+    /// <summary>
+    /// A logo as a data: address for a page that may not load pictures from other servers (the MCP card) or from
+    /// this PC (the phone remote): an https address is downloaded once, a file:// address is read. Null when the
+    /// picture does not load, is larger than 512 KB, or is not a PNG, JPEG, GIF or WebP picture.
+    /// </summary>
+    public async Task<string?> GetDataUriAsync(string? logoUrl, CancellationToken cancellationToken = default)
+    {
+        if (!Uri.TryCreate(logoUrl, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && !uri.IsFile))
+        {
+            return null;
+        }
+
+        lock (_sync)
+        {
+            if (_dataUris.TryGetValue(uri.AbsoluteUri, out var known))
+            {
+                return known;
+            }
+        }
+
+        byte[]? bytes = null;
+        try
+        {
+            if (uri.IsFile)
+            {
+                var info = new FileInfo(uri.LocalPath);
+                if (info.Exists && info.Length <= MaxLogoBytes)
+                {
+                    bytes = await File.ReadAllBytesAsync(info.FullName, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            else
+            {
+                // One deadline for the headers and the body: a server that stalls in the body cannot hold the card.
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                deadline.CancelAfter(DownloadTimeout);
+                using var response = await _httpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode && response.Content.Headers.ContentLength is null or <= MaxLogoBytes)
+                {
+                    bytes = await ReadAtMostAsync(response.Content, deadline.Token).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException)
+        {
+            _logStore.Warning($"Station logo: could not load {uri.AbsoluteUri}: {exception.Message}");
+            return null;
+        }
+
+        var dataUri = bytes is { Length: > 0 and <= MaxLogoBytes } && ImageMimeType(bytes) is { } mime
+            ? $"data:{mime};base64,{Convert.ToBase64String(bytes)}"
+            : null;
+        if (dataUri is null)
+        {
+            return null;
+        }
+
+        lock (_sync)
+        {
+            if (_dataUris.Count >= 16)
+            {
+                _dataUris.Clear();
+            }
+
+            _dataUris[uri.AbsoluteUri] = dataUri;
+        }
+
+        return dataUri;
+    }
+
+    /// <summary>
+    /// The body when it is at most 512 KB, else null. The read stops past the limit, so a server that sends no length
+    /// (a chunked answer) cannot make the app hold a large download.
+    /// </summary>
+    private static async Task<byte[]?> ReadAtMostAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        var buffer = new byte[MaxLogoBytes + 1];
+        var total = 0;
+        int read;
+        while (total < buffer.Length &&
+               (read = await stream.ReadAsync(buffer.AsMemory(total), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            total += read;
+        }
+
+        return total > MaxLogoBytes ? null : buffer[..total];
+    }
+
+    /// <summary>The picture type by its first bytes; null when it is not a PNG, JPEG, GIF or WebP picture.</summary>
+    internal static string? ImageMimeType(ReadOnlySpan<byte> b) =>
+        b.Length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47 ? "image/png" :
+        b.Length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF ? "image/jpeg" :
+        b.Length > 6 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8' ? "image/gif" :
+        b.Length > 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P' ? "image/webp" :
+        null;
 
     /// <summary>The logo of a station from the file on this PC, or null. Never asks the network.</summary>
     public string? TryGet(string? stationName)
@@ -185,7 +382,7 @@ public sealed class StationLogoService
                     Text(outline, "image") is { Length: > 0 } image &&
                     (image.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || image.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
                 {
-                    into.Add(new TuneInStation(name, image, Text(outline, "guide_id") ?? string.Empty));
+                    into.Add(new TuneInStation(name, SecureTuneInAddress(image), Text(outline, "guide_id") ?? string.Empty));
                 }
 
                 if (outline.TryGetProperty("children", out var children))
@@ -302,7 +499,7 @@ public sealed class StationLogoService
                 {
                     if (!string.IsNullOrWhiteSpace(logo.LogoUrl))
                     {
-                        _logos[key] = logo;
+                        _logos[key] = logo with { LogoUrl = SecureTuneInAddress(logo.LogoUrl) };
                     }
                 }
             }

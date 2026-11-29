@@ -128,6 +128,13 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
                 return JsonOk(BuildStatusPayload(role));
             }
 
+            // The logo of the playing station as a data: address (its own logo file on this PC, which the phone cannot
+            // load by address). Only the playing station's logo: the phone cannot name a file.
+            if (method.Equals("GET", StringComparison.OrdinalIgnoreCase) && path.Equals("/api/station-logo", StringComparison.OrdinalIgnoreCase))
+            {
+                return JsonOk(new { dataUri = await ActiveStationLogoDataUriAsync(cancellationToken) });
+            }
+
             if (method.Equals("GET", StringComparison.OrdinalIgnoreCase) && path.Equals("/api/youtube/search", StringComparison.OrdinalIgnoreCase))
             {
                 var q = ExtractQueryParam(query, "q");
@@ -550,6 +557,7 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
         string title;
         string detail;
         string artwork = string.Empty;
+        string? stationLogoKey = null;
 
         if (!snapshot.IsConnected && status is null)
         {
@@ -576,20 +584,28 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
         else if (status is not null)
         {
             connectionState = "connected";
-            var activeStationName = !string.IsNullOrWhiteSpace(status.ActiveStationAlias)
-                ? settings.Stations.FirstOrDefault(s => string.Equals(s.Alias, status.ActiveStationAlias, StringComparison.OrdinalIgnoreCase))?.DisplayName
+            var activeStation = !string.IsNullOrWhiteSpace(status.ActiveStationAlias)
+                ? settings.Stations.FirstOrDefault(s => string.Equals(s.Alias, status.ActiveStationAlias, StringComparison.OrdinalIgnoreCase))
                 : null;
+            var activeStationName = activeStation?.DisplayName;
+            var stationLogo = _stationLogos?.TryGet(activeStation);
             var resolved = NowPlayingResolver.Resolve(
                 status,
                 activeStationName: activeStationName,
                 plugins: _pluginHost.GetPlugins(),
                 activeLocalTrack: localSnap.IsActive ? localSnap.CurrentTrack : null,
                 activeYouTubeTrack: ytSnap.IsActive ? ytSnap.CurrentTrack : null,
-                activeStationLogoUrl: _stationLogos?.TryGet(activeStationName));
+                activeStationLogoUrl: stationLogo);
             title = resolved.Title;
             detail = resolved.Detail;
-            // Only a web picture: a phone cannot load a file on this PC, and the path must not leave the PC.
+            // Only a web picture: a phone cannot load a file on this PC, and the path must not leave the PC. A
+            // station's own logo file is sent by GET /api/station-logo instead (the address is the key that says when
+            // to fetch it again).
             artwork = IsWebAddress(resolved.ImageUrl) ? resolved.ImageUrl : string.Empty;
+            if (artwork.Length == 0 && stationLogo is not null && string.Equals(resolved.ImageUrl, stationLogo, StringComparison.Ordinal))
+            {
+                stationLogoKey = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(stationLogo)))[..12];
+            }
         }
         else
         {
@@ -619,6 +635,7 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
             nowPlayingTitle = title,
             nowPlayingDetail = detail,
             artworkUrl = artwork,
+            stationLogoKey,
             scenes = settings.Scenes.Select(static s => new { id = s.Id, name = s.Name, badge = s.Badge, accentHex = s.AccentHex }),
             inputs = DenonCatalog.InputSources.Select(opt => new
             {
@@ -705,6 +722,19 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
             Duration: duration,
             ThumbnailUrl: $"https://i.ytimg.com/vi/{videoId}/hqdefault.jpg",
             WatchUrl: $"https://www.youtube.com/watch?v={videoId}");
+    }
+
+    private async Task<string?> ActiveStationLogoDataUriAsync(CancellationToken cancellationToken)
+    {
+        var status = _stateStore.Snapshot.Status;
+        if (_stationLogos is null || status is null || string.IsNullOrWhiteSpace(status.ActiveStationAlias))
+        {
+            return null;
+        }
+
+        var station = _settingsStore.Current.Receiver.Stations
+            .FirstOrDefault(s => string.Equals(s.Alias, status.ActiveStationAlias, StringComparison.OrdinalIgnoreCase));
+        return await _stationLogos.GetDataUriAsync(_stationLogos.TryGet(station), cancellationToken);
     }
 
     internal static bool IsWebAddress(string? url) =>

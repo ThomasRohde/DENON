@@ -184,7 +184,7 @@ public sealed partial class DenonMcpServer
     /// <summary>The read-only card tools; null when <paramref name="toolName"/> is not one.</summary>
     private async Task<CallToolResult?> TryHandleAppCardAsync(string toolName, JsonElement args, CancellationToken ct) => toolName switch
     {
-        NowPlayingToolName => ShowNowPlaying(),
+        NowPlayingToolName => await ShowNowPlayingAsync(ct),
         RoomRemoteToolName => CardResult(BuildRoomRemotePayload(), RoomRemoteText),
         AutomationPreviewToolName => CardResult(BuildAutomationPayload(args), AutomationText),
         InsightsToolName => CardResult(BuildInsightsPayload(GetInt(args, "days") ?? 7), InsightsText),
@@ -297,21 +297,41 @@ public sealed partial class DenonMcpServer
 
     // ── Now playing ───────────────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>The active station's name, the same way the room-state payload finds it.</summary>
-    private string? ActiveStationName(ReceiverStatus status) =>
+    /// <summary>The active saved station, the same way the room-state payload finds it.</summary>
+    private StationPreset? ActiveStation(ReceiverStatus status) =>
         string.IsNullOrWhiteSpace(status.ActiveStationAlias)
             ? null
             : _settingsStore.Current.Receiver.Stations
-                .FirstOrDefault(s => string.Equals(s.Alias, status.ActiveStationAlias, StringComparison.OrdinalIgnoreCase))?.DisplayName;
+                .FirstOrDefault(s => string.Equals(s.Alias, status.ActiveStationAlias, StringComparison.OrdinalIgnoreCase));
 
-    private ResolvedNowPlaying Resolve(ReceiverStatus status) => NowPlayingResolver.Resolve(
-        status,
-        activeStationName: ActiveStationName(status),
-        plugins: _pluginHost.GetPlugins(),
-        activeYouTubeTrack: _queueService.IsYouTubePlaybackActive ? _queueService.Snapshot.CurrentTrack : null);
+    private ResolvedNowPlaying Resolve(ReceiverStatus status)
+    {
+        var station = ActiveStation(status);
+        return NowPlayingResolver.Resolve(
+            status,
+            activeStationName: station?.DisplayName,
+            plugins: _pluginHost.GetPlugins(),
+            activeYouTubeTrack: _queueService.IsYouTubePlaybackActive ? _queueService.Snapshot.CurrentTrack : null,
+            activeStationLogoUrl: _stationLogos?.TryGet(station));
+    }
+
+    /// <summary>
+    /// The station logo the card shows, as a data: address (an MCP App may not load pictures from other servers or
+    /// files): only when the hero shows the playing station's logo. Other pictures stay out of the card.
+    /// </summary>
+    private async Task<string?> StationLogoDataUriAsync(ReceiverStatus status, ResolvedNowPlaying resolved, CancellationToken ct)
+    {
+        if (_stationLogos is null || _stationLogos.TryGet(ActiveStation(status)) is not { } logo ||
+            !string.Equals(resolved.ImageUrl, logo, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return await _stationLogos.GetDataUriAsync(logo, ct);
+    }
 
     /// <summary>What the now-playing card shows (and what a host without MCP Apps gets as structured content).</summary>
-    internal object BuildNowPlayingPayload()
+    internal async Task<object> BuildNowPlayingPayloadAsync(CancellationToken ct = default)
     {
         var snapshot = _stateStore.Snapshot;
         var status = snapshot.IsConnected ? snapshot.Status : null;
@@ -342,6 +362,7 @@ public sealed partial class DenonMcpServer
             receiver = string.IsNullOrWhiteSpace(status.Player.Model) ? "Denon AVR" : status.Player.Model,
             title = resolved.Title,
             detail = resolved.Detail,
+            stationLogo = await StationLogoDataUriAsync(status, resolved, ct),
             playState = resolved.PlayStateLabel,
             input = status.InputSource,
             inputName = DenonCatalog.GetFriendlyInputName(status.InputSource),
@@ -358,7 +379,7 @@ public sealed partial class DenonMcpServer
         };
     }
 
-    private CallToolResult ShowNowPlaying() => CardResult(BuildNowPlayingPayload(), s =>
+    private async Task<CallToolResult> ShowNowPlayingAsync(CancellationToken ct) => CardResult(await BuildNowPlayingPayloadAsync(ct), s =>
         s.TryGetProperty("on", out var on) && on.GetBoolean()
             ? $"{Str(s, "title")} — {Str(s, "detail")}. {Str(s, "inputName")}, {Str(s, "soundMode")}, volume {Num(s, "volume")}" +
               $"{(s.TryGetProperty("muted", out var m) && m.GetBoolean() ? ", muted" : string.Empty)}."

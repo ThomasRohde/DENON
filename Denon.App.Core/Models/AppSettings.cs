@@ -262,7 +262,16 @@ public sealed class StationPreset
 
     public string Url { get; set; } = string.Empty;
 
-    public StationPreset Clone() => new(Alias, DisplayName, Url);
+    /// <summary>
+    /// The station's own logo: an https address or an image file on this PC. Empty uses the TuneIn logo (when
+    /// <see cref="TuneInLogo"/> is on).
+    /// </summary>
+    public string LogoUrl { get; set; } = string.Empty;
+
+    /// <summary>Looks the station's logo up in TuneIn's directory by its name. Off: only <see cref="LogoUrl"/> counts.</summary>
+    public bool TuneInLogo { get; set; } = true;
+
+    public StationPreset Clone() => new(Alias, DisplayName, Url) { LogoUrl = LogoUrl, TuneInLogo = TuneInLogo };
 }
 
 public sealed class TelemetrySettings

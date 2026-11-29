@@ -206,6 +206,30 @@
                                                 </StackPanel>
                                             </Grid>
 
+                                            <!-- The station's own logo (https or an image file), and the TuneIn lookup switch. -->
+                                            <Grid Margin="{skin:Space 44,6,0,0}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="Logo" VerticalAlignment="Center" Margin="{skin:Space 0,0,8,0}"
+                                                           Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSize05}" />
+                                                <TextBox Grid.Column="1" Text="{Binding LogoUrl, UpdateSourceTrigger=PropertyChanged, Delay=400}"
+                                                         ToolTip="The station's own logo: an https address or the full path of an image file on this PC. Empty uses the TuneIn logo."
+                                                         AutomationProperties.Name="{Binding DisplayName, StringFormat='Logo address for {0}'}"
+                                                         Padding="{skin:Space 8,4}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize05}" />
+                                                <CheckBox AutomationProperties.Name="{Binding DisplayName, StringFormat='Look up the logo of {0} on TuneIn'}" Grid.Column="2" Content="Look up on TuneIn" IsChecked="{Binding TuneInLogo}" VerticalAlignment="Center"
+                                                          Margin="{skin:Space 10,0,0,0}" Foreground="{DynamicResource TextStrongBrush}"
+                                                          ToolTip="Search TuneIn's directory for a logo by the station's name when it has no own logo. Off: no TuneIn search." />
+                                            </Grid>
+                                            <TextBlock sdk:LiveRegion.Polite="True" Text="{Binding LogoProblem}"
+                                                       Foreground="{DynamicResource WarningTextBrush}"
+                                                       FontSize="{DynamicResource FontSize04}"
+                                                       Margin="{skin:Space 44,4,0,0}"
+                                                       TextWrapping="Wrap"
+                                                       Visibility="{Binding LogoProblem, Converter={StaticResource StringToVis}}" />
+
                                             <TextBlock Text="{Binding ProbeStatusText}"
                                                        Foreground="{Binding ProbeSucceeded, Converter={StaticResource NullableBoolToBrush}}"
                                                        FontSize="{DynamicResource FontSize04}"

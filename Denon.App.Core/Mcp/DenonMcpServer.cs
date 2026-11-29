@@ -72,6 +72,7 @@ public sealed partial class DenonMcpServer : IAsyncDisposable
     private readonly VolumeMemoryStore _volumeMemory;
     private readonly AppLogStore _logStore;
     private readonly McpAuditLog _auditLog;
+    private readonly StationLogoService? _stationLogos;
 
     // Filled by ASP.NET Core for each request: the tool calls read the caller's address from it.
     private readonly HttpContextAccessor _httpContext = new();
@@ -105,7 +106,8 @@ public sealed partial class DenonMcpServer : IAsyncDisposable
         EventTelemetryLog telemetry,
         VolumeMemoryStore volumeMemory,
         AppLogStore logStore,
-        McpAuditLog auditLog)
+        McpAuditLog auditLog,
+        StationLogoService? stationLogos = null)
     {
         _settingsStore = settingsStore;
         _receiverController = receiverController;
@@ -121,6 +123,7 @@ public sealed partial class DenonMcpServer : IAsyncDisposable
         _volumeMemory = volumeMemory;
         _logStore = logStore;
         _auditLog = auditLog;
+        _stationLogos = stationLogos;
 
         _intelligence.RoomGraphChanged += NotifyRoomStateUpdated;
         _pluginHost.PluginsChanged += SyncTools;

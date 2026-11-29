@@ -138,7 +138,7 @@ public sealed class ChannelLogoCache
                     continue;
                 }
 
-                if (ChannelLogoMatcher.Match(name, catalogFiles) is not { } logo)
+                if ((ChannelLogoMatcher.Match(name, catalogFiles) ?? ChannelLogoPins.Find(name)) is not { } logo)
                 {
                     misses.Add(name);
                     continue;

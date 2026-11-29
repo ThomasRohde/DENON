@@ -9,13 +9,21 @@
 .volume { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px; }
 .readout { font-family: var(--font-mono); font-size: 13px; min-width: 9em; white-space: nowrap; }
 .readout.muted { color: var(--warn); }
+.hero { display: flex; align-items: center; gap: 12px; }
+.hero > div { min-width: 0; }
+.logo { width: 56px; height: 56px; flex: none; object-fit: contain; border-radius: 8px; }
 </style>
 </head>
 <body>
 <main class="card" aria-live="polite">
   <div class="top"><span class="name" id="receiver">Denon Desktop</span><span class="right"><span class="pill" id="power">…</span></span></div>
-  <h1 id="title">Loading…</h1>
-  <p class="detail" id="detail"></p>
+  <div class="hero">
+    <img class="logo" id="logo" alt="Station logo" hidden>
+    <div>
+      <h1 id="title">Loading…</h1>
+      <p class="detail" id="detail"></p>
+    </div>
+  </div>
   <div class="facts" id="facts"></div>
   <div class="volume" id="volumeRow" hidden>
     <button class="step" id="down" title="Volume down 2 steps" aria-label="Volume down">−</button>
@@ -46,6 +54,11 @@ function render(data) {
   power.classList.toggle("on", !!data.on);
   $("title").textContent = data.title || "";
   $("detail").textContent = data.detail || "";
+  // The playing station's logo, sent as a data: address (the card loads nothing from other servers).
+  const logo = $("logo");
+  const hasLogo = typeof data.stationLogo === "string" && data.stationLogo.startsWith("data:image/");
+  if (hasLogo && logo.getAttribute("src") !== data.stationLogo) logo.setAttribute("src", data.stationLogo);
+  logo.hidden = !hasLogo;
 
   const facts = $("facts");
   facts.replaceChildren();

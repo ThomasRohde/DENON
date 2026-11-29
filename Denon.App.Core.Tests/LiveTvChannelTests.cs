@@ -130,6 +130,84 @@ public sealed class LiveTvChannelTests
         Assert.Equal("countries/united-kingdom", ChannelLogoCache.FoldersForRegion("GB")[0]);
     }
 
+    // ---------------------------------------------------------------- shipped logo pins
+
+    [Fact]
+    public void The_shipped_pins_are_plain_logo_files_for_names_the_rules_cannot_match()
+    {
+        Assert.Equal(12, ChannelLogoPins.Shipped.Count);
+        foreach (var (channel, path) in ChannelLogoPins.Shipped)
+        {
+            var file = ChannelLogoPins.Find(channel)!;
+            Assert.Equal(path, file.Path);
+            Assert.StartsWith("countries/", file.Folder);
+            Assert.NotNull(ChannelLogoMatcher.StemWords(file.FileName)); // A .png file, not a style variant.
+
+            // The pin is needed: the Danish region never lists the file's folder, or the rules do not find the file
+            // even when it is listed.
+            Assert.True(
+                !ChannelLogoCache.FoldersForRegion("DK").Contains(file.Folder) || ChannelLogoMatcher.Match(channel, [.. Catalog, file]) is null,
+                channel);
+        }
+
+        Assert.Equal("rai-1-it.png", ChannelLogoPins.Find(" rai 1 ")?.FileName); // Trimmed, any case.
+        Assert.Null(ChannelLogoPins.Find("Infokanalen")); // No logo in tv-logos at all.
+    }
+
+    private sealed class FakeTvLogos : HttpMessageHandler
+    {
+        public List<string> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            Requests.Add(url);
+            if (url.StartsWith("https://api.github.com/", StringComparison.Ordinal))
+            {
+                // Every folder lists DR1 and a CNBC logo of its own.
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""[{ "type": "file", "name": "dr1-dk.png" }, { "type": "file", "name": "cnbc-dk.png" }]"""),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13]),
+            });
+        }
+    }
+
+    [Fact]
+    public async Task A_shipped_pin_fills_a_miss_and_the_user_pin_and_the_region_folder_win()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "denon-pins-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var tvLogos = new FakeTvLogos();
+            var cache = new ChannelLogoCache(root, () => new HttpClient(tvLogos), _ => { }, _ => { });
+            await cache.EnsureAsync(
+                ["DR1", "Rai 1", "France 2", "CNBC", "Infokanalen"],
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["France 2"] = "none" },
+                CancellationToken.None);
+
+            Assert.Equal("rai-1-it.png", Path.GetFileName(cache.TryGetLogoPath("Rai 1")));
+            Assert.Contains("https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/italy/rai-1-it.png", tvLogos.Requests);
+            Assert.Null(cache.TryGetLogoPath("France 2")); // The user's "none" wins over the shipped pin.
+            Assert.DoesNotContain(tvLogos.Requests, r => r.Contains("france-2", StringComparison.Ordinal));
+            Assert.Equal("cnbc-dk.png", Path.GetFileName(cache.TryGetLogoPath("CNBC"))); // The region's own file wins.
+            Assert.Equal("dr1-dk.png", Path.GetFileName(cache.TryGetLogoPath("DR1")));
+            Assert.Null(cache.TryGetLogoPath("Infokanalen"));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- hero
 
     private static readonly ReceiverPlayerInfo Player = new("Denon AVR-X2400H", 101, "Denon AVR-X2400H", "3.1", "192.168.1.3", "wired", 1, "SER");
