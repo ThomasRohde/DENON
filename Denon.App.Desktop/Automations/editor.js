@@ -368,6 +368,10 @@ function connectProblem(fromId, port, toId) {
   if (!to) return "Drop the line on a node.";
   if (fromId === toId) return "A node can't connect to itself.";
   if (!hasInput(to.type)) return "Triggers start a run, so nothing can connect into them.";
+  for (const id of [fromId, toId]) {
+    const group = groupOf(id);
+    if (group) return `${checkName(id)} is in the group ${group.id}: the group asks it, so it takes no connections.`;
+  }
   if (state.draft.edges.some((e) => e.from === fromId && e.port === port && e.to === toId)) return "These two are already connected.";
   if (reaches(toId, fromId)) return "That would make a loop. A run can't come back to an earlier step.";
   return null;
@@ -379,6 +383,19 @@ const inputName = (code) => state.catalog?.inputs?.find((i) => i.code === code)?
 const zone2SourceName = (code) => state.catalog?.zone2Sources?.find((i) => i.code === code)?.name ?? code;
 const pluginAction = (pluginId, actionId) =>
   state.catalog?.pluginActions?.find((a) => a.pluginId === pluginId && a.actionId === actionId) ?? null;
+
+const pluginById = (id) => state.catalog?.plugins?.find((p) => p.id.toLowerCase() === String(id).toLowerCase()) ?? null;
+
+/** The node ids a group asks, in order (comma-separated in its "checks"). */
+const checkIds = (node) => [...new Set(String(node.config?.checks ?? "").split(/[\s,;]+/).filter(Boolean))];
+
+/** The group that asks this node, if any: such a check takes no connections. */
+const groupOf = (id) => state.draft?.nodes.find((n) => n.type === "condition.group" && n.id !== id && checkIds(n).includes(id)) ?? null;
+
+function checkName(id) {
+  const n = nodeById(id);
+  return n ? `${typeInfo(n.type).title} (${id})` : `${id}?`;
+}
 
 function optionLabel(type, key, value) {
   const field = typeInfo(type).fields?.find((f) => f.key === key);
@@ -417,6 +434,33 @@ function nodeSummary(node) {
     }
     case "condition.recent_event":
       return c.event ? join(`${c.event} in ${c.seconds || "…"} s`, c.filter || "") : "";
+    case "trigger.sun": {
+      const name = c.event === "sunrise" ? "Sunrise" : "Sunset";
+      const offset = Number(c.offset) || 0;
+      const shift = offset > 0 ? ` + ${offset} min` : offset < 0 ? ` − ${-offset} min` : "";
+      const loc = state.catalog?.location;
+      const today = loc?.[c.event === "sunrise" ? "sunrise" : "sunset"];
+      return join(`${name}${shift}`, c.days && c.days !== "Daily" ? c.days : "", loc?.latitude == null ? "Set your location" : today ? `today ${today}` : "");
+    }
+    case "trigger.volume_above":
+      return c.level ? `Above ${c.level} for ${c.seconds || "…"} s` : "";
+    case "trigger.idle":
+      return c.minutes ? `${c.minutes} min${c.power === "any" ? ", standby counts" : ""}` : "";
+    case "trigger.long_session":
+      return c.minutes ? join(`Over ${c.minutes} min`, c.source || "", c.kind && c.kind !== "any" ? optionLabel(node.type, "kind", c.kind) : "") : "";
+    case "condition.plugin": {
+      if (!c.pluginId) return "";
+      const name = pluginById(c.pluginId)?.name ?? c.pluginId;
+      const st = c.state && c.state !== "any" ? (c.state === "connected" ? "connected" : "not connected") : "";
+      return join(name, st, c.filter || "");
+    }
+    case "condition.once_per_day":
+      return c.resetAt ? `Day starts ${c.resetAt}` : "Day starts at midnight";
+    case "condition.group": {
+      const ids = checkIds(node);
+      if (!ids.length) return "";
+      return `${c.mode === "any" ? "Any of" : "All of"} ${ids.map((id) => checkName(id)).join(", ")}`;
+    }
     case "action.scene":
       return c.sceneId ? `Scene: ${sceneName(c.sceneId)}` : "";
     case "action.plugin": {
@@ -825,7 +869,8 @@ function renderEdges() {
     const b = inPoint(e.to);
     if (a && b) lines.push({ e, a, b });
   }
-  const pts = lines.flatMap((l) => [l.a, l.b]);
+  const links = groupLinks();
+  const pts = [...lines, ...links].flatMap((l) => [l.a, l.b]);
   if (state.pending) pts.push(state.pending.a, state.pending.b);
   svg.replaceChildren();
   if (!pts.length) return;
@@ -848,8 +893,24 @@ function renderEdges() {
       s("path", { class: `edge${selected ? " selected" : ""}${walked(e) ? " walked" : ""}`, d, dataset: { port: e.port } }),
     );
   }
+  for (const { a, b } of links) g.append(s("path", { class: "edge group-link", d: curve(a, b) }));
   if (state.pending) g.append(s("path", { class: "edge pending", d: curve(state.pending.a, state.pending.b) }));
   svg.append(g);
+}
+
+// Dashed lines from each check a group asks to the group's input: they are not edges (a check in a group has none).
+function groupLinks() {
+  const links = [];
+  for (const group of state.draft.nodes.filter((n) => n.type === "condition.group")) {
+    const b = inPoint(group.id);
+    for (const id of checkIds(group)) {
+      const check = nodeById(id);
+      const el = state.nodeEls.get(id);
+      if (!b || !check || !el || id === group.id) continue;
+      links.push({ a: { x: check.x + el.offsetWidth, y: check.y + el.offsetHeight / 2 }, b });
+    }
+  }
+  return links;
 }
 
 // ---------------------------------------------------------------- selection
@@ -939,6 +1000,12 @@ function addNode(type, at, config) {
 function removeNode(id) {
   state.draft.nodes = state.draft.nodes.filter((n) => n.id !== id);
   state.draft.edges = state.draft.edges.filter((e) => e.from !== id && e.to !== id);
+  // A deleted check leaves the groups that asked it.
+  for (const group of state.draft.nodes.filter((n) => n.type === "condition.group" && checkIds(n).includes(id))) {
+    const rest = checkIds(group).filter((c) => c !== id);
+    if (rest.length) group.config.checks = rest.join(", ");
+    else delete group.config.checks;
+  }
   state.problems = state.problems.filter((p) => p.nodeId !== id);
   if (state.selection?.kind === "node" && state.selection.id === id) state.selection = null;
   renderCanvas();
@@ -1416,6 +1483,7 @@ function nodeInspector(node) {
   for (const f of info.fields ?? []) fields.append(renderField(node, f));
   if (!(info.fields ?? []).length) fields.append(h("p", { class: "hint", text: "Nothing to set up." }));
   wrap.append(fields);
+  if (node.type === "trigger.sun") wrap.append(locationSection());
   if (info.group === "trigger") wrap.append(testDataSection(node));
   wrap.append(connectionsSection(node));
   wrap.append(
@@ -1434,6 +1502,10 @@ const TEST_DATA_EXAMPLES = {
   "trigger.source": "source=DR Ramasjang, kind=tv_channel, from=DR1",
   "trigger.event": "to=on",
   "trigger.webhook": "focus=Sleep",
+  "trigger.sun": "event=sunset, sun=16:02",
+  "trigger.volume_above": "volume=64, level=60, seconds=30",
+  "trigger.idle": "minutes=30, power=on",
+  "trigger.long_session": "minutes=120, source=DR1, kind=tv_channel",
 };
 
 /**
@@ -1478,6 +1550,20 @@ function parseTestData(text) {
 
 function connectionsSection(node) {
   const section = h("section", { class: "section" }, h("h3", { class: "label", text: "Connections" }));
+  const group = groupOf(node.id);
+  if (group) {
+    // A check in a group has no edges: the group asks it.
+    section.append(
+      h(
+        "p",
+        { class: "hint" },
+        "This check is in the group ",
+        h("button", { type: "button", class: "link", text: `${typeInfo(group.type).title} (${group.id})`, onclick: () => selectNode(group.id, { show: true }) }),
+        ": the group asks it, so it has no connections of its own.",
+      ),
+    );
+    return section;
+  }
   const ports = portsOf(node.type);
   if (hasInput(node.type)) {
     const incoming = state.draft.edges.filter((e) => e.to === node.id);
@@ -1590,6 +1676,10 @@ function renderField(node, f) {
     }
     case "pluginAction":
       return pluginActionField(node, id, f, opts);
+    case "plugin":
+      return pluginField(id, f, value, set, opts);
+    case "checks":
+      return checksField(node, id, f, set, opts);
     default: {
       const input = h("input", { id, class: "input", type: "text", value, placeholder: f.placeholder, autocomplete: "off" });
       input.addEventListener("input", () => set(input.value));
@@ -1612,13 +1702,13 @@ function selectFor(id, options, value, onChange, empty = null) {
 
 function filterField(id, f, value, set, opts) {
   const input = h("input", { id, class: "input mono", type: "text", value, placeholder: f.placeholder ?? "key=value, key!=value", autocomplete: "off", spellcheck: "false" });
-  const note = h("span", { class: "field-help bad", hidden: true, text: "Write it as key=value or key!=value, separated by commas." });
+  const note = h("span", { class: "field-help bad", hidden: true, text: "Write it as key=value, key!=value or key>50, separated by commas." });
   const check = () => {
     const bad = input.value
       .split(",")
       .map((p) => p.trim())
       .filter(Boolean)
-      .some((p) => !/^[A-Za-z0-9_.:-]+\s*!?=/.test(p));
+      .some((p) => !/^[A-Za-z0-9_.:-]+\s*(!?=|[<>]=?)/.test(p));
     note.hidden = !bad;
     input.setAttribute("aria-invalid", String(bad));
   };
@@ -1723,6 +1813,90 @@ function pluginActionField(node, id, f, opts) {
     wrap.append(fieldWrap(pid, p.name, input, { required: !!p.required, help: p.description ?? "" }));
   }
   return wrap;
+}
+
+// A plugin, with what it reports now: its health and details are what the Plugin state check tests.
+function pluginField(id, f, value, set, opts) {
+  const plugins = state.catalog.plugins ?? [];
+  const options = plugins.map((p) => ({ value: p.id, label: p.running ? p.name : `${p.name} (not running)` }));
+  const sel = selectFor(id, options, value, (v) => set(v, { inspector: true }), plugins.length ? "Choose a plugin" : "No plugins installed");
+  const plugin = value ? pluginById(value) : null;
+  const details = Object.entries(plugin?.details ?? {})
+    .filter(([k]) => !/path|logo/i.test(k))
+    .map(([k, v]) => `${k}=${v}`);
+  const now = plugin
+    ? h(
+        "span",
+        { class: "field-help" },
+        `Now: health=${plugin.health}${plugin.status ? ` · ${plugin.status}` : ""}`,
+        details.length ? h("br") : null,
+        details.length ? `Details: ${details.join(", ")}` : null,
+      )
+    : null;
+  return fieldWrap(id, f.label, sel, { ...opts, extra: now });
+}
+
+// The checks a group asks: a tick box per check on the canvas that has no connections (a check in a group has none).
+function checksField(node, id, f, set, opts) {
+  const chosen = checkIds(node);
+  const candidates = state.draft.nodes.filter(
+    (n) => n.id !== node.id && typeInfo(n.type).group === "condition" && (chosen.includes(n.id) || !state.draft.edges.some((e) => e.from === n.id || e.to === n.id)),
+  );
+  const list = h("div", { id, class: "checks-list", role: "group", "aria-label": f.label });
+  const order = [...chosen.filter((c) => candidates.some((n) => n.id === c)), ...chosen.filter((c) => !candidates.some((n) => n.id === c))];
+  const write = (ids) => set(ids.join(", "), { inspector: true });
+  for (const n of candidates.sort((a, b) => (order.indexOf(a.id) + 1 || 999) - (order.indexOf(b.id) + 1 || 999))) {
+    const box = h("input", { type: "checkbox", id: `${id}-${n.id}` });
+    box.checked = chosen.includes(n.id);
+    box.addEventListener("change", () => write(box.checked ? [...chosen, n.id] : chosen.filter((c) => c !== n.id)));
+    list.append(h("label", { class: "check-row", for: `${id}-${n.id}` }, box, ` ${typeInfo(n.type).title} `, h("span", { class: "mono", text: n.id }), nodeSummary(n) ? ` · ${nodeSummary(n)}` : ""));
+  }
+  for (const missing of chosen.filter((c) => !candidates.some((n) => n.id === c))) {
+    list.append(
+      h(
+        "div",
+        { class: "check-row" },
+        h("span", { class: "field-help bad", text: `${missing}: not a check without connections on this canvas.` }),
+        h("button", { type: "button", class: "btn small", text: "Remove", onclick: () => write(chosen.filter((c) => c !== missing)) }),
+      ),
+    );
+  }
+  if (!candidates.length) list.append(h("span", { class: "field-help", text: "Add a check from the palette and leave it unconnected; it shows here." }));
+  return fieldWrap(id, f.label, list, opts);
+}
+
+// Where the home is: the sun trigger needs it. Saved for the whole app at once (not with the automation).
+function locationSection() {
+  const loc = state.catalog.location ?? {};
+  const lat = h("input", { id: "loc-lat", class: "input mono", type: "number", min: "-90", max: "90", step: "any", value: loc.latitude ?? "", placeholder: "55.68" });
+  const lon = h("input", { id: "loc-lon", class: "input mono", type: "number", min: "-180", max: "180", step: "any", value: loc.longitude ?? "", placeholder: "12.57" });
+  const saveBtn = h("button", { type: "button", class: "btn small", text: "Save location", disabled: state.locked });
+  saveBtn.addEventListener("click", async () => {
+    const both = lat.value !== "" && lon.value !== "";
+    if (!both && (lat.value !== "" || lon.value !== "")) {
+      toast("Fill in both numbers, or neither to clear the location.", "error");
+      return;
+    }
+    try {
+      const res = await api("PUT", "/api/automations/location", both ? { latitude: Number(lat.value), longitude: Number(lon.value) } : { latitude: null, longitude: null });
+      state.catalog.location = res.location;
+      toast(res.location.latitude == null ? "Location cleared." : `Location saved. Sunset today ${res.location.sunset ?? "—"}.`, "ok");
+      for (const n of state.draft?.nodes ?? []) if (n.type === "trigger.sun") rerenderNode(n);
+      renderInspector({ keepFocus: true });
+    } catch (err) {
+      toast(err.message || "The location was not saved.", "error");
+    }
+  });
+  const today = loc.latitude == null ? "Not set yet: a sunset or sunrise trigger can't be saved without it." : `Today: sunrise ${loc.sunrise ?? "none"}, sunset ${loc.sunset ?? "none"}.`;
+  return h(
+    "section",
+    { class: "section" },
+    h("h3", { class: "label", text: "Your location" }),
+    fieldWrap("loc-lat", "Latitude", lat, { help: "Degrees north (south is negative)." }),
+    fieldWrap("loc-lon", "Longitude", lon, { help: "Degrees east (west is negative)." }),
+    h("p", { class: "field-help", text: `${today} The app computes the times itself; nothing is sent anywhere.` }),
+    saveBtn,
+  );
 }
 
 function receiverValueField(node, f, id) {

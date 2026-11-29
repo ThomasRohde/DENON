@@ -13,6 +13,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   (`SSFUN ?` and `SSSOD ?`, X-series from 2016 on) and when the receiver sends a change. The input codes stay the
   same; only the names change. A model that does not answer keeps the standard Denon names. MCP `get_room_state` has a
   new `inputName` field.
+- **Automation trigger "Sunset or sunrise"** (`trigger.sun`), with an offset of −240 to 240 minutes and days. The app
+  computes the sun times itself from your location (no web call). Set the location (latitude and longitude) in the
+  editor, in the trigger's panel; it is saved for the whole app (`location` in settings, `PUT
+  /api/automations/location`). Without a location the trigger cannot be saved.
+- **Automation triggers that wait for a state to hold**: "Volume stays high" (`trigger.volume_above`: above a level
+  for N seconds), "Nothing plays" (`trigger.idle`: nothing played for N minutes; standby counts only when asked) and
+  "Long session" (`trigger.long_session`: something, or one source, played for over N minutes; a gap under a minute
+  does not end it). Each starts once per stretch and again only after the state ended.
+- **Automation check "Plugin state"** (`condition.plugin`): checks what any plugin reports now, by its health
+  (connected: a TV is on) and its status details (`lightsOn>0`, `playbackState=Playing`). The editor shows what the
+  plugin reports now. The Hue plugin now reports `lightsOn`, `lights` and `musicSync` as details.
+- **Automation check "Once a day"** (`condition.once_per_day`): yes the first time a run gets there each day, then no.
+  "The day starts at" (04:00) keeps an evening that passes midnight as one day. A dry run does not use it up.
+- **Automation check "All or any of"** (`condition.group`): AND/OR over other checks. The group names checks that sit
+  on the canvas without connections; the editor draws dotted lines to them, and a run shows each answer. Groups can
+  ask groups.
 
 ### Changed
 - **The Insights page, the automation editor and the Hue, Smart TV and Home Assistant pages color states with the
@@ -23,6 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   action blocks, the Hue page's lamp-light amber and music sync colors, the Home Assistant page's emerald and the
   Smart TV telemetry tiles. `ThemeAliasTests` now checks the browser pages and the built-in plugins too, with a
   list of the hues they keep and why.
+- **The filter field in the editor accepts number compares** (`lightsOn>0`, `to>=50`) without a warning.
 
 ## [2.10.48] - 2026-11-29
 

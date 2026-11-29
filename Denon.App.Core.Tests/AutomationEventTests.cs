@@ -9,7 +9,7 @@ namespace Denon.App.Core.Tests;
 /// <summary>
 /// The live room event bus, automation graphs (validator, runner, triggers, engine) and POST /api/hooks/{name}.
 /// </summary>
-public sealed class AutomationEventTests : IDisposable
+public sealed partial class AutomationEventTests : IDisposable
 {
     private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "denon-automation-" + Guid.NewGuid().ToString("N")[..8]);
 
@@ -124,6 +124,29 @@ public sealed class AutomationEventTests : IDisposable
         public int SafeVolume { get; set; } = 65;
 
         public int GetSafeVolume() => SafeVolume;
+
+        /// <summary>The plugins the Plugin state check can read, by id.</summary>
+        public Dictionary<string, PluginStateFacts> Plugins { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public PluginStateFacts? GetPluginState(string pluginId) => Plugins.TryGetValue(pluginId, out var plugin) ? plugin : null;
+
+        /// <summary>Once a day: the day each key last said yes.</summary>
+        public Dictionary<string, DateOnly> OnceDays { get; } = new(StringComparer.Ordinal);
+
+        public bool TryUseOncePerDay(string key, DateOnly day, bool use)
+        {
+            if (OnceDays.TryGetValue(key, out var last) && last >= day)
+            {
+                return false;
+            }
+
+            if (use)
+            {
+                OnceDays[key] = day;
+            }
+
+            return true;
+        }
     }
 
     // ---- Event bus -----------------------------------------------------------------------------------------

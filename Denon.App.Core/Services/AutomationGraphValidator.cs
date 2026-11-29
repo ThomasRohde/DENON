@@ -6,6 +6,15 @@ namespace Denon.App.Core.Services;
 
 public sealed record AutomationProblem(string? NodeId, string Message);
 
+/// <summary>What the validator needs to know about the app: whether a location is set (the sun trigger needs one).</summary>
+public sealed record AutomationValidationContext(bool HasLocation)
+{
+    /// <summary>Nothing known: no location.</summary>
+    public static AutomationValidationContext None { get; } = new(false);
+
+    public static AutomationValidationContext For(AppSettings settings) => new(settings.Location.IsSet);
+}
+
 /// <summary>Checks an automation graph before it is saved. See docs/automation-graphs.md.</summary>
 public static partial class AutomationGraphValidator
 {
@@ -13,10 +22,11 @@ public static partial class AutomationGraphValidator
 
     /// <summary>
     /// Trims and normalizes <paramref name="graph"/> in place (name, hook names, cooldown) and returns what is wrong
-    /// with it. An empty list means it can be saved.
+    /// with it. An empty list means it can be saved. Without <paramref name="context"/> no location is known.
     /// </summary>
-    public static IReadOnlyList<AutomationProblem> Validate(AutomationGraph graph)
+    public static IReadOnlyList<AutomationProblem> Validate(AutomationGraph graph, AutomationValidationContext? context = null)
     {
+        context ??= AutomationValidationContext.None;
         var problems = new List<AutomationProblem>();
         graph.Name = graph.Name?.Trim() ?? string.Empty;
         graph.Nodes ??= [];
@@ -40,7 +50,7 @@ public static partial class AutomationGraphValidator
 
         if (!graph.Nodes.Any(static n => AutomationNodeTypes.IsTrigger(n.Type)))
         {
-            problems.Add(new(null, "Add a trigger: a room event, a webhook, a schedule or an app start."));
+            problems.Add(new(null, "Add a trigger: a room event, a webhook, a schedule, sunset or an app start."));
         }
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -60,14 +70,79 @@ public static partial class AutomationGraphValidator
                 continue;
             }
 
-            CheckFields(node, info, problems);
+            CheckFields(node, info, context, problems);
         }
 
         CheckEdges(graph, problems);
+        CheckGroups(graph, problems);
         return problems;
     }
 
-    private static void CheckFields(AutomationNode node, AutomationNodeTypeInfo info, List<AutomationProblem> problems)
+    /// <summary>
+    /// A group names checks on the canvas that have no connections (the group asks them; a yes/no edge of theirs
+    /// would never be followed). Groups must not ask each other in a loop.
+    /// </summary>
+    private static void CheckGroups(AutomationGraph graph, List<AutomationProblem> problems)
+    {
+        var groups = graph.Nodes.Where(static n => n.Type == AutomationNodeTypes.ConditionGroup).ToList();
+        foreach (var group in groups)
+        {
+            foreach (var id in AutomationGraphRunner.GroupCheckIds(group))
+            {
+                var check = graph.FindNode(id);
+                if (check is null)
+                {
+                    problems.Add(new(group.Id, $"All or any of: there is no check '{id}'."));
+                }
+                else if (!AutomationNodeTypes.IsCondition(check.Type))
+                {
+                    problems.Add(new(group.Id, $"All or any of: '{id}' is not a check."));
+                }
+                else if (check.Id == group.Id)
+                {
+                    problems.Add(new(group.Id, "All or any of: a group cannot ask itself."));
+                }
+                else if (graph.Edges.Any(e => e.From == check.Id || e.To == check.Id))
+                {
+                    problems.Add(new(check.Id, "This check is in a group, so it must have no connections: the group asks it."));
+                }
+            }
+        }
+
+        // A loop of groups (A asks B, B asks A) would never answer.
+        // Duplicate ids are reported already; the first node with an id counts here.
+        var asks = groups
+            .Where(static g => g.Id is not null)
+            .GroupBy(static g => g.Id, StringComparer.Ordinal)
+            .ToDictionary(static g => g.Key, static g => AutomationGraphRunner.GroupCheckIds(g.First()), StringComparer.Ordinal);
+        var state = new Dictionary<string, int>(StringComparer.Ordinal);
+        bool Loops(string id)
+        {
+            state[id] = 1;
+            foreach (var next in asks.GetValueOrDefault(id) ?? [])
+            {
+                if (!asks.ContainsKey(next) || next == id)
+                {
+                    continue;
+                }
+
+                if (state.GetValueOrDefault(next) == 1 || (state.GetValueOrDefault(next) == 0 && Loops(next)))
+                {
+                    return true;
+                }
+            }
+
+            state[id] = 2;
+            return false;
+        }
+
+        if (groups.FirstOrDefault(g => state.GetValueOrDefault(g.Id) == 0 && Loops(g.Id)) is { } looping)
+        {
+            problems.Add(new(looping.Id, "All or any of: these groups ask each other in a loop."));
+        }
+    }
+
+    private static void CheckFields(AutomationNode node, AutomationNodeTypeInfo info, AutomationValidationContext context, List<AutomationProblem> problems)
     {
         foreach (var field in info.Fields.Where(static f => f.Required))
         {
@@ -91,6 +166,62 @@ public static partial class AutomationGraphValidator
 
         switch (node.Type)
         {
+            case AutomationNodeTypes.TriggerSun:
+            {
+                if (node.Get("event") is var sun && sun.Length > 0 && sun is not ("sunset" or "sunrise"))
+                {
+                    problems.Add(new(node.Id, "Sunset or sunrise: choose sunset or sunrise."));
+                }
+
+                var offset = node.Get("offset");
+                if (offset.Length > 0 && (!int.TryParse(offset, NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes) || minutes is < -240 or > 240))
+                {
+                    problems.Add(new(node.Id, "Sunset or sunrise: the offset must be whole minutes from -240 to 240."));
+                }
+
+                if (!context.HasLocation)
+                {
+                    problems.Add(new(node.Id, "Sunset or sunrise: set your location first (latitude and longitude), so the app can compute the sun times."));
+                }
+
+                break;
+            }
+
+            case AutomationNodeTypes.TriggerVolumeAbove:
+                CheckWholeNumber(node, "level", 0, 98, "Volume stays high: the level must be a whole number from 0 to 98.", problems);
+                CheckWholeNumber(node, "seconds", 1, 3600, "Volume stays high: seconds must be a whole number from 1 to 3600.", problems);
+                break;
+
+            case AutomationNodeTypes.TriggerIdle:
+                CheckWholeNumber(node, "minutes", 1, 1440, "Nothing plays: minutes must be a whole number from 1 to 1440.", problems);
+                if (node.Get("power") is var power && power.Length > 0 && power is not ("on" or "any"))
+                {
+                    problems.Add(new(node.Id, $"Nothing plays: unknown choice '{power}'."));
+                }
+
+                break;
+
+            case AutomationNodeTypes.TriggerLongSession:
+                CheckWholeNumber(node, "minutes", 1, 1440, "Long session: minutes must be a whole number from 1 to 1440.", problems);
+                CheckSourceKind(node, "Long session", problems);
+                break;
+
+            case AutomationNodeTypes.ConditionPlugin:
+                if (node.Get("state") is var pluginState && pluginState.Length > 0 && pluginState is not ("any" or "connected" or "not_connected"))
+                {
+                    problems.Add(new(node.Id, $"Plugin state: unknown state '{pluginState}'."));
+                }
+
+                break;
+
+            case AutomationNodeTypes.ConditionGroup:
+                if (node.Get("mode") is var mode && mode.Length > 0 && mode is not ("all" or "any"))
+                {
+                    problems.Add(new(node.Id, $"All or any of: unknown choice '{mode}' (all or any)."));
+                }
+
+                break;
+
             case AutomationNodeTypes.ConditionReceiver:
             {
                 foreach (var (key, label) in new[] { ("minVolume", "at least"), ("maxVolume", "at most") })
@@ -106,15 +237,8 @@ public static partial class AutomationGraphValidator
             }
 
             case AutomationNodeTypes.ConditionSource:
-            {
-                var kind = node.Get("kind");
-                if (kind.Length > 0 && kind is not ("any" or "tv_channel" or "tv_app" or "cast" or "appletv" or "input"))
-                {
-                    problems.Add(new(node.Id, $"What plays now: unknown kind '{kind}'."));
-                }
-
+                CheckSourceKind(node, "What plays now", problems);
                 break;
-            }
 
             case AutomationNodeTypes.ActionLearnedVolume:
             {
@@ -203,6 +327,25 @@ public static partial class AutomationGraphValidator
 
                 break;
             }
+        }
+    }
+
+    /// <summary>A required whole number in a range (an empty one is reported as "fill in" already).</summary>
+    private static void CheckWholeNumber(AutomationNode node, string key, int min, int max, string message, List<AutomationProblem> problems)
+    {
+        var text = node.Get(key);
+        if (text.Length > 0 && (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < min || value > max))
+        {
+            problems.Add(new(node.Id, message));
+        }
+    }
+
+    private static void CheckSourceKind(AutomationNode node, string title, List<AutomationProblem> problems)
+    {
+        var kind = node.Get("kind");
+        if (kind.Length > 0 && !AutomationNodeTypes.SourceKindValues.Contains(kind))
+        {
+            problems.Add(new(node.Id, $"{title}: unknown kind '{kind}'."));
         }
     }
 

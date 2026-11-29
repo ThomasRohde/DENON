@@ -736,6 +736,27 @@ textarea {
   stroke-dasharray: 5 5;
 }
 
+/* A group's checks: dotted lines into the group, not edges (they cannot be selected). */
+.edge.group-link {
+  stroke: var(--t-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+}
+
+.checks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.check-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--t-secondary);
+}
+
 .edge.walked {
   stroke: var(--ok);
   stroke-width: 3;

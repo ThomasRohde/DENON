@@ -45,11 +45,18 @@ editor, a page that the app serves on `127.0.0.1` (the Insights server) and show
 | `trigger.schedule` | trigger | `out` | `time` (`HH:mm`), `days` (`Daily`, `Weekdays`, `Weekends`) |
 | `trigger.app_launch` | trigger | `out` | `processes` (comma-separated, without `.exe`) |
 | `trigger.source` | trigger | `out` | `source` (a source name such as `DR1`, `Netflix`, `Media Player`; empty for any), `filter` (`kind=tv_channel`, `from=…`) |
+| `trigger.sun` | trigger | `out` | `event` (`sunset`, `sunrise`), `offset` (minutes, −240 to 240; empty is 0), `days`. Needs the location (below) |
+| `trigger.volume_above` | trigger | `out` | `level` (0–98), `seconds` (1–3600): the receiver is on and its volume stays above `level` that long |
+| `trigger.idle` | trigger | `out` | `minutes` (1–1440), `power` (`on`: only while the receiver is on; `any`: standby counts too): nothing has played that long |
+| `trigger.long_session` | trigger | `out` | `minutes` (1–1440), `source` (names, `a|b`; empty for any), `kind` (as `condition.source`): something (or that source) has played that long |
 | `condition.event` | condition | `yes`, `no` | `filter`: tests the data of the event that started the run |
 | `condition.time` | condition | `yes`, `no` | `from`, `to` (`HH:mm`, may pass midnight), `days` |
 | `condition.receiver` | condition | `yes`, `no` | `power` (`any`, `on`, `standby`, `idle` = standby, or on with HEOS stopped or paused; another input is never idle), `input` (code or empty), `muted` (`any`, `yes`, `no`), `minVolume` and `maxVolume` (optional, 0–98: the volume must be in that range) |
 | `condition.recent_event` | condition | `yes`, `no` | `event` (names, comma-separated, `*` suffix allowed), `seconds` (1–3600), `filter` (e.g. `origin=external`): yes when a matching event happened that recently; the triggering event never counts |
 | `condition.source` | condition | `yes`, `no` | What plays now, as Volume memory names it: `source` (names, `a|b` for either; empty for any), `kind` (`any`, `tv_channel`, `tv_app`, `cast`, `appletv`, `input`). No in standby and while the TV has not said what plays |
+| `condition.plugin` | condition | `yes`, `no` | `pluginId`, `state` (`any`, `connected`, `not_connected`), `filter` (tests the plugin's status details; `health` and `status` too). No when the plugin is missing or not running |
+| `condition.once_per_day` | condition | `yes`, `no` | `resetAt` (optional `HH:mm`: the day starts then; empty is midnight): yes the first time a run gets here each day |
+| `condition.group` | condition | `yes`, `no` | `mode` (`all` = AND, `any` = OR), `checks` (node ids, comma-separated): asks those checks in order |
 | `action.scene` | action | `out` | `sceneId` |
 | `action.plugin` | action | `out` | `pluginId`, `actionId`, `p:<name>` parameters |
 | `action.receiver` | action | `out` | `command` (`power_on`, `power_off`, `mute`, `unmute`, `volume`, `input`, `sound_mode`, `zone2_on`, `zone2_off`, `zone2_volume`, `zone2_source`, `zone2_mute`, `zone2_unmute`, `group_with`, `ungroup`, `group_volume`, `sleep_timer`, `dynamic_volume`, `dynamic_eq`), `value` |
@@ -59,6 +66,41 @@ editor, a page that the app serves on `127.0.0.1` (the Insights server) and show
 `trigger.source` fires on `source.changed`, which Volume memory publishes when what plays through the receiver changes
 and holds for 5 s. Its data: `source` (the name), `kind` (`tv_channel`, `tv_app`, `cast`, `appletv`, `input`), `key`
 and `from` (the source before). A source change an automation caused does not start it.
+
+### Sun and held triggers
+
+The 3-second tick checks these, as it checks schedules. Their run's event data is what the checks see.
+
+- `trigger.sun` fires once a day, in the minute of the sun time plus the offset (data: `event`, `sun` as local
+  `HH:mm`). The app computes sunrise and sunset itself from the **location** (`location: { latitude, longitude }` in
+  settings, degrees, north and east positive; the editor sets it in the trigger's panel). Nothing is sent anywhere. A
+  graph with a sun trigger cannot be saved while no location is set. Where the sun does not rise or set that day
+  (polar night, midnight sun), the trigger does not fire.
+- `trigger.volume_above`, `trigger.idle` and `trigger.long_session` fire once when their state has held long enough,
+  and again only after it ended. "Nothing plays": standby (only with `power` `any`), or on with HEOS or a cast app
+  stopped or paused; another input (TV, HDMI) always plays while the receiver is on, since the app cannot tell. A long
+  session ends after a break of a minute or more; a shorter one (a TV that reconnects) does not end it. With a
+  `source` or `kind`, only that source counts. Data: `volume`, `level`, `seconds`; `minutes`, `power`; `minutes`,
+  `source`, `kind`. The time counts from when the app saw the state: an app start or an automation switched on starts
+  it again.
+
+### Plugin state, Once a day and groups
+
+- `condition.plugin` reads what the plugin reported last: its health (`connected`, `idle`, `warning`, `error`,
+  `disabled`) and its status details. A TV plugin is `connected` only while the TV is on. Details by plugin: LG TV
+  `kind` (`live_tv`, `app`), `channelName`, `programName`, `appId`; Hue `lightsOn`, `lights`, `musicSync`; HomePod
+  `playbackState` (`Playing`, `Paused`), `speaker`, `app`, `title`. Hue reads its bridge after its own changes and on
+  `hue.refresh`, so a light switched in the Hue app shows late (run `hue.refresh` first when that matters).
+- `condition.once_per_day` keeps its days in memory while the app runs (per automation and node). A dry run looks but
+  does not use the day.
+- `condition.group` names other checks by node id. A check in a group has **no connections**: the group asks it, so a
+  yes/no edge of its own would never run (the server refuses one). With `all` the group stops at the first no, with
+  `any` at the first yes; checks after that are not asked (a Once a day there is not used up). A group may name
+  another group, but not in a loop. A run lists each check's answer before the group's own.
+
+  Why ids and not edges: a check keeps its own fields, editor and dry-run answer, the graph format stays one flat
+  config map per node, and nesting (A and (B or C)) is a group that names a group. The editor draws a dotted line from
+  each check to its group.
 
 A receiver volume set by an automation is capped by the safe-volume ceiling (Settings → MCP, `MaxSafeVolume`), as for
 AI agents: nobody watches an automation when it runs. The same cap applies to `zone2_volume` and `group_volume`.
@@ -114,6 +156,7 @@ A body over 512 KB gets `413`. All answers are JSON.
 | `PUT /api/automations/{id}` body `Graph` | `200 { graph }` or `400 { error, problems: [{ nodeId?, message }] }` |
 | `DELETE /api/automations/{id}` | `200 { deleted: id }` |
 | `POST /api/automations/{id}/enabled` body `{ enabled: bool }` | `200 { graph }`: changes only `enabled` of the saved graph (the on/off switch) |
+| `PUT /api/automations/location` body `{ latitude, longitude }` | `200 { location }` (as in the catalog) or `400 { error }`: both numbers in range, or both `null` to clear it |
 | `POST /api/automations/{id}/test` body `{ dryRun: bool, triggerNodeId?: string, data?: { key: value }, graph?: Graph }` | `200 Run`; with `graph`, that unsaved graph runs instead of the saved one (the editor's Dry run sends its draft this way and saves nothing). `data` is the event data the run's conditions see: the editor sends a selected trigger's "Dry run with data" field (`source=DR Ramasjang, kind=tv_channel`), on a dry run only |
 
 `Run`: `{ at, graphId, trigger, dryRun, success, summary, steps: [{ nodeId, outcome, message }] }` where `outcome` is
@@ -139,10 +182,16 @@ A body over 512 KB gets `413`. All answers are JSON.
   "inputs": [{ "code": "TV", "name": "TV Audio" }],
   "soundModes": ["MOVIE", "STEREO", "…"],
   "webhookBaseUrl": "http://192.168.1.31:18925/api/hooks/",
-  "maxSafeVolume": 65
+  "maxSafeVolume": 65,
+  "plugins": [{ "id": "philips-hue", "name": "Philips Hue Lighting", "running": true, "health": "connected",
+                "status": "… • 3/8 lights on", "details": { "lightsOn": "3", "lights": "8", "musicSync": "off" } }],
+  "location": { "latitude": 55.68, "longitude": 12.57, "sunrise": "08:31", "sunset": "15:41" }
 }
 ```
 
+`location` holds nulls when none is set; `sunrise` and `sunset` are today's, local `HH:mm` (null on a day without).
+
 Field `kind` values: `text`, `number`, `time`, `days`, `select` (with `options: [{ value, label }]`), `event`
 (free text with `eventNames` as suggestions), `filter`, `hook`, `scene`, `pluginAction` (picks `pluginId` +
-`actionId`, then shows the action's parameters as `p:<name>` fields), `input`, `soundMode`.
+`actionId`, then shows the action's parameters as `p:<name>` fields), `input`, `soundMode`, `plugin` (a plugin id
+from `plugins`, with what it reports now), `checks` (node ids of unconnected checks on the canvas, comma-separated).

@@ -630,6 +630,11 @@ public sealed class AppSettingsStore
         normalized.Telemetry.StandbyProbeIntervalSeconds = Math.Clamp(normalized.Telemetry.StandbyProbeIntervalSeconds, 30, 300);
         normalized.Telemetry.MaxTotalSizeMb = Math.Clamp(normalized.Telemetry.MaxTotalSizeMb, 5, 500);
         normalized.VolumeMemory.MinDifference = Math.Clamp(normalized.VolumeMemory.MinDifference, 1, 20);
+        if (!normalized.Location.IsSet)
+        {
+            // Half a place is no place: the sun trigger needs both numbers, in range.
+            normalized.Location = new LocationSettings();
+        }
 
         return normalized;
     }
@@ -662,6 +667,7 @@ public sealed class AppSettingsStore
         settings.VolumeMemory ??= new VolumeMemorySettings();
         settings.AutomationGraphs ??= AutomationGraph.CreateDefaults();
         settings.AutomationGraphs.RemoveAll(static g => g is null);
+        settings.Location ??= new LocationSettings();
     }
 
     /// <summary>Trimmed, without blanks or repeats (case-insensitive), sorted.</summary>

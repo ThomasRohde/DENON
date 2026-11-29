@@ -173,9 +173,9 @@ Each one needs the real devices, and most change them or play media, so they wai
       (.oga). A raw .aac length counts the encoder's priming frame (about 23 ms at 44.1 kHz); ADTS has no delay field.
 
 **Automations** (from the "Evening Conductor" stress test, 2026-11-29)
-- [ ] Triggers: sunset/sunrise with an offset; volume above a level for N s; nothing played for N min; a session
-      longer than N min.
-- [ ] Conditions: plugin state (TV on, Hue lights on, HomePod playing); once per day for a branch; AND/OR groups.
+- [ ] Once a day remembers its days only while the app runs; after a restart it can say yes again the same day.
+- [ ] Plugin state reads what a plugin last reported: Hue reads the bridge only after its own changes and on
+      `hue.refresh`, so a light switched in the Hue app shows late. Apple TV and Chromecast report no details yet.
 - [ ] Actions: volume fade to X over N s; wait for an event or time out (yes/no ports); a phone notification; undo the
       last change.
 - [ ] A dry run does not check plugin action parameters (a misspelt device name only fails in a real run).

@@ -18,9 +18,32 @@ public sealed record AutomationRun(
 
 /// <summary>
 /// The receiver as a condition sees it. Null values are unknown (no connection yet). <paramref name="IsHeosPlaying"/>
-/// is true when HEOS plays (play state "play"), false when it is stopped or paused.
+/// is true when HEOS plays (play state "play"), false when it is stopped or paused. <paramref name="IsPlaying"/>:
+/// something plays now (false in standby; a paused cast app or HEOS is not playing; another input always plays while
+/// the receiver is on).
 /// </summary>
-public sealed record ReceiverFacts(bool? IsOn, string? Input, bool? IsMuted, bool? IsHeosPlaying = null, double? Volume = null);
+public sealed record ReceiverFacts(bool? IsOn, string? Input, bool? IsMuted, bool? IsHeosPlaying = null, double? Volume = null, bool? IsPlaying = null);
+
+/// <summary>
+/// A plugin as the Plugin state check sees it. <paramref name="Health"/> is lower case: connected, idle, warning,
+/// error or disabled. <paramref name="Details"/> are the structured details of its last status report.
+/// </summary>
+public sealed record PluginStateFacts(string Id, string Name, bool IsRunning, string Health, string StatusText, IReadOnlyDictionary<string, string> Details);
+
+/// <summary>
+/// What a check needs to know about the run: the graph (a group finds its checks in it) and whether it is a dry run
+/// (a dry run does not use up Once a day). A group puts the answers of its checks in <see cref="SubSteps"/>.
+/// </summary>
+public sealed class AutomationCheckContext(AutomationGraph graph, bool dryRun)
+{
+    public AutomationGraph Graph { get; } = graph;
+
+    public bool DryRun { get; } = dryRun;
+
+    public List<AutomationStep> SubSteps { get; } = [];
+
+    internal int Depth { get; set; }
+}
 
 /// <summary>What a run can read and change. The engine passes the real room; tests pass a fake.</summary>
 public interface IAutomationEffects
@@ -58,6 +81,15 @@ public interface IAutomationEffects
 
     /// <summary>The latest room events, newest first (the bus keeps the last 200).</summary>
     IReadOnlyList<RoomEvent> GetRecentEvents();
+
+    /// <summary>What a plugin reports now; null when no plugin has that id.</summary>
+    PluginStateFacts? GetPluginState(string pluginId);
+
+    /// <summary>
+    /// Once a day: true when <paramref name="key"/> has not had <paramref name="day"/> yet. With
+    /// <paramref name="use"/>, the day is used up now.
+    /// </summary>
+    bool TryUseOncePerDay(string key, DateOnly day, bool use);
 }
 
 /// <summary>Walks an automation graph from one trigger. See docs/automation-graphs.md, "How a run works".</summary>
@@ -108,7 +140,10 @@ public static class AutomationGraphRunner
 
             if (AutomationNodeTypes.IsCondition(node.Type))
             {
-                var (pass, why) = Evaluate(node, eventForConditions, effects, now + elapsed());
+                var context = new AutomationCheckContext(graph, dryRun);
+                var (pass, why) = Evaluate(node, eventForConditions, effects, now + elapsed(), context);
+                // A group's checks first, then its answer: "nothing to do" quotes the last answer, the group's.
+                steps.AddRange(context.SubSteps);
                 steps.Add(new(node.Id, pass ? "yes" : "no", why));
                 await FollowAsync(node, pass ? AutomationNodeTypes.PortYes : AutomationNodeTypes.PortNo);
                 return;
@@ -161,11 +196,31 @@ public static class AutomationGraphRunner
         return new AutomationRun(now, graph.Id, graph.Name, triggerDetail, dryRun, success, summary, steps);
     }
 
-    /// <summary>Checks a condition node. Returns the answer and a short reason.</summary>
-    public static (bool Pass, string Why) Evaluate(AutomationNode node, RoomEvent roomEvent, IAutomationEffects effects, DateTimeOffset now)
+    /// <summary>
+    /// Checks a condition node. Returns the answer and a short reason. Without <paramref name="context"/> (a single
+    /// check outside a run) Once a day only looks and a group cannot find its checks.
+    /// </summary>
+    public static (bool Pass, string Why) Evaluate(
+        AutomationNode node, RoomEvent roomEvent, IAutomationEffects effects, DateTimeOffset now, AutomationCheckContext? context = null)
     {
         switch (node.Type)
         {
+            case AutomationNodeTypes.ConditionPlugin:
+                return EvaluatePlugin(node, effects);
+
+            case AutomationNodeTypes.ConditionOncePerDay:
+            {
+                var day = OncePerDayDay(node, now);
+                var key = $"{context?.Graph.Id ?? string.Empty}/{node.Id}";
+                var use = context is { DryRun: false };
+                return effects.TryUseOncePerDay(key, day, use)
+                    ? (true, use ? $"Yes: the first time on {day:yyyy-MM-dd}." : $"Yes: not used yet on {day:yyyy-MM-dd} (a dry run does not use it).")
+                    : (false, $"No: it already said yes on {day:yyyy-MM-dd}.");
+            }
+
+            case AutomationNodeTypes.ConditionGroup:
+                return EvaluateGroup(node, roomEvent, effects, now, context);
+
             case AutomationNodeTypes.ConditionEvent:
             {
                 var filter = node.Get("filter");
@@ -206,12 +261,10 @@ public static class AutomationGraphRunner
                     return (false, "Nothing known plays now (the receiver is in standby, or the TV has not said what plays).");
                 }
 
-                var kind = node.Get("kind");
-                var names = node.Get("source").Split(['|', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                var kindOk = kind.Length == 0 || kind == "any" || string.Equals(kind, current.Kind, StringComparison.OrdinalIgnoreCase);
-                var nameOk = names.Length == 0 || names.Any(n => string.Equals(n, current.Label, StringComparison.OrdinalIgnoreCase));
                 var what = $"{current.Label} ({KindLabel(current.Kind)})";
-                return kindOk && nameOk ? (true, $"Yes: {what} plays now.") : (false, $"No: {what} plays now.");
+                return SourceMatches(current, node.Get("source"), node.Get("kind"))
+                    ? (true, $"Yes: {what} plays now.")
+                    : (false, $"No: {what} plays now.");
             }
 
             case AutomationNodeTypes.ConditionTime:
@@ -330,6 +383,144 @@ public static class AutomationGraphRunner
             default:
                 return (false, $"Unknown condition '{node.Type}'.");
         }
+    }
+
+    /// <summary>
+    /// True when <paramref name="current"/> is one of <paramref name="names"/> (a|b or a,b; empty for any) and of
+    /// <paramref name="kind"/> (empty or "any" for any). Nothing known never matches.
+    /// </summary>
+    internal static bool SourceMatches(ListeningSource? current, string names, string kind)
+    {
+        if (current is null)
+        {
+            return false;
+        }
+
+        var wanted = names.Split(['|', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var kindOk = kind.Length == 0 || kind == "any" || string.Equals(kind, current.Kind, StringComparison.OrdinalIgnoreCase);
+        var nameOk = wanted.Length == 0 || wanted.Any(n => string.Equals(n, current.Label, StringComparison.OrdinalIgnoreCase));
+        return kindOk && nameOk;
+    }
+
+    /// <summary>The day Once a day counts in: the local date, moved back by the "day starts at" time.</summary>
+    internal static DateOnly OncePerDayDay(AutomationNode node, DateTimeOffset now)
+    {
+        var local = now.LocalDateTime;
+        if (AutomationGraphValidator.TryParseTime(node.Get("resetAt"), out var start))
+        {
+            local -= start.ToTimeSpan();
+        }
+
+        return DateOnly.FromDateTime(local);
+    }
+
+    /// <summary>The node ids a group asks, in order: comma-separated, blanks and repeats left out.</summary>
+    public static IReadOnlyList<string> GroupCheckIds(AutomationNode node) =>
+        node.Get("checks").Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>The deepest a group may ask groups that ask groups (the validator refuses a loop of groups).</summary>
+    private const int MaxGroupDepth = 8;
+
+    private static (bool Pass, string Why) EvaluateGroup(
+        AutomationNode node, RoomEvent roomEvent, IAutomationEffects effects, DateTimeOffset now, AutomationCheckContext? context)
+    {
+        var ids = GroupCheckIds(node);
+        if (context is null || ids.Count == 0)
+        {
+            return (false, context is null ? "A group is checked only in a run." : "The group names no checks.");
+        }
+
+        if (context.Depth >= MaxGroupDepth)
+        {
+            return (false, "Groups inside groups go too deep.");
+        }
+
+        var any = node.Get("mode") == "any";
+        context.Depth++;
+        try
+        {
+            foreach (var id in ids)
+            {
+                if (context.Graph.FindNode(id) is not { } check || !AutomationNodeTypes.IsCondition(check.Type))
+                {
+                    return (false, $"No: the check '{id}' is not on the canvas.");
+                }
+
+                var (pass, why) = Evaluate(check, roomEvent, effects, now, context);
+                context.SubSteps.Add(new(check.Id, pass ? "yes" : "no", why));
+                if (any && pass)
+                {
+                    return (true, $"Yes: one check says yes ({Bare(why)}).");
+                }
+
+                if (!any && !pass)
+                {
+                    return (false, $"No: one check says no ({Bare(why)}).");
+                }
+            }
+        }
+        finally
+        {
+            context.Depth--;
+        }
+
+        return any
+            ? (false, ids.Count == 1 ? "No: the check says no." : $"No: none of the {ids.Count} checks says yes.")
+            : (true, ids.Count == 1 ? "Yes: the check says yes." : $"Yes: all {ids.Count} checks say yes.");
+
+        // "No: the receiver is on." → "the receiver is on"
+        static string Bare(string why)
+        {
+            var text = why.StartsWith("Yes: ", StringComparison.Ordinal) ? why[5..] : why.StartsWith("No: ", StringComparison.Ordinal) ? why[4..] : why;
+            return text.TrimEnd('.');
+        }
+    }
+
+    private static (bool Pass, string Why) EvaluatePlugin(AutomationNode node, IAutomationEffects effects)
+    {
+        var id = node.Get("pluginId");
+        if (effects.GetPluginState(id) is not { } plugin)
+        {
+            return (false, $"No: there is no plugin '{id}'.");
+        }
+
+        if (!plugin.IsRunning)
+        {
+            return (false, $"No: {plugin.Name} is not running.");
+        }
+
+        var state = node.Get("state");
+        var connected = plugin.Health == "connected";
+        if ((state == "connected" && !connected) || (state == "not_connected" && connected))
+        {
+            return (false, $"No: {plugin.Name} is {plugin.Health}.");
+        }
+
+        var filter = node.Get("filter");
+        var terms = AutomationTriggers.ParseFilter(filter);
+        if (terms.Count > 0)
+        {
+            var data = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (key, value) in plugin.Details)
+            {
+                data[key] = value;
+            }
+
+            data["health"] = plugin.Health;
+            data["status"] = plugin.StatusText;
+            var details = new RoomEvent(DateTimeOffset.Now, "plugin", plugin.Id, "plugin.state", "plugin", data);
+            if (!AutomationTriggers.FilterMatches(details, terms))
+            {
+                // Say what the plugin reports for the keys the filter tests, so a wrong key or value shows.
+                var seen = terms.Select(static t => t.Key).Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select(k => $"{k}={(data.TryGetValue(k, out var v) && v is not null ? v : "(none)")}");
+                return (false, $"No: {plugin.Name} reports {string.Join(", ", seen)}, not {filter}.");
+            }
+        }
+
+        return (true, $"Yes: {plugin.Name} is {plugin.Health}{(terms.Count > 0 ? $" and matches {filter}" : string.Empty)}.");
     }
 
     /// <summary>
