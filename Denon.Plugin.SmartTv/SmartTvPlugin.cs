@@ -250,7 +250,12 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                             return power;
                         }
 
-                        if (!await WaitForTvOnAsync(TvStartWait, cancellationToken))
+                        // Power On pressed just before: that wake still runs ("already waking"). Wait for it to end,
+                        // then connect, before deciding.
+                        await _powerOnGate.WaitAsync(cancellationToken);
+                        _powerOnGate.Release();
+
+                        if (!await TryConnectAsync(cancellationToken) || !await WaitForTvOnAsync(TvStartWait, cancellationToken))
                         {
                             return PluginActionResult.Fail("The TV woke but did not finish starting. Try Live TV again.");
                         }
