@@ -59,7 +59,7 @@ public sealed record ListeningSource(string Key, string Kind, string Label)
             // The TV's own app ("Netflix") or input ("HDMI 2"); Live TV without guide details reads "Live TV (Ch 1 • DR1)".
             return WatchTimeReport.ChannelFromShowing(tv.Showing) is { } channel
                 ? Create("tv_channel", channel)
-                : Create(WatchTimeReport.IsTvInput(tv.Showing, null) ? "tv_input" : "tv_app", tv.Showing.Trim());
+                : Create(WatchTimeReport.IsTvInput(tv.Showing, tv.AppId) ? "tv_input" : "tv_app", tv.Showing.Trim());
         }
 
         if (NowPlayingResolver.IsTvAudioInput(status.InputSource) && NowPlayingResolver.HasSmartTvPlugin(plugins))
