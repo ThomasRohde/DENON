@@ -1000,6 +1000,12 @@ function addNode(type, at, config) {
 function removeNode(id) {
   state.draft.nodes = state.draft.nodes.filter((n) => n.id !== id);
   state.draft.edges = state.draft.edges.filter((e) => e.from !== id && e.to !== id);
+  // A deleted check leaves the groups that asked it.
+  for (const group of state.draft.nodes.filter((n) => n.type === "condition.group" && checkIds(n).includes(id))) {
+    const rest = checkIds(group).filter((c) => c !== id);
+    if (rest.length) group.config.checks = rest.join(", ");
+    else delete group.config.checks;
+  }
   state.problems = state.problems.filter((p) => p.nodeId !== id);
   if (state.selection?.kind === "node" && state.selection.id === id) state.selection = null;
   renderCanvas();
@@ -1846,7 +1852,14 @@ function checksField(node, id, f, set, opts) {
     list.append(h("label", { class: "check-row", for: `${id}-${n.id}` }, box, ` ${typeInfo(n.type).title} `, h("span", { class: "mono", text: n.id }), nodeSummary(n) ? ` · ${nodeSummary(n)}` : ""));
   }
   for (const missing of chosen.filter((c) => !candidates.some((n) => n.id === c))) {
-    list.append(h("span", { class: "field-help bad", text: `${missing}: not a check without connections on this canvas.` }));
+    list.append(
+      h(
+        "div",
+        { class: "check-row" },
+        h("span", { class: "field-help bad", text: `${missing}: not a check without connections on this canvas.` }),
+        h("button", { type: "button", class: "btn small", text: "Remove", onclick: () => write(chosen.filter((c) => c !== missing)) }),
+      ),
+    );
   }
   if (!candidates.length) list.append(h("span", { class: "field-help", text: "Add a check from the palette and leave it unconnected; it shows here." }));
   return fieldWrap(id, f.label, list, opts);

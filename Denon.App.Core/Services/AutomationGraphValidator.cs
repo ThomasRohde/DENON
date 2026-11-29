@@ -110,7 +110,11 @@ public static partial class AutomationGraphValidator
         }
 
         // A loop of groups (A asks B, B asks A) would never answer.
-        var asks = groups.ToDictionary(static g => g.Id, static g => AutomationGraphRunner.GroupCheckIds(g), StringComparer.Ordinal);
+        // Duplicate ids are reported already; the first node with an id counts here.
+        var asks = groups
+            .Where(static g => g.Id is not null)
+            .GroupBy(static g => g.Id, StringComparer.Ordinal)
+            .ToDictionary(static g => g.Key, static g => AutomationGraphRunner.GroupCheckIds(g.First()), StringComparer.Ordinal);
         var state = new Dictionary<string, int>(StringComparer.Ordinal);
         bool Loops(string id)
         {

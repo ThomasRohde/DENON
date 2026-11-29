@@ -379,6 +379,33 @@ public sealed partial class AutomationEventTests
     }
 
     [Fact]
+    public async Task SunTrigger_ANegativeOffset_CanFireTheDayBefore()
+    {
+        // Reykjavík at midsummer: sunrise about 02:55; 4 h before is the evening of the day before.
+        var trigger = Node("t", AutomationNodeTypes.TriggerSun, ("event", "sunrise"), ("offset", "-240"));
+        var reykjavik = new LocationSettings { Latitude = 64.15, Longitude = -21.94 };
+        var rig = await CreateRigAsync(TickGraph(trigger));
+        using var _ = rig.Cleanup;
+        await rig.Store.UpdateAsync(s => s.Location = reykjavik.Clone());
+        var hit = AutomationTriggers.SunTriggerTime(trigger, reykjavik, new DateOnly(2026, 6, 21))!.Value;
+        Assert.True(hit.At.UtcDateTime.Date < hit.Sun.UtcDateTime.Date);
+
+        await rig.Engine.EvaluateTickAsync(hit.At.AddSeconds(2), default);
+        await rig.Engine.EvaluateTickAsync(hit.At.AddSeconds(5), default);
+        Assert.Equal(["receiver:mute:"], rig.Effects.Calls);
+    }
+
+    [Fact]
+    public void Validator_DuplicateGroupIds_AreReported_NotThrown()
+    {
+        var graph = GroupGraph("all", "standby");
+        graph.Nodes.Add(Node("grp", AutomationNodeTypes.ConditionGroup, ("checks", "dr1")));
+
+        var problems = AutomationGraphValidator.Validate(graph);
+        Assert.Contains(problems, p => p.NodeId == "grp" && p.Message.Contains("its own id"));
+    }
+
+    [Fact]
     public async Task SunTrigger_WithoutALocation_DoesNothing()
     {
         var trigger = Node("t", AutomationNodeTypes.TriggerSun, ("event", "sunset"));

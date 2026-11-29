@@ -380,8 +380,9 @@ public sealed class AutomationEngineService : BackgroundService
     }
 
     /// <summary>
-    /// Sunset and sunrise: once per day, in the minute of the sun time plus the offset. An offset can move it to the
-    /// next day (sunset 23:50 + 30 min), so yesterday's sun counts too.
+    /// Sunset and sunrise: once per sun event, in the minute of the sun time plus the offset. An offset of up to 4 h
+    /// can move it to the next day (sunset 23:50 + 30 min) or the day before (a 02:55 sunrise − 4 h), so yesterday's
+    /// and tomorrow's sun count too. The days filter tests the day it fires.
     /// </summary>
     private void StartSunTriggers(List<AutomationGraph> graphs, DateTimeOffset now, List<Task<AutomationRun>> runs, CancellationToken ct)
     {
@@ -396,11 +397,11 @@ public sealed class AutomationEngineService : BackgroundService
         {
             foreach (var node in graph.Nodes.Where(static n => n.Type == AutomationNodeTypes.TriggerSun))
             {
-                foreach (var day in new[] { today.AddDays(-1), today })
+                foreach (var day in new[] { today.AddDays(-1), today, today.AddDays(1) })
                 {
-                    if (!AutomationTriggers.MatchesDays(node.Get("days"), day.DayOfWeek) ||
-                        AutomationTriggers.SunTriggerTime(node, location, day) is not { } hit ||
-                        now < hit.At || now >= hit.At + TimeSpan.FromMinutes(1))
+                    if (AutomationTriggers.SunTriggerTime(node, location, day) is not { } hit ||
+                        now < hit.At || now >= hit.At + TimeSpan.FromMinutes(1) ||
+                        !AutomationTriggers.MatchesDays(node.Get("days"), hit.At.ToLocalTime().DayOfWeek))
                     {
                         continue;
                     }
