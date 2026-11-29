@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **The phone remote shows the TV channel's logo**: during Live TV the now-playing card showed a music note. It now
+  shows the channel's cached logo on a light plate (also for a guest), and the TV tab shows the logos in On now, For
+  you and Tonight (Smart TV 2.7.1: the guide names each channel's logo). The phone asks for a logo by its file name
+  only, and gets only files from the plugin's channel-logos folder.
+
 ## [2.10.57] - 2026-11-29
 
 ### Added

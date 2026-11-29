@@ -98,6 +98,9 @@
   .art-wrap { width: 6.4rem; height: 6.4rem; flex-shrink: 0; border-radius: 16px; background: var(--surface2); display: grid; place-items: center; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
   .art-wrap img { width: 100%; height: 100%; object-fit: cover; }
   .art-wrap svg { width: 2.4rem; height: 2.4rem; color: var(--muted); }
+  /* Channel logos sit on a light plate in both themes: they are made for light backgrounds (as on Insights). */
+  .art-wrap.plate { background: #eef1f5; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), 0 6px 18px rgba(0,0,0,.25); padding: .7rem; }
+  .art-wrap.plate img { object-fit: contain; }
   .np-meta { min-width: 0; flex: 1; }
   .badges { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .45rem; }
   .badge { font-size: .68rem; font-weight: 800; letter-spacing: .03em; padding: .22rem .5rem; border-radius: 7px; background: var(--surface2); color: var(--sub); border: 1px solid var(--line); }
@@ -147,6 +150,10 @@
   .prog { display: flex; align-items: center; gap: .75rem; padding: .75rem 0; border-top: 1px solid var(--line); }
   .prog:first-child { border-top: none; padding-top: .1rem; }
   .ch { flex-shrink: 0; width: 2.7rem; height: 2.7rem; border-radius: 12px; background: var(--surface2); border: 1px solid var(--line); display: grid; place-items: center; font-size: .82rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--sub); }
+  .ch.plate { background: #eef1f5; border-color: rgba(0,0,0,.08); padding: .25rem; }
+  .ch.plate img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .tonight-ch .mini { display: inline-grid; place-items: center; width: 1.9rem; height: 1.4rem; margin-right: .45rem; vertical-align: middle; border-radius: 6px; background: #eef1f5; padding: .12rem; }
+  .tonight-ch .mini img { width: 100%; height: 100%; object-fit: contain; display: block; }
   .prog-main { flex: 1; min-width: 0; background: none; border: none; padding: 0; text-align: left; cursor: pointer; }
   .prog-ch { font-size: .72rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .prog-title { font-size: .96rem; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -710,11 +717,13 @@ function applyStatus(s) {
 
 let artKey = null;
 let stationLogoKey = null;
-function setArt(src) {
+// A logo (plate) shows on a light plate, without the blurred backdrop.
+function setArt(src, plate) {
   const img = $('artImg'), bg = $('heroBg');
+  img.closest('.art-wrap').classList.toggle('plate', !!src && !!plate);
   if (src) {
     if (img.getAttribute('src') !== src) { img.setAttribute('src', src); bg.setAttribute('src', src); }
-    show('artImg', true); show('heroBg', true); show('artIcon', false);
+    show('artImg', true); show('heroBg', !plate); show('artIcon', false);
   } else {
     img.removeAttribute('src'); bg.removeAttribute('src');
     show('artImg', false); show('heroBg', false); show('artIcon', true);
@@ -729,7 +738,14 @@ function applyArtwork(s) {
     if (stationLogoKey !== s.stationLogoKey) { stationLogoKey = s.stationLogoKey; artKey = null; setArt(null); loadStationLogo(stationLogoKey); }
     return;
   }
-  // Neither a web picture nor a station logo: clear whichever shows (a logo leaves artKey null).
+  if (s.channelLogo) {
+    // Live TV: the channel's cached logo, loaded by its file name.
+    stationLogoKey = null;
+    const url = logoUrl(s.channelLogo);
+    if (artKey !== url) { artKey = url; setArt(url, true); }
+    return;
+  }
+  // Neither a web picture nor a logo: clear whichever shows (a station logo leaves artKey null).
   stationLogoKey = null;
   artKey = null;
   if ($('artImg').hasAttribute('src') || !$('artImg').classList.contains('hidden')) setArt(null);
@@ -927,7 +943,17 @@ function progress(p) {
   return b > a ? Math.max(0, Math.min(100, (Date.now() - a) / (b - a) * 100)) : 0;
 }
 function airingNow(p) { const n = Date.now(); return new Date(p.start) <= n && n < new Date(p.end); }
-function chBadge(number, name) { return `<div class="ch" aria-hidden="true">${esc(number || String(name || '?').slice(0, 3))}</div>`; }
+// A channel logo from the PC, by its plain file name. An <img> sends no header, so the pairing code rides in the address
+// (same server; the page's referrer policy keeps it from other hosts).
+function logoUrl(file) {
+  const t = getToken();
+  return '/api/channel-logo?name=' + encodeURIComponent(file) + (t ? '&pair=' + encodeURIComponent(t) : '');
+}
+function chBadge(number, name, logo) {
+  return logo
+    ? `<div class="ch plate" aria-hidden="true"><img alt="" src="${esc(logoUrl(logo))}" /></div>`
+    : `<div class="ch" aria-hidden="true">${esc(number || String(name || '?').slice(0, 3))}</div>`;
+}
 function watchBtn(c) {
   return guide && guide.canWatch && c.number
     ? `<button class="row-btn" type="button" data-act="watch" data-channel="${esc(c.number)}" data-name="${esc(c.channel)}" aria-label="Watch ${esc(c.channel)}">Watch</button>` : '';
@@ -979,7 +1005,7 @@ function renderGuide() {
   const onNow = (d.onNow || []).filter(n => n.program);
   if (onNow.length) {
     parts.push(`<div class="card"><h2 class="section-title"><span>On now</span><span class="aside">Your channels</span></h2>${onNow.map(n => `
-      <div class="prog">${chBadge(n.number, n.channel)}
+      <div class="prog">${chBadge(n.number, n.channel, n.logo)}
         <button class="prog-main" type="button" data-act="channel" data-name="${esc(n.channel)}" aria-label="${esc(n.channel)}: ${esc(n.program.title)}, ${leftText(n.program)}. Show the day">
           <div class="prog-ch">${esc(n.channel)}</div>
           <div class="prog-title">${esc(n.program.title)}</div>
@@ -994,7 +1020,7 @@ function renderGuide() {
     parts.push(`<div class="card"><h2 class="section-title"><span>For you</span><span class="aside">Series you watch</span></h2>${forYou.map(h => {
       const live = airingNow(h.program);
       const day = new Date(h.program.start).toDateString() === new Date().toDateString() ? '' : new Intl.DateTimeFormat([], { weekday: 'short' }).format(new Date(h.program.start)) + ' ';
-      return `<div class="prog">${chBadge(h.number, h.channel)}
+      return `<div class="prog">${chBadge(h.number, h.channel, h.logo)}
         <button class="prog-main" type="button" data-act="channel" data-name="${esc(h.channel)}">
           <div class="prog-ch">${esc(h.channel)}</div>
           <div class="prog-title">${esc(h.program.title)}${episode(h.program)}</div>
@@ -1005,7 +1031,7 @@ function renderGuide() {
   const tonight = (d.tonight || []).filter(t => (t.programs || []).length);
   if (tonight.length) {
     parts.push(`<div class="card"><h2 class="section-title"><span>${guideDay === 0 ? 'Tonight' : 'Evening'}</span><span class="aside">This evening</span></h2>${tonight.map(t => `
-      <div class="tonight-ch"><span>${esc(t.number ? t.number + ' · ' : '')}${esc(t.channel)}</span>${guideDay === 0 ? watchBtn(t) : ''}</div>
+      <div class="tonight-ch"><span>${t.logo ? `<span class="mini" aria-hidden="true"><img alt="" src="${esc(logoUrl(t.logo))}" /></span>` : ''}${esc(t.number ? t.number + ' · ' : '')}${esc(t.channel)}</span>${guideDay === 0 ? watchBtn(t) : ''}</div>
       ${t.programs.map(p => `<div class="slot ${airingNow(p) ? 'now' : ''}"><time>${hm(p.start)}</time><span>${esc(p.title)}${episode(p)}</span></div>`).join('')}`).join('')}</div>`);
   }
   if (!parts.length) parts.push(`<div class="card"><div class="empty">${esc(g.message || 'Nothing in the guide for this day.')}</div></div>`);
