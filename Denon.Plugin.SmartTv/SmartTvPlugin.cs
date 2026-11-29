@@ -374,6 +374,19 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         }
     }
 
+    /// <summary>
+    /// Runs an action a Denon setting asks for. Nobody sees its result on screen, so a failure goes to the log (a
+    /// Denon-triggered wake that failed used to leave no trace).
+    /// </summary>
+    private async Task RunForDenonAsync(string actionId, string setting, CancellationToken ct)
+    {
+        var result = await ExecuteActionAsync(actionId, null, ct);
+        if (!result.Success)
+        {
+            _context?.Logger.Warning($"'{setting}': {result.Message}");
+        }
+    }
+
     public async Task OnReceiverEventAsync(PluginReceiverEvent receiverEvent, CancellationToken cancellationToken = default)
     {
         if (!_isStarted || (!_config.DemoMode && string.IsNullOrWhiteSpace(_config.TvIp)))
@@ -390,25 +403,25 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                     // No MAC is needed: without one, PowerOnAsync wakes the TV through HDMI-CEC (a Cast device).
                     if (_config.WakeWithDenonPowerOn)
                     {
-                        await ExecuteActionAsync("tv.power_on", null, cancellationToken);
+                        await RunForDenonAsync("tv.power_on", "Wake TV when Denon powers ON", cancellationToken);
                     }
 
                     if (_client.IsConnected)
                     {
                         if (_config.SwitchToArcOnDenonPowerOn)
                         {
-                            await ExecuteActionAsync("tv.audio_earc", null, cancellationToken);
+                            await RunForDenonAsync("tv.audio_earc", "Switch TV audio to HDMI ARC on Denon ON", cancellationToken);
                         }
 
                         if (_config.MuteTvSpeakersOnDenonPowerOn)
                         {
-                            await ExecuteActionAsync("tv.mute", null, cancellationToken);
+                            await RunForDenonAsync("tv.mute", "Mute TV speakers on Denon ON", cancellationToken);
                         }
                     }
                 }
                 else if (!receiverEvent.Snapshot.IsPoweredOn && _config.TurnOffWithDenonStandby && IsTvOn(_client.CurrentState))
                 {
-                    await ExecuteActionAsync("tv.power_off", null, cancellationToken);
+                    await RunForDenonAsync("tv.power_off", "Power off TV when Denon enters Standby", cancellationToken);
                 }
             }
             else if (receiverEvent.EventType == PluginReceiverEventType.SceneActivated && _client.IsConnected)
@@ -789,6 +802,8 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         // left in standby or change the TV's sound output.
         if (powerChangedTo is true && _config.WakeDenonWithTvPowerOn && _power.WasPowerOn(now, PowerOnGap))
         {
+            _arcGuardUntil = now + ArcGuardWindow;
+            Interlocked.Exchange(ref _arcGuardFixes, 0);
             _ = WakeDenonForTvAsync();
         }
 
@@ -879,6 +894,11 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                     ["model"] = state.ModelName,
                 },
                 origin: "auto");
+        }
+
+        if (now < _arcGuardUntil && IsTvSpeakerFallback(prev.SoundOutput, state.SoundOutput))
+        {
+            _ = KeepArcAsync();
         }
 
         if (!string.Equals(prev.SoundOutput, state.SoundOutput, StringComparison.OrdinalIgnoreCase) &&
@@ -1431,19 +1451,17 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                 string.IsNullOrWhiteSpace(_config.CecWakeCastDevice) ? await GetCastDevicesAsync(ct) : null);
             if (castDevice is null)
             {
-                return PluginActionResult.Fail(
-                    $"The TV did not answer Wake-on-LAN in {WakeOnLanWindow.TotalSeconds:0} s, and no Chromecast can wake it: {noDevice}");
+                return PluginActionResult.Fail($"{WolOutcome(hasMac)}, and no Chromecast can wake it: {noDevice}");
             }
 
             var wake = await _context.RunPluginActionAsync(
                 "chromecast", "wake-tv", new Dictionary<string, string> { ["device"] = castDevice }, ct);
             if (!wake.Success)
             {
-                return PluginActionResult.Fail(
-                    $"The TV did not answer Wake-on-LAN in {WakeOnLanWindow.TotalSeconds:0} s, and the Chromecast could not wake it: {wake.Message}");
+                return PluginActionResult.Fail($"{WolOutcome(hasMac)}, and the Chromecast could not wake it: {wake.Message}");
             }
 
-            _context.Logger.Info($"The TV did not answer Wake-on-LAN in {WakeOnLanWindow.TotalSeconds:0} s. {wake.Message}");
+            _context.Logger.Info($"{WolOutcome(hasMac)}. {wake.Message}");
             // Only the session the wake started is ours to close. A cast the user already runs stays, and so does
             // its input: no Live TV then.
             var (launched, wakeSession) = ReadWakeResult(wake.DataJson);
@@ -1482,7 +1500,9 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                         _context.Logger.Warning($"Live TV after the HDMI-CEC wake failed: {ex.Message}");
                     }
 
-                    return ReportAction($"The Chromecast woke the TV over HDMI-CEC (Wake-on-LAN did not answer). Switched to Live TV.");
+                    return ReportAction(hasMac
+                        ? "The Chromecast woke the TV over HDMI-CEC (Wake-on-LAN did not answer). Switched to Live TV."
+                        : "The Chromecast woke the TV over HDMI-CEC (no MAC address for Wake-on-LAN). Switched to Live TV.");
                 }
 
                 await Task.Delay(TimeSpan.FromSeconds(1), ct);
@@ -1501,6 +1521,12 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             _powerOnGate.Release();
         }
     }
+
+    /// <summary>What happened before the HDMI-CEC wake: Wake-on-LAN was tried, or there is no MAC address for it.</summary>
+    private static string WolOutcome(bool hasMac) =>
+        hasMac
+            ? $"The TV did not answer Wake-on-LAN in {WakeOnLanWindow.TotalSeconds:0} s"
+            : "No MAC address for Wake-on-LAN";
 
     /// <summary>The Cast devices the Chromecast plugin knows (enabled ones only), or null when it does not run.</summary>
     internal async Task<IReadOnlyList<CastDeviceChoice>?> GetCastDevicesAsync(CancellationToken ct = default)
@@ -1659,6 +1685,81 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         }
 
         return false;
+    }
+
+    /// <summary>How long after a power-on the TV's sound is kept on HDMI ARC while its link to the Denon starts.</summary>
+    internal static readonly TimeSpan ArcGuardWindow = TimeSpan.FromSeconds(60);
+
+    /// <summary>How long a fallback to the speakers may last before it is undone (the TV often goes back by itself).</summary>
+    internal static readonly TimeSpan ArcSettle = TimeSpan.FromSeconds(3);
+
+    private DateTimeOffset _arcGuardUntil = DateTimeOffset.MinValue;
+    private int _arcGuardFixes;
+    private int _arcCheckPending;
+
+    /// <summary>
+    /// The LG drops HDMI ARC to its own speakers while the audio link to a waking Denon starts (seen: ARC → speakers →
+    /// ARC → speakers within 4 s after an HDMI-CEC wake). That is a fallback, not a choice.
+    /// </summary>
+    internal static bool IsTvSpeakerFallback(string? from, string? to) =>
+        from is not null && from.StartsWith("external_arc", StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(to, "tv_speaker", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// After a power-on with "Wake Denon and use HDMI ARC": when the TV falls back to its speakers and stays there for
+    /// <see cref="ArcSettle"/> while the Denon is on, send the sound to HDMI ARC again. One check waits at a time, and
+    /// only corrections sent count toward the three allowed (a fallback the TV undoes by itself costs nothing).
+    /// </summary>
+    private async Task KeepArcAsync()
+    {
+        if (Interlocked.Exchange(ref _arcCheckPending, 1) == 1)
+        {
+            return; // A check already waits; it reads the state after the settle.
+        }
+
+        try
+        {
+            await Task.Delay(ArcSettle);
+
+            // The Denon may still be starting: wait for it within the window (no correction used while waiting).
+            // Stop when the TV leaves its speakers or turns off.
+            while (true)
+            {
+                var live = _client.CurrentState;
+                if (!IsTvOn(live) || !string.Equals(live.SoundOutput, "tv_speaker", StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                if (DateTimeOffset.UtcNow >= _arcGuardUntil)
+                {
+                    return; // Only inside the window, also when the settle ends after it.
+                }
+
+                if (_context?.Receiver.CurrentSnapshot is { IsConnected: true, IsPoweredOn: true })
+                {
+                    break;
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(1));
+            }
+
+            if (Interlocked.Increment(ref _arcGuardFixes) > 3)
+            {
+                return;
+            }
+
+            await _client.SetSoundOutputAsync("external_arc");
+            ReportAction("The TV fell back to its speakers while the Denon started; sent its sound to HDMI ARC again.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _context?.Logger.Warning($"Could not send the TV's sound back to HDMI ARC: {ex.Message}");
+        }
+        finally
+        {
+            Volatile.Write(ref _arcCheckPending, 0);
+        }
     }
 
     /// <summary>The Denon's input for the TV's sound: HDMI ARC/eARC arrives on "TV Audio".</summary>
