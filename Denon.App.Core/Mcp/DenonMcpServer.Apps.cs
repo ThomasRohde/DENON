@@ -503,8 +503,9 @@ public sealed partial class DenonMcpServer
     internal sealed record AutomationStep(string Id, string Group, string Title, string Text, int Depth, string? Port, bool Repeat = false);
 
     /// <summary>Validates first: the validator also fills in a missing config, which the outline reads.</summary>
-    private static List<object> ValidateForPreview(AutomationGraph graph) =>
-        [.. AutomationGraphValidator.Validate(graph).Select(p => (object)new { nodeId = p.NodeId, message = p.Message })];
+    private List<object> ValidateForPreview(AutomationGraph graph) =>
+        [.. AutomationGraphValidator.Validate(graph, AutomationValidationContext.For(_settingsStore.Current))
+            .Select(p => (object)new { nodeId = p.NodeId, message = p.Message })];
 
     /// <summary>The graph as a readable outline: from each trigger, every node once, with the branch it is on.</summary>
     internal List<AutomationStep> DescribeSteps(AutomationGraph graph)
@@ -524,6 +525,18 @@ public sealed partial class DenonMcpServer
             }
 
             steps.Add(new AutomationStep(node.Id, info?.Group ?? "unknown", info?.Title ?? node.Type, DescribeNode(node, info), depth, port));
+            if (node.Type == AutomationNodeTypes.ConditionGroup)
+            {
+                // The checks a group asks have no edges: show them under it, not as unreached.
+                foreach (var id in AutomationGraphRunner.GroupCheckIds(node))
+                {
+                    if (graph.FindNode(id) is { } check && check.Id != node.Id)
+                    {
+                        Walk(check, depth + 1, "check");
+                    }
+                }
+            }
+
             foreach (var edge in graph.Edges.Where(e => e.From == node.Id).OrderBy(e => e.Port == AutomationNodeTypes.PortNo ? 1 : 0))
             {
                 if (graph.FindNode(edge.To) is { } next)
@@ -574,6 +587,7 @@ public sealed partial class DenonMcpServer
                 {
                     "scene" => _settingsStore.Current.Receiver.Scenes.FirstOrDefault(s => s.Id == value)?.Name ?? $"{value} (not found)",
                     "input" => DenonCatalog.GetFriendlyInputName(value),
+                    "plugin" => _pluginHost.GetPlugins().FirstOrDefault(p => p.Id.Equals(value, StringComparison.OrdinalIgnoreCase))?.Name ?? $"{value} (not installed)",
                     _ => field.Options?.FirstOrDefault(o => o.Value.Equals(value, StringComparison.OrdinalIgnoreCase))?.Label ?? value,
                 };
             }

@@ -72,6 +72,16 @@ public sealed record ListeningSource(string Key, string Kind, string Label)
         From(status, plugins) is null;
 
     /// <summary>
+    /// For automations: false in standby, null (unknown) while the AVR has not confirmed its state (with port 23 down
+    /// the status is a synthetic "on, NET" from HEOS alone, while the receiver may play TV audio), else
+    /// <see cref="IsPlaying"/>. "Nothing plays" must never start on a guess.
+    /// </summary>
+    public static bool? IsPlayingKnown(ReceiverStatus status, IReadOnlyList<PluginRecordSnapshot>? plugins) =>
+        status is not { IsPoweredOn: true, IsMainZoneOn: true } ? false
+        : !status.IsAvrConfirmed ? null
+        : IsPlaying(status, plugins);
+
+    /// <summary>
     /// True when the source plays: a streamer that reports pause counts only while it plays, HEOS only in "play".
     /// Inputs that report nothing (TV, HDMI, Bluetooth) count as playing while the receiver is on.
     /// </summary>

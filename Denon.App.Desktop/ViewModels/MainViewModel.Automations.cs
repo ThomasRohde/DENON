@@ -99,6 +99,10 @@ public sealed class AutomationGraphItem : ObservableObject
                 AutomationNodeTypes.TriggerSchedule => "SCHEDULE",
                 AutomationNodeTypes.TriggerAppLaunch => "APP START",
                 AutomationNodeTypes.TriggerSource => "SOURCE",
+                AutomationNodeTypes.TriggerSun => SunBadge(triggers[0]),
+                AutomationNodeTypes.TriggerVolumeAbove => "VOLUME",
+                AutomationNodeTypes.TriggerIdle => "IDLE",
+                AutomationNodeTypes.TriggerLongSession => "SESSION",
                 _ => "TRIGGER",
             },
         };
@@ -113,8 +117,19 @@ public sealed class AutomationGraphItem : ObservableObject
                 AutomationNodeTypes.TriggerAppLaunch => $"When {t.Get("processes")} starts",
                 AutomationNodeTypes.TriggerSource => (t.Get("source").Length > 0 ? $"When {t.Get("source")} starts playing" : "When the source changes") +
                                                      (t.Get("filter").Length > 0 ? $" [{t.Get("filter")}]" : string.Empty),
+                AutomationNodeTypes.TriggerSun => (t.Get("event") == "sunrise" ? "At sunrise" : "At sunset") + OffsetText(t.Get("offset")),
+                AutomationNodeTypes.TriggerVolumeAbove => $"When the volume stays above {t.Get("level")} for {t.Get("seconds")} s",
+                AutomationNodeTypes.TriggerIdle => $"When nothing has played for {t.Get("minutes")} min",
+                AutomationNodeTypes.TriggerLongSession => (t.Get("source").Length > 0 ? t.Get("source") : "Something") + $" plays for over {t.Get("minutes")} min",
                 _ => t.Type,
             }));
+
+        static string SunBadge(AutomationNode t) => t.Get("event") == "sunrise" ? "SUNRISE" : "SUNSET";
+
+        static string OffsetText(string offset) =>
+            int.TryParse(offset, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var m) && m != 0
+                ? m > 0 ? $" + {m} min" : $" − {-m} min"
+                : string.Empty;
 
         var then = actions == 0
             ? "no actions yet"

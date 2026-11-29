@@ -24,6 +24,9 @@ public sealed class AppSettings
 
     public List<AutomationGraph> AutomationGraphs { get; set; } = AutomationGraph.CreateDefaults();
 
+    /// <summary>Where the home is, for the sunset and sunrise trigger. Not set by default.</summary>
+    public LocationSettings Location { get; set; } = new();
+
     public AppSettings Clone() =>
         new()
         {
@@ -38,9 +41,24 @@ public sealed class AppSettings
             Telemetry = Telemetry.Clone(),
             VolumeMemory = VolumeMemory.Clone(),
             AutomationGraphs = AutomationGraphs.Select(static a => a.Clone()).ToList(),
+            Location = Location.Clone(),
         };
 
     public static AppSettings CreateDefault() => new();
+}
+
+/// <summary>The home's place in degrees (north and east are positive). The sun times are computed from it locally.</summary>
+public sealed class LocationSettings
+{
+    public double? Latitude { get; set; }
+
+    public double? Longitude { get; set; }
+
+    /// <summary>True when both numbers are set and in range.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsSet => Services.SunTimes.IsValidLocation(Latitude, Longitude);
+
+    public LocationSettings Clone() => new() { Latitude = Latitude, Longitude = Longitude };
 }
 
 /// <summary>

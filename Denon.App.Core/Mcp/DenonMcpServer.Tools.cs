@@ -374,7 +374,14 @@ public sealed partial class DenonMcpServer
                 "Create or replace an automation graph in settings.json. Nodes: trigger.event (config event, filter), trigger.webhook (hook, filter), " +
                 "trigger.schedule (time HH:mm, days), trigger.app_launch (processes), condition.event (filter), condition.time (from, to, days), " +
                 "condition.receiver (power any/on/standby/idle — idle: standby, or on with HEOS stopped or paused; input, muted any/yes/no, minVolume/maxVolume 0-98), condition.recent_event (event names comma-separated, seconds, filter; yes when one happened that recently), " +
-                "condition.source (what plays now: source names a|b, kind any/tv_channel/tv_app/cast/appletv/input), action.scene (sceneId), action.plugin (pluginId, actionId, p:<param>), " +
+                "condition.source (what plays now: source names a|b, kind any/tv_channel/tv_app/cast/appletv/input), " +
+                "trigger.sun (event sunset/sunrise, offset minutes -240..240, days; needs the location the user sets in the automation editor), " +
+                "trigger.volume_above (level 0-98, seconds: the volume stays above it that long), trigger.idle (minutes, power on/any: nothing played that long), " +
+                "trigger.long_session (minutes, source a|b, kind: something or that source played that long), " +
+                "condition.plugin (pluginId, state any/connected/not_connected, filter on the plugin's status details, e.g. lightsOn>0 or playbackState=Playing; a TV plugin is connected while the TV is on), " +
+                "condition.once_per_day (resetAt HH:mm optional: yes the first time each day), " +
+                "condition.group (mode all/any, checks: ids of other condition nodes that have no edges; AND/OR over them; a group may name a group), " +
+                "action.scene (sceneId), action.plugin (pluginId, actionId, p:<param>), " +
                 "action.learned_volume (pin: optional 0-98, keeps what plays now at that volume in Volume memory), " +
                 "action.receiver (command power_on/power_off/mute/unmute/volume/input/sound_mode/zone2_on/zone2_off/zone2_volume/zone2_source/zone2_mute/zone2_unmute/group_with/ungroup/group_volume/sleep_timer/dynamic_volume/dynamic_eq, value; group_with takes HEOS player names comma-separated; sleep_timer minutes 1-120 or off; dynamic_volume off/light/medium/heavy; dynamic_eq on/off), action.delay (seconds). " +
                 "Edges {from, port, to}: port 'out', or 'yes'/'no' after a condition. No cycles. Filters are key=value terms, comma-separated; key!=value for 'not'; a|b for either (source=DR1|TV 2); key>50, >=, <, <= compare numbers. " +
@@ -1369,7 +1376,7 @@ public sealed partial class DenonMcpServer
         graph.Enabled = element.TryGetProperty("enabled", out var enabledEl) && enabledEl.ValueKind == JsonValueKind.True;
 
         // Validate first: it reports duplicate or missing node ids, which the layout cannot handle.
-        var problems = AutomationGraphValidator.Validate(graph);
+        var problems = AutomationGraphValidator.Validate(graph, AutomationValidationContext.For(_settingsStore.Current));
         if (problems.Count > 0)
         {
             return BuildToolError("The automation was not saved:\n" + string.Join("\n", problems.Select(p => p.NodeId is null ? $"- {p.Message}" : $"- node {p.NodeId}: {p.Message}")));

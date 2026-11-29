@@ -608,8 +608,20 @@ public sealed class PhilipsHuePlugin : IDenonPlugin, IPluginViewProvider, IAudio
         var syncTag = _musicSyncActive ? $" • Sync: {_config.MusicSync.Mode}" : string.Empty;
         _context?.ReportStatus(
             $"{modeTag} • {activeCount}/{lights.Count} lights on{syncTag}",
-            PluginHealthState.Connected);
+            PluginHealthState.Connected,
+            LightDetails(lights, _musicSyncActive));
     }
+
+    /// <summary>
+    /// The status details automations test (Plugin state: lightsOn&gt;0): lights on, all lights, Music Sync on/off.
+    /// As the plugin last read the bridge: it reads it after each change it makes and on hue.refresh.
+    /// </summary>
+    internal static Dictionary<string, string> LightDetails(IReadOnlyList<HueLightState> lights, bool musicSync) => new(StringComparer.Ordinal)
+    {
+        ["lightsOn"] = lights.Count(static l => l.IsOn).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ["lights"] = lights.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ["musicSync"] = musicSync ? "on" : "off",
+    };
 
     internal async Task SetMusicSyncEnabledAsync(bool enabled, CancellationToken cancellationToken = default)
     {
@@ -667,7 +679,8 @@ public sealed class PhilipsHuePlugin : IDenonPlugin, IPluginViewProvider, IAudio
             enabled
                 ? $"{modeTag} • {transportTag} LIVE ({_config.MusicSync.Mode})"
                 : $"{modeTag} • {_cachedLights.Count(l => l.IsOn)}/{_cachedLights.Count} lights on",
-            _config.DemoMode || IsConfigured ? PluginHealthState.Connected : PluginHealthState.Idle);
+            _config.DemoMode || IsConfigured ? PluginHealthState.Connected : PluginHealthState.Idle,
+            LightDetails(_cachedLights, enabled));
     }
 
     internal async Task UpdateMusicSyncConfigAsync(HueMusicSyncConfig updated, CancellationToken cancellationToken = default)

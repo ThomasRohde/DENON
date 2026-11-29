@@ -37,11 +37,18 @@ public static class AutomationNodeTypes
     public const string TriggerSchedule = "trigger.schedule";
     public const string TriggerAppLaunch = "trigger.app_launch";
     public const string TriggerSource = "trigger.source";
+    public const string TriggerSun = "trigger.sun";
+    public const string TriggerVolumeAbove = "trigger.volume_above";
+    public const string TriggerIdle = "trigger.idle";
+    public const string TriggerLongSession = "trigger.long_session";
     public const string ConditionEvent = "condition.event";
     public const string ConditionTime = "condition.time";
     public const string ConditionReceiver = "condition.receiver";
     public const string ConditionRecentEvent = "condition.recent_event";
     public const string ConditionSource = "condition.source";
+    public const string ConditionPlugin = "condition.plugin";
+    public const string ConditionOncePerDay = "condition.once_per_day";
+    public const string ConditionGroup = "condition.group";
     public const string ActionScene = "action.scene";
     public const string ActionPlugin = "action.plugin";
     public const string ActionReceiver = "action.receiver";
@@ -56,6 +63,15 @@ public static class AutomationNodeTypes
 
     private static readonly IReadOnlyList<AutomationFieldOption> Days =
         [new("Daily", "Every day"), new("Weekdays", "Monday to Friday"), new("Weekends", "Saturday and Sunday")];
+
+    /// <summary>The kinds of "what plays now" (Volume memory's names).</summary>
+    public static IReadOnlyList<string> SourceKindValues { get; } = ["any", "tv_channel", "tv_app", "cast", "appletv", "input"];
+
+    private static readonly IReadOnlyList<AutomationFieldOption> SourceKinds =
+    [
+        new("any", "Any"), new("tv_channel", "TV channel"), new("tv_app", "TV app or input"),
+        new("cast", "Cast app"), new("appletv", "Apple TV app"), new("input", "Receiver input"),
+    ];
 
     public static IReadOnlyList<AutomationNodeTypeInfo> All { get; } =
     [
@@ -90,6 +106,40 @@ public static class AutomationNodeTypes
                     Help: "A source name as Volume memory shows it (DR1, Netflix, Media Player). Leave empty for any source."),
                 new("filter", "Only when", "filter", Placeholder: "kind=tv_channel",
                     Help: "kind is tv_channel, tv_app, cast, appletv or input; from is the source before. a|b for either: source=DR1|TV 2."),
+            ]),
+        new(TriggerSun, GroupTrigger, "Sunset or sunrise",
+            "Starts at sunset or sunrise where you live, with an offset. The app computes the times from your location (no web call).",
+            OutPort, false,
+            [
+                new("event", "When", "select", Required: true, Options: [new("sunset", "Sunset"), new("sunrise", "Sunrise")]),
+                new("offset", "Offset (minutes)", "number", Placeholder: "-30",
+                    Help: "Minutes before (−) or after the sun time, −240 to 240. Leave empty for the sun time itself."),
+                new("days", "Days", "days", Options: Days),
+            ]),
+        new(TriggerVolumeAbove, GroupTrigger, "Volume stays high",
+            "Starts when the receiver volume stays above a level for some seconds. It starts again only after the volume came down.",
+            OutPort, false,
+            [
+                new("level", "Above", "number", Required: true, Placeholder: "60", Help: "0–98, the number on the receiver's display."),
+                new("seconds", "For seconds", "number", Required: true, Placeholder: "30", Help: "1 to 3600."),
+            ]),
+        new(TriggerIdle, GroupTrigger, "Nothing plays",
+            "Starts when nothing has played for some minutes. It starts again only after something played.",
+            OutPort, false,
+            [
+                new("minutes", "For minutes", "number", Required: true, Placeholder: "30", Help: "1 to 1440."),
+                new("power", "Counts", "select",
+                    Options: [new("on", "Only while the receiver is on"), new("any", "Standby counts too")],
+                    Help: "Nothing plays: HEOS or a cast app is stopped or paused. Another input (TV, HDMI) always counts as playing while the receiver is on."),
+            ]),
+        new(TriggerLongSession, GroupTrigger, "Long session",
+            "Starts when something has played for some minutes without a break (a gap under a minute does not end it). Once per session.",
+            OutPort, false,
+            [
+                new("minutes", "Longer than minutes", "number", Required: true, Placeholder: "120", Help: "1 to 1440."),
+                new("source", "Only for", "text", Placeholder: "DR1|TV 2",
+                    Help: "Source names as Volume memory shows them, a|b for either. Leave empty for any source: then a source change does not end the session."),
+                new("kind", "Kind", "select", Options: SourceKinds),
             ]),
         new(TriggerAppLaunch, GroupTrigger, "App starts", "Starts when a program starts on this PC.",
             OutPort, false,
@@ -138,12 +188,33 @@ public static class AutomationNodeTypes
             [
                 new("source", "Source", "text", Placeholder: "DR1|TV 2",
                     Help: "Source names as Volume memory shows them, a|b for either. Leave empty for any source."),
-                new("kind", "Kind", "select",
-                    Options:
-                    [
-                        new("any", "Any"), new("tv_channel", "TV channel"), new("tv_app", "TV app or input"),
-                        new("cast", "Cast app"), new("appletv", "Apple TV app"), new("input", "Receiver input"),
-                    ]),
+                new("kind", "Kind", "select", Options: SourceKinds),
+            ]),
+        new(ConditionPlugin, GroupCondition, "Plugin state",
+            "Checks what a plugin reports now: the TV is on, Hue lights are on, a HomePod plays.",
+            YesNoPorts, true,
+            [
+                new("pluginId", "Plugin", "plugin", Required: true),
+                new("state", "State", "select",
+                    Options: [new("any", "Any"), new("connected", "Connected (a TV: on)"), new("not_connected", "Not connected (a TV: standby)")],
+                    Help: "The plugin's health: a TV plugin is connected only while the TV is on."),
+                new("filter", "Details must match", "filter", Placeholder: "lightsOn>0",
+                    Help: "Tests the details the plugin reports (shown below the plugin), e.g. lightsOn>0 or playbackState=Playing. health and status test the health and the status text."),
+            ]),
+        new(ConditionOncePerDay, GroupCondition, "Once a day",
+            "Yes the first time a run gets here each day, no after that. A dry run does not use up the day.",
+            YesNoPorts, true,
+            [
+                new("resetAt", "The day starts at", "time", Placeholder: "04:00",
+                    Help: "Optional: a new day starts at this time (04:00 keeps an evening that passes midnight as one day). Empty: midnight."),
+            ]),
+        new(ConditionGroup, GroupCondition, "All or any of",
+            "Asks other checks and says yes when all of them say yes, or any one. The checks it asks stay on the canvas without connections.",
+            YesNoPorts, true,
+            [
+                new("mode", "Yes when", "select", Options: [new("all", "All say yes (AND)"), new("any", "Any says yes (OR)")]),
+                new("checks", "Checks", "checks", Required: true,
+                    Help: "Checks on this canvas that have no connections. They are asked in this order, and the group stops when the answer is known."),
             ]),
         new(ActionScene, GroupAction, "Smart Scene", "Runs a Smart Scene: receiver settings and its plugin steps.",
             OutPort, true,
