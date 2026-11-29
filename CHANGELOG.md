@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.46] - 2026-11-29
+
 ### Fixed
 - **Volume memory no longer learns "TV Audio" for live TV.** The first start learned from 30 days of logs and gave
   the receiver's TV input all its time, also the hours the TV channel sessions (DR1, TV 2, …) covered, so "TV Audio"
