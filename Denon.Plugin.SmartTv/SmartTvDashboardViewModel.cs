@@ -56,6 +56,7 @@ public sealed class SmartTvDashboardViewModel : INotifyPropertyChanged
     private string _macAddress = string.Empty;
     private bool _demoMode;
     private bool _wakeWithDenon;
+    private bool _wakeDenonWithTv;
     private bool _offWithStandby;
     private bool _showSceneToast = true;
     private bool _channelLogos = true;
@@ -240,6 +241,12 @@ public sealed class SmartTvDashboardViewModel : INotifyPropertyChanged
     {
         get => _wakeWithDenon;
         set { if (Set(ref _wakeWithDenon, value)) TriggerAutoSave(); }
+    }
+
+    public bool WakeDenonWithTv
+    {
+        get => _wakeDenonWithTv;
+        set { if (Set(ref _wakeDenonWithTv, value)) TriggerAutoSave(); }
     }
 
     public bool OffWithStandby
@@ -542,6 +549,7 @@ public sealed class SmartTvDashboardViewModel : INotifyPropertyChanged
                 DemoMode = cfg.DemoMode;
                 WakeWithDenon = cfg.WakeWithDenonPowerOn;
                 OffWithStandby = cfg.TurnOffWithDenonStandby;
+                WakeDenonWithTv = cfg.WakeDenonWithTvPowerOn;
                 ShowSceneToast = cfg.ShowSceneToastOnTv;
                 ChannelLogos = cfg.ChannelLogos;
                 SwitchToArcOnDenon = cfg.SwitchToArcOnDenonPowerOn;
@@ -836,6 +844,7 @@ public sealed class SmartTvDashboardViewModel : INotifyPropertyChanged
             DemoMode = DemoMode,
             WakeWithDenonPowerOn = WakeWithDenon,
             TurnOffWithDenonStandby = OffWithStandby,
+            WakeDenonWithTvPowerOn = WakeDenonWithTv,
             ShowSceneToastOnTv = ShowSceneToast,
             ChannelLogos = ChannelLogos,
             ChannelLogoOverrides = _plugin.Config.ChannelLogoOverrides,

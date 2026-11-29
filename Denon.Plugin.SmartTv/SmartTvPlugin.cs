@@ -53,6 +53,7 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         Capabilities: PluginCapabilities.DashboardUi
                       | PluginCapabilities.ReceiverEvents
                       | PluginCapabilities.SceneAutomation
+                      | PluginCapabilities.ReceiverControl
                       | PluginCapabilities.Actions
                       | PluginCapabilities.LocalNetwork);
 
@@ -782,6 +783,11 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         if (now < _baselineUntil)
         {
             return;
+        }
+
+        if (powerChangedTo is true && _config.WakeDenonWithTvPowerOn)
+        {
+            _ = WakeDenonForTvAsync();
         }
 
         if (powerChangedTo is { } isOn)
@@ -1651,6 +1657,66 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         }
 
         return false;
+    }
+
+    /// <summary>The Denon's input for the TV's sound: HDMI ARC/eARC arrives on "TV Audio".</summary>
+    internal const string DenonTvInput = "TV";
+
+    /// <summary>
+    /// What "Wake Denon and use HDMI ARC when the TV turns ON" does for this receiver and TV: a Denon in standby comes
+    /// on and selects TV; one already on keeps its input (it may play something else on purpose). The TV's sound goes
+    /// to HDMI ARC unless it is there already.
+    /// </summary>
+    internal static (bool PowerOn, bool SelectTv, bool Arc) PlanDenonWake(PluginReceiverSnapshot receiver, string? tvSoundOutput) =>
+        (!receiver.IsPoweredOn,
+         !receiver.IsPoweredOn && !string.Equals(receiver.InputSource, DenonTvInput, StringComparison.OrdinalIgnoreCase),
+         !string.Equals(tvSoundOutput, "external_arc", StringComparison.OrdinalIgnoreCase));
+
+    private async Task WakeDenonForTvAsync()
+    {
+        if (_context?.ReceiverControl is not { } receiver)
+        {
+            return;
+        }
+
+        try
+        {
+            var snapshot = _context.Receiver.CurrentSnapshot;
+            if (!snapshot.IsConnected)
+            {
+                _context.Logger.Info("The TV turned on; the Denon is not connected, so it stays as it is.");
+                return;
+            }
+
+            var (powerOn, selectTv, arc) = PlanDenonWake(snapshot, _client.CurrentState.SoundOutput);
+            var done = new List<string>();
+            if (powerOn)
+            {
+                await receiver.SetPowerAsync(true);
+                done.Add("turned the Denon on");
+            }
+
+            if (selectTv)
+            {
+                await receiver.SetInputSourceAsync(DenonTvInput);
+                done.Add("selected TV");
+            }
+
+            if (arc)
+            {
+                await _client.SetSoundOutputAsync("external_arc");
+                done.Add("sent the TV's sound to HDMI ARC");
+            }
+
+            if (done.Count > 0)
+            {
+                ReportAction($"The TV turned on: {string.Join(", ", done)}.");
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _context.Logger.Warning($"The TV turned on, but waking the Denon failed: {ex.Message}");
+        }
     }
 
     /// <summary>How long Live TV waits for a TV that is still starting (it reports "Suspend" for a few seconds).</summary>
