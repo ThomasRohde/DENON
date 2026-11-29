@@ -56,10 +56,10 @@ public sealed record ListeningSource(string Key, string Kind, string Label)
         if (NowPlayingResolver.IsTvAudioInput(status.InputSource) &&
             NowPlayingResolver.TryExtractSmartTvNowShowing(plugins) is { } tv && !string.IsNullOrWhiteSpace(tv.Showing))
         {
-            // The TV's own app or input ("Netflix", "HDMI 2"); Live TV without guide details reads "Live TV (Ch 1 • DR1)".
+            // The TV's own app ("Netflix") or input ("HDMI 2"); Live TV without guide details reads "Live TV (Ch 1 • DR1)".
             return WatchTimeReport.ChannelFromShowing(tv.Showing) is { } channel
                 ? Create("tv_channel", channel)
-                : Create("tv_app", tv.Showing.Trim());
+                : Create(WatchTimeReport.IsTvInput(tv.Showing, null) ? "tv_input" : "tv_app", tv.Showing.Trim());
         }
 
         if (NowPlayingResolver.IsTvAudioInput(status.InputSource) && NowPlayingResolver.HasSmartTvPlugin(plugins))
@@ -110,7 +110,7 @@ public sealed record ListeningSource(string Key, string Kind, string Label)
     /// <summary>The source a logged session (session.ended) was, with the same keys as <see cref="From"/>; null for others.</summary>
     public static ListeningSource? FromSession(string kind, JsonElement data, string title) => kind switch
     {
-        "cast" or "appletv" or "tv_channel" or "tv_app" => Create(kind, WatchTimeReport.AppLabel(kind, data, title)),
+        "cast" or "appletv" or "tv_channel" or "tv_app" or "tv_input" => Create(kind, WatchTimeReport.AppLabel(kind, data, title)),
         "avr_input" when data.TryGetProperty("input", out var input) && input.ValueKind == JsonValueKind.String &&
                          input.GetString() is { Length: > 0 } code => Input(code),
         _ => null,

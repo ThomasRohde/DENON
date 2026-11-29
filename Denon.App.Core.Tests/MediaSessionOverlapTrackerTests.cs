@@ -31,7 +31,7 @@ public sealed class MediaSessionOverlapTrackerTests
     public void Cast_through_tv_hdmi_and_denon_arc_counts_once()
     {
         var tracker = new MediaSessionOverlapTracker();
-        var tv = Started("tv_app", "DVD Player (HDMI 1)");
+        var tv = Started("tv_input", "DVD Player (HDMI 1)");
         var avr = Started("avr_input", "TV Audio", ("input", "TV"));
         var cast = Started("cast", "Spionhvalen", ("castDevice", "Stuen 2"), ("receiverInput", "TV"));
 
@@ -125,7 +125,7 @@ public sealed class MediaSessionOverlapTrackerTests
     {
         var tracker = new MediaSessionOverlapTracker();
         var avr = Started("avr_input", "TV Audio", ("input", "TV"));
-        var tv = Started("tv_app", "DVD Player (HDMI 1)");
+        var tv = Started("tv_input", "DVD Player (HDMI 1)");
         var cast = Started("cast", "Show", ("castDevice", "Stuen 2"), ("receiverInput", "TV"));
         tracker.Annotate("avr", "session.started", avr, T0.AddSeconds(15));
         tracker.Annotate("lg-tv", "session.started", tv, T0.AddSeconds(15));
@@ -147,7 +147,7 @@ public sealed class MediaSessionOverlapTrackerTests
     public void Apple_tv_through_tv_hdmi_and_denon_arc_counts_once()
     {
         var tracker = new MediaSessionOverlapTracker();
-        var tv = Started("tv_app", "Apple TV (HDMI 2)");
+        var tv = Started("tv_input", "Apple TV (HDMI 2)");
         var avr = Started("avr_input", "TV Audio", ("input", "TV"));
         var atv = Started("appletv", "Min ven, Putin", ("appleTvDevice", "Stue"), ("receiverInput", "TV"));
 

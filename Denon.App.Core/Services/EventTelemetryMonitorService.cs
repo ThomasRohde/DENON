@@ -603,6 +603,15 @@ public sealed partial class EventTelemetryMonitorService : BackgroundService
     [System.Text.RegularExpressions.GeneratedRegex(@"(\d+)\s*/\s*(\d+)\s+lights? on", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex LightsOnPattern();
 
+    /// <summary>
+    /// The kind of a TV session: "tv_channel" for Live TV, "tv_input" for one of the TV's inputs (the picture comes from a
+    /// device behind it, often the receiver itself), else "tv_app" (the TV's own app).
+    /// </summary>
+    internal static string TvSessionKind(string showing, IReadOnlyDictionary<string, string>? details) =>
+        showing.StartsWith("Live TV", StringComparison.OrdinalIgnoreCase) ? "tv_channel"
+        : WatchTimeReport.IsTvInput(showing, details?.GetValueOrDefault("appId")) ? "tv_input"
+        : "tv_app";
+
     private MediaCandidate? BuildTvMediaCandidate(PluginRecordSnapshot? tv, DateTimeOffset nowUtc)
     {
         if (tv is null || !tv.IsEnabled || !tv.IsStarted || tv.Health != PluginHealthState.Connected)
@@ -635,7 +644,7 @@ public sealed partial class EventTelemetryMonitorService : BackgroundService
             return null;
         }
 
-        var kind = showing.StartsWith("Live TV", StringComparison.OrdinalIgnoreCase) ? "tv_channel" : "tv_app";
+        var kind = TvSessionKind(showing, tv.StatusDetails);
         var origin = _telemetry.ResolveOrigin("tv");
 
         // Live TV with the plugin's channel and guide details: one session per program, titled by the program.

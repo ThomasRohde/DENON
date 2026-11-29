@@ -90,6 +90,7 @@ public sealed partial class ThemeAliasTests
         ("Insights/insights.js", "--accent-emerald-bright", 1, "chart series: local DLNA"),
         ("Insights/insights.js", "--accent-amber", 4, "chart series: TV apps, TV stream, automation origin, receiver inputs"),
         ("Insights/insights.js", "--accent-amber-bright", 1, "chart series: TV channels"),
+        ("Insights/insights.js", "--accent-amber-deep", 1, "chart series: TV inputs (HDMI)"),
         ("Insights/insights.js", "--accent-crimson", 1, "chart series: YouTube (brand red)"),
         ("Insights/insights.js", "--accent-blue-text", 2, "chart series: TIDAL, and an unknown origin"),
         ("Insights/insights.js", "--accent-sky", 2, "chart series: Amazon Music, hotkey origin"),

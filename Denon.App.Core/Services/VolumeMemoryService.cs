@@ -402,7 +402,7 @@ public sealed class VolumeMemoryService : BackgroundService
     /// what plays does not end it; a switch from another input to the TV input does.
     /// </summary>
     internal static bool StillPlays(ReceiverStatus status, IReadOnlyList<PluginRecordSnapshot>? plugins, ListeningSource source) =>
-        (source.Kind is "tv_channel" or "tv_app" && ListeningSource.IsWaitingForTv(status, plugins)) ||
+        (source.Kind is "tv_channel" or "tv_app" or "tv_input" && ListeningSource.IsWaitingForTv(status, plugins)) ||
         SameSource(ListeningSource.From(status, plugins), source);
 
     private Task SetVolumeAsync(int level, bool log, CancellationToken ct) =>

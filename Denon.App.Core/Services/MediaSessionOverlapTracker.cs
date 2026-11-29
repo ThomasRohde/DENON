@@ -4,7 +4,7 @@ namespace Denon.App.Core.Services;
 /// Stops double counting of watch time on the <c>media</c> stream.
 ///
 /// One viewing can produce several parallel sessions: a Chromecast or Apple TV program (kind "cast" or "appletv"),
-/// the LG TV on the HDMI input it is plugged into (kind "tv_app"), and the Denon on "TV Audio"
+/// the LG TV on the HDMI input it is plugged into (kind "tv_input"), and the Denon on "TV Audio"
 /// via ARC (kind "avr_input"). Each <c>session.ended</c> gets:
 /// <list type="bullet">
 /// <item><c>coveredSec</c>: seconds during which a more specific session ran at the same time,</item>
@@ -161,15 +161,15 @@ public sealed class MediaSessionOverlapTracker
 
         if (IsStreamer(coverer.Kind))
         {
-            return (target.Kind == "tv_app" && target.Title.Contains("HDMI", StringComparison.OrdinalIgnoreCase)) ||
+            return target.Kind == "tv_input" ||
                    (target.Kind == "avr_input" && (IsTvInput(target.Input) ||
                        (!string.IsNullOrEmpty(coverer.Input) && string.Equals(coverer.Input, target.Input, StringComparison.OrdinalIgnoreCase))));
         }
 
-        if (coverer.Kind is "tv_app" or "tv_channel")
+        if (coverer.Kind is "tv_app" or "tv_channel" or "tv_input")
         {
-            // The TV shows live TV or its own app, not the HDMI input: the cast plays unseen in the background.
-            var tvShowsOtherSource = coverer.Kind == "tv_channel" || !coverer.Title.Contains("HDMI", StringComparison.OrdinalIgnoreCase);
+            // The TV shows live TV or its own app, not an input: the cast plays unseen in the background.
+            var tvShowsOtherSource = coverer.Kind != "tv_input";
             return (target.Kind == "avr_input" && IsTvInput(target.Input)) ||
                    (IsStreamer(target.Kind) && tvShowsOtherSource);
         }

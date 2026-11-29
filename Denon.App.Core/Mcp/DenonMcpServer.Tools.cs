@@ -374,7 +374,7 @@ public sealed partial class DenonMcpServer
                 "Create or replace an automation graph in settings.json. Nodes: trigger.event (config event, filter), trigger.webhook (hook, filter), " +
                 "trigger.schedule (time HH:mm, days), trigger.app_launch (processes), condition.event (filter), condition.time (from, to, days), " +
                 "condition.receiver (power any/on/standby/idle — idle: standby, or on with HEOS stopped or paused; input, muted any/yes/no, minVolume/maxVolume 0-98), condition.recent_event (event names comma-separated, seconds, filter; yes when one happened that recently), " +
-                "condition.source (what plays now: source names a|b, kind any/tv_channel/tv_app/cast/appletv/input), " +
+                "condition.source (what plays now: source names a|b, kind any/tv_channel/tv_app/tv_input/cast/appletv/input), " +
                 "trigger.sun (event sunset/sunrise, offset minutes -240..240, days; needs the location the user sets in the automation editor), " +
                 "trigger.volume_above (level 0-98, seconds: the volume stays above it that long), trigger.idle (minutes, power on/any: nothing played that long), " +
                 "trigger.long_session (minutes, source a|b, kind: something or that source played that long), " +
