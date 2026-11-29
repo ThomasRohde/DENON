@@ -910,7 +910,7 @@ public sealed class AutomationEngineService : BackgroundService
             return new ReceiverFacts(
                 on, status.InputSource, status.IsMuted,
                 HeosPlaying(status), status.VolumeExact > 0.01 ? status.VolumeExact : status.Volume,
-                on && ListeningSource.IsPlaying(status, engine._pluginHost.GetPlugins()));
+                ListeningSource.IsPlayingKnown(status, engine._pluginHost.GetPlugins()));
         }
 
         public PluginStateFacts? GetPluginState(string pluginId)

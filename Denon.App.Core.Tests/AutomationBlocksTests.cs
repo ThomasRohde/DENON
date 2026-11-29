@@ -417,6 +417,21 @@ public sealed partial class AutomationEventTests
         Assert.Empty(rig.Effects.Calls);
     }
 
+    [Fact]
+    public void IsPlayingKnown_IsUnknownWhileTheAvrIsNotConfirmed()
+    {
+        var player = new ReceiverPlayerInfo("Living Room", 101, "AVR-X2400H", "1.0", "192.168.1.50", "wired", 1, "SER-A");
+        var media = new NowPlayingMedia("", "", "", "", "", "", "", null, null);
+        ReceiverStatus Status(bool on, string input, string play, bool confirmed) =>
+            new(player, play, 40, false, media, DateTimeOffset.Now, IsPoweredOn: on, IsMainZoneOn: on, InputSource: input, SoundMode: "STEREO", IsAvrConfirmed: confirmed);
+
+        // HEOS alone (port 23 down) says "on, NET, stopped" while the receiver may play TV audio: not idle.
+        Assert.Null(ListeningSource.IsPlayingKnown(Status(true, "NET", "stop", confirmed: false), []));
+        Assert.False(ListeningSource.IsPlayingKnown(Status(true, "NET", "stop", confirmed: true), []));
+        Assert.True(ListeningSource.IsPlayingKnown(Status(true, "TV", "stop", confirmed: true), []));
+        Assert.False(ListeningSource.IsPlayingKnown(Status(false, "TV", "stop", confirmed: true), []));
+    }
+
     // ---- Hold tracker and settings -------------------------------------------------------------------------
 
     [Fact]
