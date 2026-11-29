@@ -270,6 +270,7 @@
                                             Cursor="Hand">
                                         <Button.Style>
                                             <Style TargetType="Button">
+                                                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
                                                 <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
                                                 <Setter Property="BorderBrush" Value="{DynamicResource Ink11Brush}" />
                                                 <Setter Property="BorderThickness" Value="1" />

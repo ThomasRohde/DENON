@@ -189,6 +189,7 @@
                                 Margin="{skin:Space 0,0,10,0}">
                             <Button.Style>
                                 <Style TargetType="Button">
+                                    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
                                     <Setter Property="Height" Value="{skin:Size 30}" />
                                     <Setter Property="Padding" Value="{skin:Space 11,0}" />
                                     <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />

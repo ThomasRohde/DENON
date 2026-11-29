@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Xunit;
 
@@ -64,6 +65,45 @@ public sealed partial class MenuTemplateTests
         Assert.Equal(ColorOf(resources, "TextDisabledBrush"), ((SolidColorBrush)off.Foreground).Color);
         Assert.Equal(ColorOf(resources, "TextPrimaryBrush"), ((SolidColorBrush)copy.Foreground).Color);
         Assert.Equal(Visibility.Visible, ((FrameworkElement)check.Template.FindName("CheckMark", check)).Visibility);
+    });
+
+    [Theory]
+    [MemberData(nameof(ThemesAndSkins))]
+    public void Text_and_password_boxes_get_the_app_menu_not_WPFs(string palette, string skin) => RunSta(() =>
+    {
+        // WPF's own text box menu is a private ContextMenu subclass: an implicit ContextMenu style never reaches it.
+        var resources = ThemeStack(palette, skin);
+        var box = new TextBox { Resources = resources };
+        var other = new TextBox { Resources = resources };
+        var password = new PasswordBox { Resources = resources };
+
+        var menu = box.ContextMenu;
+        Assert.NotNull(menu);
+        Assert.Equal(typeof(ContextMenu), menu.GetType());
+        Assert.NotSame(menu, other.ContextMenu);
+        Assert.Equal(typeof(ContextMenu), password.ContextMenu?.GetType());
+
+        var items = menu.Items.Cast<MenuItem>().ToList();
+        Assert.Equal([ApplicationCommands.Cut, ApplicationCommands.Copy, ApplicationCommands.Paste], items.Select(i => i.Command));
+        Assert.All(items, i => Assert.Equal(typeof(MenuItem), i.GetType()));
+
+        menu.Resources = resources;
+        menu.Measure(new Size(400, 400));
+        menu.Arrange(new Rect(0, 0, 400, 400));
+        Assert.Same(resources[typeof(ContextMenu)], menu.Style);
+        Assert.Equal(ColorOf(resources, "Ink03Brush"), ((SolidColorBrush)menu.Background).Color);
+        Assert.All(items, i => Assert.Same(resources["MenuItemSubmenuTemplate"], i.Template));
+        Assert.Equal("Cut", items[0].Header);
+        Assert.Equal("Ctrl+X", items[0].InputGestureText);
+    });
+
+    [Fact]
+    public void A_plain_items_control_is_no_tab_stop_but_a_list_box_is() => RunSta(() =>
+    {
+        // A row of chips is reached through its buttons; the control around them had a dotted focus box of its own.
+        var resources = ThemeStack("Dark", "Default");
+        Assert.False(new ItemsControl { Resources = resources }.Focusable);
+        Assert.True(new ListBox { Resources = resources }.Focusable);
     });
 
     /// <summary>

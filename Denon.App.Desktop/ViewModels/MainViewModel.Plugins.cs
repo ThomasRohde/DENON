@@ -396,6 +396,11 @@ public sealed partial class MainViewModel
                 }
 
                 _pluginViewCache[SelectedPlugin.Id] = cachedView;
+                if (cachedView is System.Windows.DependencyObject view)
+                {
+                    // Kept while other pages show: a theme switch must reach it then too.
+                    Infrastructure.Theming.ThemeManager.TrackDetachedRoot(view);
+                }
             }
 
             SelectedPluginView = cachedView;

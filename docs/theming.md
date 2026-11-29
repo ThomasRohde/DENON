@@ -51,6 +51,10 @@ can bind to it by name.
      models keep a token name, never a brush instance;
    - gives an element that holds an old theme brush as a plain value (code that assigned `Foreground = …`, for
      example the Chromecast and Apple TV pages, which are built in code) a live reference to the same token.
+
+   It walks the views registered with `ThemeManager.TrackDetachedRoot` too: a plugin page the app keeps while
+   another page shows is in no window then. Text and password boxes get the app's `TextBoxContextMenu`, because
+   WPF's own menu for them is a private ContextMenu subclass that the menu styles never reach.
 4. `ThemeManager` sets `MeterPalette.Current` to the skin's set for the new theme. Code that draws with theme
    colors or meter materials listens to `ThemeManager.ThemeChanged` (tray menu, VU dials, LED spectrum).
 5. Plugins use the SDK's WPF helpers (`Denon.App.PluginSdk.Wpf`): built-in plugins use the same XAML rules;

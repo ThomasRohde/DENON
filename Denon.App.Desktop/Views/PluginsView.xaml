@@ -77,6 +77,7 @@
                                     ToolTip="{Binding Description}">
                                 <Button.Style>
                                     <Style TargetType="Button">
+                                        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
                                         <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
                                         <Setter Property="BorderBrush" Value="{DynamicResource Ink11Brush}" />
                                         <Setter Property="BorderThickness" Value="1" />
@@ -159,7 +160,9 @@
 
         <!-- Full-Width Active Plugin Dashboard Host -->
         <Grid Grid.Row="1">
+            <!-- The skin's body size: plugin text without a size token (WPF's 12) grows and shrinks with the skin. -->
             <ContentControl Content="{Binding SelectedPluginView}"
+                            TextElement.FontSize="{DynamicResource FontSize06}"
                             Visibility="{Binding HasSelectedPluginView, Converter={StaticResource BoolToVis}}" />
 
             <!-- Fallback when plugin is disabled or has no custom dashboard UI -->
