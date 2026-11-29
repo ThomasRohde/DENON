@@ -1482,9 +1482,14 @@ public sealed class ReceiverController
     }
 
     /// <summary>
-    /// Reads the input names once on each new port 23 link, and once more after power on when the read in standby got
-    /// no answer (some models do not answer in standby). A model that never answers costs two short waits per link.
+    /// Asks for the input names once on each new port 23 link, and once more after power on when the ask in standby
+    /// got no answer (some models do not answer in standby). A model that never answers costs two short waits per link.
     /// </summary>
+    /// <remarks>
+    /// The answer is not merged here. Its lines also come in as lines on the link (<see cref="OnAvrLinesReceived"/>),
+    /// in the order the receiver sent them, with any rename it pushes in between: one ordered path, so an older answer
+    /// never overwrites a newer push.
+    /// </remarks>
     private async Task ReadInputNamesOnNewLinkAsync(ReceiverSettings settings, AvrDeviceStatus avrStatus, CancellationToken cancellationToken)
     {
         var generation = _avrClient.OpenLinkGeneration;
@@ -1496,10 +1501,9 @@ public sealed class ReceiverController
 
         _inputNamesLinkGeneration = generation;
         _inputNamesReadWhileOn = avrStatus.IsPoweredOn;
-        if (await _avrClient.TryGetInputNamesAsync(settings, cancellationToken) is { } names)
+        if (await _avrClient.TryGetInputNamesAsync(settings, cancellationToken) is not null)
         {
             _inputNamesReadWhileOn = true;
-            MergeInputNames(settings.Host, names);
         }
     }
 

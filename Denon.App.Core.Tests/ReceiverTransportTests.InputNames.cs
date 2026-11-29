@@ -61,7 +61,9 @@ public sealed partial class ReceiverTransportTests
         controller.InputNamesChanged += seen.Enqueue;
 
         await controller.RefreshAsync();
-        await Task.Delay(150); // The answer lines also come in as lines on the link (an event per burst).
+        // The answer lines come in as lines on the link (an event per burst): that path sets the names.
+        await WaitUntilAsync(() => controller.InputNames.IsDeleted("CD"), "the names from the answer lines");
+        await Task.Delay(150);
         var afterFirst = seen.Count;
         await controller.RefreshAsync();
         await Task.Delay(150);
@@ -85,12 +87,32 @@ public sealed partial class ReceiverTransportTests
         AnswerInputNames(avr);
         var (controller, _, telemetry, _, _) = await CreateRigAsync(avr, heos);
         await controller.RefreshAsync();
+        await WaitUntilAsync(() => controller.InputNames.IsDeleted("CD"), "the names from the answer lines");
 
         await avr.PushAsync("SSFUNMPLAY Shield\rSSSODCD USE\r"); // renamed and shown again in the setup menu
 
         await WaitUntilAsync(() => controller.InputNames.NameFor("MPLAY") == "Shield", "the pushed name");
         await WaitUntilAsync(() => !controller.InputNames.IsDeleted("CD"), "the pushed Source Delete");
         Assert.Equal("Telly", controller.InputNames.NameFor("TV")); // the rest stays
+
+        await telemetry.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_rename_pushed_between_the_two_answers_is_not_undone_by_the_read()
+    {
+        using var avr = new FakeAvr();
+        using var heos = new FakeHeos();
+        AnswerInputNames(avr);
+        // The receiver sends a rename after its SSFUN answer, while the app waits for the SSSOD answer.
+        avr.Replies["SSSOD ?"] = "SSFUNMPLAY Shield\rSSSODTV USE\rSSSODCD DEL\rSSSOD END\r";
+        var (controller, _, telemetry, _, _) = await CreateRigAsync(avr, heos);
+
+        await controller.RefreshAsync();
+        await WaitUntilAsync(() => controller.InputNames.IsDeleted("CD"), "the names from the answer lines");
+        await Task.Delay(150);
+
+        Assert.Equal("Shield", controller.InputNames.NameFor("MPLAY")); // not the older "Apple TV" from the SSFUN answer
 
         await telemetry.DisposeAsync();
     }
@@ -116,7 +138,7 @@ public sealed partial class ReceiverTransportTests
         await controller.RefreshAsync();
 
         Assert.Equal(2, Sent(avr, "SSFUN ?"));
-        Assert.Equal("Telly", controller.InputNames.NameFor("TV"));
+        await WaitUntilAsync(() => controller.InputNames.NameFor("TV") == "Telly", "the names after power on");
 
         await telemetry.DisposeAsync();
     }
@@ -129,7 +151,7 @@ public sealed partial class ReceiverTransportTests
         AnswerInputNames(avr);
         var (controller, _, telemetry, store, _) = await CreateRigAsync(avr, heos);
         await controller.RefreshAsync();
-        Assert.True(controller.InputNames.HasAny);
+        await WaitUntilAsync(() => controller.InputNames.IsDeleted("CD"), "the names from the answer lines");
 
         var seen = new ConcurrentQueue<ReceiverInputNames>();
         controller.InputNamesChanged += seen.Enqueue;
