@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.59] - 2026-11-29
+
 ### Fixed
 - **AirPlay to the Apple TV no longer ends on the Denon's own screen.** The TV on one of its inputs (HDMI, AV) is now
   a session of its own kind, "TV input" (`tv_input`), not a TV app: the picture then comes from a device behind the
