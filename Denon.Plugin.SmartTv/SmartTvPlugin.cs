@@ -1720,11 +1720,31 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         try
         {
             await Task.Delay(ArcSettle);
-            var receiver = _context?.Receiver.CurrentSnapshot;
-            var live = _client.CurrentState;
-            if (receiver is not { IsConnected: true, IsPoweredOn: true } || !IsTvOn(live) ||
-                !string.Equals(live.SoundOutput, "tv_speaker", StringComparison.OrdinalIgnoreCase) ||
-                Interlocked.Increment(ref _arcGuardFixes) > 3)
+
+            // The Denon may still be starting: wait for it within the window (no correction used while waiting).
+            // Stop when the TV leaves its speakers or turns off.
+            while (true)
+            {
+                var live = _client.CurrentState;
+                if (!IsTvOn(live) || !string.Equals(live.SoundOutput, "tv_speaker", StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                if (_context?.Receiver.CurrentSnapshot is { IsConnected: true, IsPoweredOn: true })
+                {
+                    break;
+                }
+
+                if (DateTimeOffset.UtcNow >= _arcGuardUntil)
+                {
+                    return;
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(1));
+            }
+
+            if (Interlocked.Increment(ref _arcGuardFixes) > 3)
             {
                 return;
             }
