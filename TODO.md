@@ -129,18 +129,6 @@ Each one needs the real devices, and most change them or play media, so they wai
       wrong value shows the message, and Cancel closes the form. The Hue, LG TV and Home Assistant pages look as before
       in Dark and Light and in each skin.
 
-## Decisions
-
-- [ ] Should the Phone Remote's `/api/volume` (and so a Shortcut that calls it) use the safe-volume cap
-      (`MaxSafeVolume`, 65)? MCP agents and automations are capped; the remote is not, because it is the owner at the
-      couch.
-- [ ] LG TV actions `tv.button`, `tv.launch_app`, `tv.type_text` and `tv.open_url` work but are not listed in
-      `GetActions` (the `tv_computer` MCP tool covers them). List them or not?
-- [ ] User theme files (JSON tokens, validated on import; no loose XAML)?
-- [ ] The receiver profile schema check uses JsonSchema.Net 9.7.0 (MIT source; the NuGet binary comes under the Open
-      Source Maintenance Fee agreement: no fee below US$10,000 revenue, noted in THIRD-PARTY-NOTICES). Keep it, or
-      replace it with a small validator of our own (the schema is simple) so no fee agreement is in the app?
-
 ## Releases
 
 - [ ] Code signing for the installer and exe: removes the SmartScreen warning and lets the in-app update check who
@@ -193,6 +181,12 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] HomePod: "Interrupted" (MRP state 3) shows as paused; check what Siri, a timer or a disconnecting AirPlay
       sender report.
 - [ ] Apple TV: test more apps (Netflix, TV 2 Play, YouTube) for titles and series/episode fields.
+
+**Decided 2026-11-29, to build**
+- [ ] List the LG TV actions `tv.button`, `tv.launch_app`, `tv.type_text` and `tv.open_url` in `GetActions` (with
+      parameters and device checks), so automations and the Plugins page can use them.
+- [ ] Replace JsonSchema.Net in the receiver profile check with a small validator of our own (the schema is simple),
+      so no maintenance-fee agreement is in the app; update THIRD-PARTY-NOTICES.
 
 **UI**
 - [ ] A UI to pin a channel logo (today only `ChannelLogoOverrides` in the Smart TV plugin's config.json). Infokanalen,
