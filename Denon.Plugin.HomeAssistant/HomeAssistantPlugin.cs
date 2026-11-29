@@ -57,7 +57,7 @@ public sealed record HaEntityItem(string EntityId, string FriendlyName, string D
     };
 }
 
-public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider
+public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPluginActionChecker
 {
     private IPluginContext? _context;
     private HttpClient? _http;
@@ -379,6 +379,16 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider
     /// service call, so any other text (another domain such as cover.garage_door, or "%2e%2e/" to reach other
     /// API paths) is refused before a request is made.
     /// </summary>
+    /// <summary>Automation dry runs: an entity id this plugin cannot trigger (a sensor, a typo without a domain).</summary>
+    public IReadOnlyList<string> CheckActionParameters(string actionId, IReadOnlyDictionary<string, string> parameters)
+    {
+        var entityId = parameters.FirstOrDefault(p => p.Key.Equals("entityId", StringComparison.OrdinalIgnoreCase)).Value;
+        return actionId.Equals("ha.trigger_entity", StringComparison.OrdinalIgnoreCase) &&
+               !string.IsNullOrWhiteSpace(entityId) && !TryParseEntityId(entityId, out _)
+            ? [$"'{entityId.Trim()}' is not a scene, script, switch, light or input_boolean entity id."]
+            : [];
+    }
+
     public static bool TryParseEntityId(string? entityId, out string domain)
     {
         domain = string.Empty;

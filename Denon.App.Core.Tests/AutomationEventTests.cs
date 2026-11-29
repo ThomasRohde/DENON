@@ -147,6 +147,35 @@ public sealed partial class AutomationEventTests : IDisposable
 
             return true;
         }
+
+        public Task<string> FadeVolumeAsync(int target, TimeSpan duration, CancellationToken ct)
+        {
+            lock (Calls) Calls.Add($"fade:{target}:{duration.TotalSeconds}");
+            return Task.FromResult($"Volume faded to {target}");
+        }
+
+        /// <summary>What Wait for an event gets: an event, or null for a time-out.</summary>
+        public RoomEvent? NextEvent { get; set; }
+
+        public Task<RoomEvent?> WaitForEventAsync(string names, IReadOnlyList<AutomationTriggers.FilterTerm> terms, TimeSpan timeout, CancellationToken ct)
+        {
+            lock (Calls) Calls.Add($"wait-event:{names}:{timeout.TotalSeconds}");
+            return Task.FromResult(NextEvent is { } e && AutomationTriggers.EventNameMatches(e.Event, names) && AutomationTriggers.FilterMatches(e, terms) ? e : null);
+        }
+
+        public Task<string> UndoLastChangeAsync(CancellationToken ct)
+        {
+            lock (Calls) Calls.Add("undo");
+            return Task.FromResult("Restored the receiver");
+        }
+
+        public string DescribeUndo() => "Undo: back to before 'Automation: test'";
+
+        /// <summary>What the plugins say about a plugin action's parameters; null: they cannot tell.</summary>
+        public Func<string, string, IReadOnlyDictionary<string, string>, IReadOnlyList<string>?>? PluginCheck { get; set; }
+
+        public IReadOnlyList<string>? CheckPluginAction(string pluginId, string actionId, IReadOnlyDictionary<string, string> parameters) =>
+            PluginCheck?.Invoke(pluginId, actionId, parameters);
     }
 
     // ---- Event bus -----------------------------------------------------------------------------------------
@@ -559,7 +588,9 @@ public sealed partial class AutomationEventTests : IDisposable
 
     // ---- Endpoint and engine -------------------------------------------------------------------------------
 
-    private sealed record Rig(AppSettingsStore Store, RoomEventBus Bus, EventTelemetryLog Telemetry, RemoteWebApiHandler Handler, AutomationEngineService Engine, FakeEffects Effects, IDisposable Cleanup);
+    private sealed record Rig(
+        AppSettingsStore Store, RoomEventBus Bus, EventTelemetryLog Telemetry, RemoteWebApiHandler Handler, AutomationEngineService Engine,
+        FakeEffects Effects, IDisposable Cleanup, ReceiverStateStore State, Denon.App.Core.Mcp.RoomIntelligenceService Intelligence);
 
     private async Task<Rig> CreateRigAsync(params AutomationGraph[] graphs)
     {
@@ -578,19 +609,22 @@ public sealed partial class AutomationEventTests : IDisposable
         var jukebox = new LocalMediaJukeboxService(relay, controller, stateStore, log);
         var plugins = new PluginHostService([], store, stateStore, controller, telemetry, log);
         var effects = new FakeEffects();
-        var engine = new AutomationEngineService(store, controller, stateStore, plugins, telemetry, bus, log) { EffectsOverride = effects };
+        var heos = new HeosEventListenerService(store, stateStore, controller, log);
+        var intelligence = new Denon.App.Core.Mcp.RoomIntelligenceService(stateStore, controller, store, plugins, ytQueue, heos, log, Path.Combine(_tempDir, "rig-habits.json"));
+        var engine = new AutomationEngineService(store, controller, stateStore, plugins, telemetry, bus, log, intelligence: intelligence) { EffectsOverride = effects };
         var handler = new RemoteWebApiHandler(controller, stateStore, store, ytMedia, ytQueue, jukebox, plugins, telemetry, engine, log);
 
         var cleanup = new Cleanup(() =>
         {
             engine.Dispose();
+            heos.Dispose();
             jukebox.Dispose();
             ytQueue.Dispose();
             relay.Dispose();
             telemetry.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
             bus.Dispose();
         });
-        return new Rig(store, bus, telemetry, handler, engine, effects, cleanup);
+        return new Rig(store, bus, telemetry, handler, engine, effects, cleanup, stateStore, intelligence);
     }
 
     private sealed class Cleanup(Action action) : IDisposable

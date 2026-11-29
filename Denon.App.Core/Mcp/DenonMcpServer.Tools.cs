@@ -383,7 +383,11 @@ public sealed partial class DenonMcpServer
                 "condition.group (mode all/any, checks: ids of other condition nodes that have no edges; AND/OR over them; a group may name a group), " +
                 "action.scene (sceneId), action.plugin (pluginId, actionId, p:<param>), " +
                 "action.learned_volume (pin: optional 0-98, keeps what plays now at that volume in Volume memory), " +
-                "action.receiver (command power_on/power_off/mute/unmute/volume/input/sound_mode/zone2_on/zone2_off/zone2_volume/zone2_source/zone2_mute/zone2_unmute/group_with/ungroup/group_volume/sleep_timer/dynamic_volume/dynamic_eq, value; group_with takes HEOS player names comma-separated; sleep_timer minutes 1-120 or off; dynamic_volume off/light/medium/heavy; dynamic_eq on/off), action.delay (seconds). " +
+                "action.receiver (command power_on/power_off/mute/unmute/volume/input/sound_mode/zone2_on/zone2_off/zone2_volume/zone2_source/zone2_mute/zone2_unmute/group_with/ungroup/group_volume/sleep_timer/dynamic_volume/dynamic_eq, value; group_with takes HEOS player names comma-separated; sleep_timer minutes 1-120 or off; dynamic_volume off/light/medium/heavy; dynamic_eq on/off), action.delay (seconds), " +
+                "action.volume_fade (to 0-98 capped at MaxSafeVolume, seconds 1-600; stops when the volume is turned by hand), " +
+                "action.wait_event (event names, filter, seconds 1-3600; ports 'yes' when the event came, 'no' when the time ran out), " +
+                "action.undo (no config: puts the receiver back from the last undo point; a run saves one before its first receiver change). " +
+                "Plugin action parameters are checked against the plugin's declared parameters and devices. " +
                 "Edges {from, port, to}: port 'out', or 'yes'/'no' after a condition. No cycles. Filters are key=value terms, comma-separated; key!=value for 'not'; a|b for either (source=DR1|TV 2); key>50, >=, <, <= compare numbers. " +
                 "Each trigger has its own cooldown. Read denon://catalog/capabilities for node types, scenes and plugin actions. " +
                 "The automation starts disabled unless enabled is true; the user turns it on in the app.",
@@ -1376,7 +1380,7 @@ public sealed partial class DenonMcpServer
         graph.Enabled = element.TryGetProperty("enabled", out var enabledEl) && enabledEl.ValueKind == JsonValueKind.True;
 
         // Validate first: it reports duplicate or missing node ids, which the layout cannot handle.
-        var problems = AutomationGraphValidator.Validate(graph, AutomationValidationContext.For(_settingsStore.Current));
+        var problems = AutomationGraphValidator.Validate(graph, AutomationValidationContext.For(_settingsStore.Current, _pluginHost));
         if (problems.Count > 0)
         {
             return BuildToolError("The automation was not saved:\n" + string.Join("\n", problems.Select(p => p.NodeId is null ? $"- {p.Message}" : $"- node {p.NodeId}: {p.Message}")));

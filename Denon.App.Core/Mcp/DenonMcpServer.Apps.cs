@@ -504,7 +504,7 @@ public sealed partial class DenonMcpServer
 
     /// <summary>Validates first: the validator also fills in a missing config, which the outline reads.</summary>
     private List<object> ValidateForPreview(AutomationGraph graph) =>
-        [.. AutomationGraphValidator.Validate(graph, AutomationValidationContext.For(_settingsStore.Current))
+        [.. AutomationGraphValidator.Validate(graph, AutomationValidationContext.For(_settingsStore.Current, _pluginHost))
             .Select(p => (object)new { nodeId = p.NodeId, message = p.Message })];
 
     /// <summary>The graph as a readable outline: from each trigger, every node once, with the branch it is on.</summary>

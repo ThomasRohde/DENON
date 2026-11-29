@@ -6,13 +6,20 @@ namespace Denon.App.Core.Services;
 
 public sealed record AutomationProblem(string? NodeId, string Message);
 
-/// <summary>What the validator needs to know about the app: whether a location is set (the sun trigger needs one).</summary>
-public sealed record AutomationValidationContext(bool HasLocation)
+/// <summary>
+/// What the validator needs to know about the app: whether a location is set (the sun trigger needs one), and what
+/// the plugins say about a plugin action's parameters (<see cref="CheckPluginAction"/> returns null when it cannot
+/// tell, for a plugin that is not running).
+/// </summary>
+public sealed record AutomationValidationContext(
+    bool HasLocation,
+    Func<string, string, IReadOnlyDictionary<string, string>, IReadOnlyList<string>?>? CheckPluginAction = null)
 {
-    /// <summary>Nothing known: no location.</summary>
+    /// <summary>Nothing known: no location, no plugins.</summary>
     public static AutomationValidationContext None { get; } = new(false);
 
-    public static AutomationValidationContext For(AppSettings settings) => new(settings.Location.IsSet);
+    public static AutomationValidationContext For(AppSettings settings, Plugins.PluginHostService? plugins = null) =>
+        new(settings.Location.IsSet, plugins is null ? null : plugins.CheckActionParameters);
 }
 
 /// <summary>Checks an automation graph before it is saved. See docs/automation-graphs.md.</summary>
@@ -204,6 +211,31 @@ public static partial class AutomationGraphValidator
             case AutomationNodeTypes.TriggerLongSession:
                 CheckWholeNumber(node, "minutes", 1, 1440, "Long session: minutes must be a whole number from 1 to 1440.", problems);
                 CheckSourceKind(node, "Long session", problems);
+                break;
+
+            case AutomationNodeTypes.ActionPlugin:
+            {
+                var pluginId = node.Get("pluginId");
+                var actionId = node.Get("actionId");
+                if (pluginId.Length > 0 && actionId.Length > 0 &&
+                    context.CheckPluginAction?.Invoke(pluginId, actionId, AutomationGraphRunner.PluginParameters(node)) is { Count: > 0 } wrong)
+                {
+                    foreach (var problem in wrong)
+                    {
+                        problems.Add(new(node.Id, $"Plugin action: {problem}"));
+                    }
+                }
+
+                break;
+            }
+
+            case AutomationNodeTypes.ActionVolumeFade:
+                CheckWholeNumber(node, "to", 0, 98, "Volume fade: the level must be a whole number from 0 to 98.", problems);
+                CheckWholeNumber(node, "seconds", 1, 600, "Volume fade: seconds must be a whole number from 1 to 600.", problems);
+                break;
+
+            case AutomationNodeTypes.ActionWaitEvent:
+                CheckWholeNumber(node, "seconds", 1, 3600, "Wait for an event: seconds must be a whole number from 1 to 3600.", problems);
                 break;
 
             case AutomationNodeTypes.ConditionPlugin:

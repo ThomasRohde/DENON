@@ -54,6 +54,9 @@ public static class AutomationNodeTypes
     public const string ActionReceiver = "action.receiver";
     public const string ActionDelay = "action.delay";
     public const string ActionLearnedVolume = "action.learned_volume";
+    public const string ActionVolumeFade = "action.volume_fade";
+    public const string ActionWaitEvent = "action.wait_event";
+    public const string ActionUndo = "action.undo";
 
     /// <summary>Plugin action parameters are config keys with this prefix, e.g. "p:roomId".</summary>
     public const string ParameterPrefix = "p:";
@@ -250,6 +253,27 @@ public static class AutomationNodeTypes
         new(ActionDelay, GroupAction, "Wait", "Waits before the next step.",
             OutPort, true,
             [new("seconds", "Seconds", "number", Required: true, Placeholder: "5", Help: "1 to 600.")]),
+        new(ActionVolumeFade, GroupAction, "Volume fade",
+            "Moves the receiver volume step by step to a level over some seconds, capped at the safe volume. It stops when someone turns the volume by hand.",
+            OutPort, true,
+            [
+                new("to", "To", "number", Required: true, Placeholder: "30", Help: "0–98, the number on the receiver's display (capped at the safe volume)."),
+                new("seconds", "Over seconds", "number", Required: true, Placeholder: "20", Help: "1 to 600."),
+            ]),
+        new(ActionWaitEvent, GroupAction, "Wait for an event",
+            "Waits until a matching event happens (yes) or the time runs out (no). A dry run does not wait: it shows both branches.",
+            YesNoPorts, true,
+            [
+                new("event", "Events", "event", Required: true, Placeholder: "power.changed, cast.*",
+                    Help: "One or more event names, comma-separated. A name ending in * matches all that start so. Only events from now on count."),
+                new("filter", "Only when", "filter", Placeholder: "stream=tv, to=on",
+                    Help: "origin=external counts only what the app did not do itself."),
+                new("seconds", "Up to seconds", "number", Required: true, Placeholder: "60", Help: "1 to 3600."),
+            ]),
+        new(ActionUndo, GroupAction, "Undo last change",
+            "Puts the receiver back as it was before the last change that saved an undo point: an automation's first receiver step, an AI agent or a Room Doctor fix. Power, volume (capped at the safe volume), mute, input, sound mode and Zone 2.",
+            OutPort, true,
+            []),
     ];
 
     /// <summary>Event names a room event trigger can use (any other name works too).</summary>

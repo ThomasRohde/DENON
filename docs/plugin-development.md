@@ -9,7 +9,7 @@ See also: [CONTRIBUTING.md](../CONTRIBUTING.md) and [SECURITY.md](../SECURITY.md
 ## The Plugin SDK
 
 - The SDK is the project `Denon.App.PluginSdk`. Its version is `<Version>` in
-  [`Denon.App.PluginSdk.csproj`](../Denon.App.PluginSdk/Denon.App.PluginSdk.csproj) (now 2.5.0).
+  [`Denon.App.PluginSdk.csproj`](../Denon.App.PluginSdk/Denon.App.PluginSdk.csproj) (now 2.6.0).
 - A plugin is a public, non-abstract class that implements `IDenonPlugin` and has a constructor with no
   parameters. The host creates it with `Activator.CreateInstance`. The only SDK attribute is `[PluginSecret]`
   (see [Secrets](#secrets)).
@@ -269,6 +269,16 @@ public IReadOnlyList<PluginActionDescriptor> GetActions() =>
     },
 ];
 ```
+
+### Checking parameters before a run (SDK 2.6)
+
+A plugin can implement `IPluginActionChecker.CheckActionParameters(actionId, parameters)` to say what is wrong with
+parameter values before the action runs, for example a device or room name it does not know. Automation dry runs,
+the automation editor's save and the MCP automation preview show what it returns, so a misspelt name shows before a
+real run fails. Return plain sentences ("No Hue room 'Kitchn'. Rooms: Living room (1), Kitchen (2)."), or nothing when
+the values look right or when the plugin cannot tell yet (no device list read so far). It must be quick, must not
+call the network and must not change anything. The host already reports parameter names the action does not declare
+and required ones that are missing, so check only the values.
 
 The MCP server uses the hints for its permission tiers (`McpPluginToolBridge`, `DenonMcpServer.Tools.cs`):
 

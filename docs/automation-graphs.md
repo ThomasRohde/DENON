@@ -61,6 +61,9 @@ editor, a page that the app serves on `127.0.0.1` (the Insights server) and show
 | `action.plugin` | action | `out` | `pluginId`, `actionId`, `p:<name>` parameters |
 | `action.receiver` | action | `out` | `command` (`power_on`, `power_off`, `mute`, `unmute`, `volume`, `input`, `sound_mode`, `zone2_on`, `zone2_off`, `zone2_volume`, `zone2_source`, `zone2_mute`, `zone2_unmute`, `group_with`, `ungroup`, `group_volume`, `sleep_timer`, `dynamic_volume`, `dynamic_eq`), `value` |
 | `action.delay` | action | `out` | `seconds` (1–600) |
+| `action.volume_fade` | action | `out` | `to` (0–98, capped at the safe volume), `seconds` (1–600): moves the volume there step by step |
+| `action.wait_event` | action | `yes`, `no` | `event` (names, comma-separated, `*` suffix allowed), `filter`, `seconds` (1–3600): `yes` when a matching event comes, `no` when the time runs out |
+| `action.undo` | action | `out` | none: puts the receiver back from the last undo point |
 | `action.learned_volume` | action | `out` | `pin` (optional, 0–98): without it, sets the Volume memory level of what plays now; with it, pins what plays now at that level first, so Volume memory keeps it there and stops learning it (Forget on the Volume memory page undoes it). Capped at the safe volume |
 
 `trigger.source` fires on `source.changed`, which Volume memory publishes when what plays through the receiver changes
@@ -83,6 +86,31 @@ The 3-second tick checks these, as it checks schedules. Their run's event data i
   `source` or `kind`, only that source counts. Data: `volume`, `level`, `seconds`; `minutes`, `power`; `minutes`,
   `source`, `kind`. The time counts from when the app saw the state: an app start or an automation switched on starts
   it again.
+
+### Fade, wait for an event and undo
+
+- `action.volume_fade` reads the volume now and moves it to `to` in whole steps, at most one every 0.5 s, so the
+  last step lands at the end of `seconds`. The level is capped at the safe volume. It needs the receiver on. When
+  the volume moves between two steps (someone turned the knob or the app's slider), the fade stops there and says
+  so: the person in the room wins.
+- `action.wait_event` waits for the first room event from then on that matches its names and filter (events before
+  it started do not count; events the automation caused itself do, so `origin=external` waits for a person). Its
+  `yes` and `no` branches exclude each other. A dry run does not wait: it shows both branches. The webhook estimate
+  counts its `seconds`, as for a Wait.
+- `action.undo` restores the last undo point of the receiver (`RoomIntelligenceService`, the same one as the app's
+  Undo and the MCP tool `restore_previous_state`): power, volume (capped at the safe volume), mute, input, sound
+  mode and Zone 2. A real run saves one undo point right before its first receiver change (a Smart Scene, a
+  receiver command, a learned volume or a fade), so an Undo later in the same run (after a Wait for an event that
+  timed out) puts back what the run changed, and the app's Undo can undo an automation. MCP changes and Room Doctor
+  fixes save undo points too. It fails when there is no undo point for this receiver.
+
+### Plugin action parameters
+
+A dry run, the editor's save and the MCP save and preview check a plugin action's parameters while the plugin runs:
+a parameter name the action does not declare, a required one that is missing, an action the plugin does not have,
+and what the plugin itself can tell (`IPluginActionChecker`, SDK 2.6, see docs/plugin-development.md): Hue knows its
+rooms (`roomId`, `room`), Home Assistant the entity id format. In a dry run such a step is `failed` with the reason;
+the validator refuses to save it. A plugin that is not running is not checked.
 
 ### Plugin state, Once a day and groups
 
@@ -122,12 +150,12 @@ The `value` of `action.receiver` by command:
 1. A trigger fires with an event: a room event, a webhook call (its JSON fields are the event data), a schedule or an
    app start. The graph runs only if it is enabled and that trigger is out of its cooldown: each trigger has its own
    cooldown (`cooldownSeconds`), so a busy trigger (a source change) never blocks another one of the same graph (a
-   webhook). Only a run that acts (a scene, plugin or receiver step ran or failed) starts the cooldown; a run whose
-   checks said no, or that only waited, gives it back. A trigger that the cooldown blocks is written to the activity
+   webhook). Only a run that acts (a scene, plugin, receiver, fade or undo step ran or failed) starts the cooldown; a
+   run whose checks said no, or that only waited (Wait, Wait for an event), gives it back. A trigger that the cooldown blocks is written to the activity
    log (at most once a minute per trigger).
 2. Graphs that one event (or one tick) starts run side by side, each from that moment: a graph that waits holds up
    neither the others nor the next event. The runner walks the edges from that trigger. An action runs, then its `out` edges run in the order they were made.
-   A condition follows `yes` or `no`. A node with several outgoing edges runs each branch in turn.
+   A condition, and Wait for an event, follow `yes` or `no`. A node with several outgoing edges runs each branch in turn.
 3. A run stops after 100 steps. Graphs must have no cycles (the editor and the server refuse them).
 4. Loop protection as for room event rules: events caused by an automation never start an event trigger, event
    triggers wait at least 10 s per trigger, and more than 20 event-started runs in a minute pause event triggers for a

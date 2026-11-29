@@ -241,6 +241,61 @@ public sealed class PluginHostService : IAsyncDisposable
         CancellationToken cancellationToken = default) =>
         ExecuteActionAsync(pluginId, actionId, parameters, "desktop_ui", cancellationToken);
 
+    /// <summary>
+    /// What is wrong with these parameters for a plugin action, before it runs: a name the action does not declare,
+    /// a required one that is missing, and what the plugin itself says (<see cref="IPluginActionChecker"/>, for a
+    /// device it does not know). Null when it cannot be told: no such plugin, or it is not running (its actions and
+    /// devices are not known then). An action the plugin does not have is a problem.
+    /// </summary>
+    public IReadOnlyList<string>? CheckActionParameters(string pluginId, string actionId, IReadOnlyDictionary<string, string> parameters)
+    {
+        ManagedPluginEntry? entry;
+        lock (_syncRoot)
+        {
+            entry = _entries.FirstOrDefault(e => string.Equals(e.Manifest.Id, pluginId, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (entry is null || !entry.IsEnabled || !entry.IsStarted)
+        {
+            return null;
+        }
+
+        var action = entry.Actions.FirstOrDefault(a => string.Equals(a.ActionId, actionId, StringComparison.OrdinalIgnoreCase));
+        if (action is null)
+        {
+            return [$"{entry.Manifest.Name} has no action '{actionId}'."];
+        }
+
+        var problems = new List<string>();
+        var declared = action.Parameters ?? [];
+        foreach (var name in parameters.Keys.Where(k => !declared.Any(p => string.Equals(p.Name, k, StringComparison.OrdinalIgnoreCase))))
+        {
+            problems.Add(declared.Count == 0
+                ? $"{action.DisplayName} takes no parameters, not '{name}'."
+                : $"{action.DisplayName} has no parameter '{name}' (it takes {string.Join(", ", declared.Select(static p => p.Name))}).");
+        }
+
+        foreach (var missing in declared.Where(p => p.Required && !parameters.Keys.Any(k => string.Equals(k, p.Name, StringComparison.OrdinalIgnoreCase))))
+        {
+            problems.Add($"{action.DisplayName} needs the parameter '{missing.Name}'.");
+        }
+
+        if (entry.Plugin is IPluginActionChecker checker)
+        {
+            try
+            {
+                problems.AddRange(checker.CheckActionParameters(action.ActionId, parameters).Where(static p => !string.IsNullOrWhiteSpace(p)));
+            }
+            catch (Exception ex)
+            {
+                // A checker that fails says nothing: the real run still tells.
+                _logStore.Warning($"[Plugins] {entry.Manifest.Name}: parameter check failed: {ex.Message}");
+            }
+        }
+
+        return problems;
+    }
+
     /// <param name="origin">Who asked, for the telemetry: "desktop_ui", or "plugin" for a call from another plugin.</param>
     internal async Task<PluginActionResult> ExecuteActionAsync(
         string pluginId,

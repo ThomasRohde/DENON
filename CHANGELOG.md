@@ -29,6 +29,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Automation check "All or any of"** (`condition.group`): AND/OR over other checks. The group names checks that sit
   on the canvas without connections; the editor draws dotted lines to them, and a run shows each answer. Groups can
   ask groups.
+- **Automation action "Volume fade"** (`action.volume_fade`): moves the volume to a level over 1–600 seconds, capped
+  at the safe volume. It stops when someone turns the volume by hand.
+- **Automation action "Wait for an event"** (`action.wait_event`): waits up to 3600 seconds for a matching event, then
+  goes on at `yes` (it came) or `no` (the time ran out), for example "dim the lights; wait 10 s for the TV to turn on;
+  no → put them back". A dry run shows both branches.
+- **Automation action "Undo last change"** (`action.undo`): puts the receiver back from the last undo point (power,
+  volume capped at the safe volume, mute, input, sound mode, Zone 2). An automation run now saves one undo point
+  before its first receiver change, so Undo in the same run, in the app or over MCP puts back what it changed.
+- **Dry runs check plugin action parameters**: a parameter the action does not have, a required one that is missing,
+  and what the plugin knows (a Hue room that does not exist, a Home Assistant id that is not an entity) show in the
+  dry run, the editor's save and the MCP preview, not only in a real run. Plugins tell it through the new optional
+  `IPluginActionChecker` (Plugin SDK 2.6.0).
 
 ### Changed
 - **The Insights page, the automation editor and the Hue, Smart TV and Home Assistant pages color states with the
@@ -39,6 +51,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   action blocks, the Hue page's lamp-light amber and music sync colors, the Home Assistant page's emerald and the
   Smart TV telemetry tiles. `ThemeAliasTests` now checks the browser pages and the built-in plugins too, with a
   list of the hues they keep and why.
+- **A Hue `room` that does not exist** no longer goes unnoticed: the parameter check names it (the action itself still
+  falls back to the target room).
 - **The filter field in the editor accepts number compares** (`lightsOn>0`, `to>=50`) without a warning.
 
 ## [2.10.48] - 2026-11-29

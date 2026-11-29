@@ -489,6 +489,16 @@ function nodeSummary(node) {
     }
     case "action.delay":
       return c.seconds ? `Wait ${c.seconds} s` : "";
+    case "action.volume_fade": {
+      if (!c.to) return "";
+      const cap = state.catalog?.maxSafeVolume;
+      const over = cap !== undefined && Number(c.to) > cap;
+      return `To ${c.to}${over ? ` (capped at ${cap})` : ""} over ${c.seconds || "…"} s`;
+    }
+    case "action.wait_event":
+      return c.event ? join(`${c.event}, up to ${c.seconds || "…"} s`, c.filter || "") : "";
+    case "action.undo":
+      return "Back to the last undo point";
     default:
       return Object.values(c).filter(Boolean).join(" · ");
   }
