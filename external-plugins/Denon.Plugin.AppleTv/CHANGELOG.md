@@ -4,6 +4,8 @@ Released separately from Denon Desktop with tags `appletv-vX.Y.Z`.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-29
+
 Needs Denon Desktop **2.10.49** or later (Plugin SDK 2.6). An older Denon Desktop does not load it and says why.
 
 ### Added

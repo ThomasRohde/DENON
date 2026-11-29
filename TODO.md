@@ -58,7 +58,7 @@ Each one needs the real devices, and most change them or play media, so they wai
       discovery pass and check the pair keeps its name and link.
 - [ ] HomePod: a full listening session in Insights (play for more than 15 s), Apple Music started on the HomePod
       itself, and Play/Pause/Next.
-- [ ] HomePod volume (next HomePod release): the card shows the volume; Vol −/+ moves it 5 and the Home app
+- [ ] HomePod volume (HomePod 0.7.0): the card shows the volume; Vol −/+ moves it 5 and the Home app
       agrees; a change in the Home app shows on the card; the pair moves as one. With music on a HomePod,
       Insights' Right now lists it under Elsewhere with its artwork.
 - [ ] HomePod stereo pair, leader move (HomePod plugin 0.6.0): make the other HomePod the leader
