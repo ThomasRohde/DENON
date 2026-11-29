@@ -544,6 +544,10 @@ public sealed class AutomationEngineService : BackgroundService
         }
     }
 
+    /// <summary>The volume as the status knows it (the exact one when there is one), 0 included; null when unknown.</summary>
+    internal static double? KnownVolume(ReceiverStatus? status) =>
+        status is null ? null : status.VolumeExact > 0.01 ? status.VolumeExact : status.Volume;
+
     /// <summary>A break in a long session shorter than this (a TV that reconnects, a track change) does not end it.</summary>
     public static readonly TimeSpan SessionGap = TimeSpan.FromMinutes(1);
 
@@ -954,7 +958,7 @@ public sealed class AutomationEngineService : BackgroundService
             var on = status is { IsPoweredOn: true, IsMainZoneOn: true };
             return new ReceiverFacts(
                 on, status.InputSource, status.IsMuted,
-                HeosPlaying(status), status.VolumeExact > 0.01 ? status.VolumeExact : status.Volume,
+                HeosPlaying(status), KnownVolume(status),
                 ListeningSource.IsPlayingKnown(status, engine._pluginHost.GetPlugins()));
         }
 
@@ -1182,13 +1186,16 @@ public sealed class AutomationEngineService : BackgroundService
             for (var i = 1; i <= steps; i++)
             {
                 await Task.Delay(interval, ct);
-                if (engine._stateStore.Snapshot.Status?.VolumeExact is { } now && now > 0.01 && Math.Abs(now - last) > 1.5)
+                if (KnownVolume(engine._stateStore.Snapshot.Status) is { } now && Math.Abs(now - last) > 1.5)
                 {
                     return $"Fade stopped at {now:0.#}: the volume was turned by hand";
                 }
 
                 var stepLevel = start + (int)Math.Round(delta * (double)i / steps);
                 var lastStep = i == steps;
+                // The origin stamp lasts a few seconds: stamp every step, so a long fade's own volume events stay the
+                // automation's (they must not start an event trigger or count as a person's change).
+                engine._telemetry.MarkOrigin(EventTelemetryLog.StreamAvr, AutomationTriggers.AutomationOrigin);
                 await engine._receiverController.SetVolumeAsync(stepLevel, ct, logSuccess: lastStep, refreshStatus: lastStep);
                 last = stepLevel;
             }

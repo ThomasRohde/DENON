@@ -112,6 +112,19 @@ public sealed partial class AutomationEventTests
     }
 
     [Fact]
+    public void Fade_SeesAVolumeOfZero_AsAHandChange()
+    {
+        var player = new ReceiverPlayerInfo("Living Room", 101, "AVR-X2400H", "1.0", "192.168.1.50", "wired", 1, "SER-A");
+        var media = new NowPlayingMedia("", "", "", "", "", "", "", null, null);
+        ReceiverStatus Status(int volume, double exact) =>
+            new(player, "stop", volume, false, media, DateTimeOffset.Now, IsPoweredOn: true, IsMainZoneOn: true, InputSource: "TV", SoundMode: "STEREO") { VolumeExact = exact };
+
+        Assert.Equal(0, AutomationEngineService.KnownVolume(Status(0, 0)));
+        Assert.Equal(42.5, AutomationEngineService.KnownVolume(Status(42, 42.5)));
+        Assert.Null(AutomationEngineService.KnownVolume(null));
+    }
+
+    [Fact]
     public async Task Undo_RunsInARun_AndADryRunSaysWhatItWouldRestore()
     {
         var graph = ActionGraph(Node("u", AutomationNodeTypes.ActionUndo));
