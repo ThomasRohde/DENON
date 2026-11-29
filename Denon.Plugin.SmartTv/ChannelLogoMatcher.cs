@@ -28,6 +28,23 @@ public static class ChannelLogoMatcher
         "channel", "international", "internacional", "tv", "world", "europe", "english", "int",
     };
 
+    /// <summary>
+    /// A schedule may add the country to a name ("TV 2" → "TV 2 Danmark"). Only the PC's own country counts: "TV 2"
+    /// in Denmark is not "TV 2 Norge".
+    /// </summary>
+    private static readonly Dictionary<string, string[]> CountryWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["DK"] = ["danmark", "denmark", "dk"],
+        ["NO"] = ["norge", "norway", "no"],
+        ["SE"] = ["sverige", "sweden", "se"],
+        ["FI"] = ["suomi", "finland", "fi"],
+        ["DE"] = ["deutschland", "germany", "de"],
+        ["AT"] = ["osterreich", "austria", "at"],
+        ["CH"] = ["schweiz", "suisse", "switzerland", "ch"],
+        ["NL"] = ["nederland", "netherlands", "nl"],
+        ["GB"] = ["uk", "britain"],
+    };
+
     /// <summary>Brand words a logo name may put in front ("Kosmopol" → "tv2-kosmopol").</summary>
     private static readonly HashSet<string> BrandPrefixes = new(StringComparer.Ordinal) { "tv2", "tv", "kanal" };
 
@@ -55,40 +72,65 @@ public static class ChannelLogoMatcher
             return null;
         }
 
-        var key = string.Concat(words);
-        var keyNoQuality = string.Concat(words.Where(w => !DropWords.Contains(w)));
         var entries = catalog
-            .Select(f => (File: f, Stem: StemWords(f.FileName)))
+            .Select(f => (Item: f, Stem: StemWords(f.FileName)))
             .Where(e => e.Stem is { Count: > 0 })
+            .Select(e => (e.Item, Stem: e.Stem!))
             .ToList();
 
         foreach (var folder in catalog.Select(f => f.Folder).Distinct(StringComparer.Ordinal))
         {
-            var inFolder = entries.Where(e => e.File.Folder == folder).ToList();
-
-            // 1. Exact, with or without "HD" and the like on either side.
-            foreach (var (file, stem) in inFolder)
+            if (MatchWords(words, entries.Where(e => e.Item.Folder == folder).ToList()) is { } file)
             {
-                var stemKey = string.Concat(stem!);
-                var stemNoQuality = string.Concat(stem!.Where(w => !DropWords.Contains(w)));
-                if (stemKey == key || stemKey == keyNoQuality || (stemNoQuality.Length > 0 && stemNoQuality == keyNoQuality))
-                {
-                    return file;
-                }
-            }
-
-            // 2. Safe word rules, only when exactly one logo in the folder fits.
-            var fits = inFolder.Where(e => FitsByWords(keyNoQuality, e.Stem!)).Select(e => e.File).ToList();
-            if (fits.Count == 1)
-            {
-                return fits[0];
+                return file;
             }
         }
 
         return null;
     }
 
-    private static bool FitsByWords(string key, IReadOnlyList<string> stem)
+    /// <summary>
+    /// The candidate whose name is <paramref name="channelName"/> by the same rules as the logos ("HISTORY2" is
+    /// "History 2", "TV 2 Charlie HD" is "TV 2 Charlie"), or null. For channel lists from TV schedules.
+    /// </summary>
+    /// <param name="isoRegion">The country whose name a schedule may add; default: Windows' region.</param>
+    public static T? MatchName<T>(string channelName, IReadOnlyList<T> candidates, Func<T, string> nameOf, string? isoRegion = null)
+        where T : class
+    {
+        var words = Words(channelName);
+        if (words.Count == 0)
+        {
+            return null;
+        }
+
+        var region = isoRegion ?? System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName;
+        var country = CountryWords.TryGetValue(region, out var list) ? list.ToHashSet(StringComparer.Ordinal) : null;
+        return MatchWords(words, candidates.Select(c => (Item: c, Stem: Words(nameOf(c)))).Where(e => e.Stem.Count > 0).ToList(), country);
+    }
+
+    private static T? MatchWords<T>(List<string> words, IReadOnlyList<(T Item, List<string> Stem)> entries, IReadOnlySet<string>? country = null)
+        where T : class
+    {
+        var key = string.Concat(words);
+        var keyNoQuality = string.Concat(words.Where(w => !DropWords.Contains(w)));
+
+        // 1. Exact, with or without "HD" and the like on either side.
+        foreach (var (item, stem) in entries)
+        {
+            var stemKey = string.Concat(stem);
+            var stemNoQuality = string.Concat(stem.Where(w => !DropWords.Contains(w)));
+            if (stemKey == key || stemKey == keyNoQuality || (stemNoQuality.Length > 0 && stemNoQuality == keyNoQuality))
+            {
+                return item;
+            }
+        }
+
+        // 2. Safe word rules, only when exactly one candidate fits.
+        var fits = entries.Where(e => FitsByWords(keyNoQuality, e.Stem, country)).Select(e => e.Item).ToList();
+        return fits.Count == 1 ? fits[0] : null;
+    }
+
+    private static bool FitsByWords(string key, IReadOnlyList<string> stem, IReadOnlySet<string>? country)
     {
         if (key.Length < 3)
         {
@@ -100,7 +142,7 @@ public static class ChannelLogoMatcher
         // "CNN" → "cnn-international", "Discovery" → "discovery-channel".
         for (var i = 1; i < stem.Count; i++)
         {
-            if (string.Concat(stem.Take(i)) == key && stem.Skip(i).All(GenericWords.Contains))
+            if (string.Concat(stem.Take(i)) == key && stem.Skip(i).All(w => GenericWords.Contains(w) || country?.Contains(w) == true))
             {
                 return true;
             }

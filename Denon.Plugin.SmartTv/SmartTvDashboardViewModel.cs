@@ -10,7 +10,7 @@ using Denon.App.PluginSdk.Wpf;
 
 namespace Denon.Plugin.SmartTv;
 
-public sealed class SmartTvDashboardViewModel : INotifyPropertyChanged
+public sealed partial class SmartTvDashboardViewModel : INotifyPropertyChanged
 {
     // Tokens, not brushes: a theme switch rebuilds the brush from the token.
     private const string LiveTone = HostBrushes.Success;
@@ -232,9 +232,11 @@ public sealed class SmartTvDashboardViewModel : INotifyPropertyChanged
         _selectedTab = tab;
         Raise(nameof(IsWatchTab));
         Raise(nameof(IsRemoteTab));
+        Raise(nameof(IsGuideTab));
         Raise(nameof(IsAppsTab));
         Raise(nameof(IsSettingsTab));
         UpdatePreviewLoop();
+        UpdateGuideTimer();
     }
 
     public bool WakeWithDenon
@@ -433,6 +435,7 @@ public sealed class SmartTvDashboardViewModel : INotifyPropertyChanged
     {
         _isViewVisible = isVisible;
         UpdatePreviewLoop();
+        UpdateGuideTimer();
         if (isVisible)
         {
             _ = LoadCastDevicesAsync();
@@ -552,6 +555,8 @@ public sealed class SmartTvDashboardViewModel : INotifyPropertyChanged
                 WakeDenonWithTv = cfg.WakeDenonWithTvPowerOn;
                 ShowSceneToast = cfg.ShowSceneToastOnTv;
                 ChannelLogos = cfg.ChannelLogos;
+                PublicTvSchedules = cfg.PublicTvSchedules;
+                TvGuideXmltvUrl = cfg.TvGuideXmltvUrl;
                 SwitchToArcOnDenon = cfg.SwitchToArcOnDenonPowerOn;
                 MuteSpeakersOnDenon = cfg.MuteTvSpeakersOnDenonPowerOn;
                 ScreenOffOnMusicScene = cfg.ScreenOffOnMusicScene;
@@ -848,6 +853,8 @@ public sealed class SmartTvDashboardViewModel : INotifyPropertyChanged
             ShowSceneToastOnTv = ShowSceneToast,
             ChannelLogos = ChannelLogos,
             ChannelLogoOverrides = _plugin.Config.ChannelLogoOverrides,
+            PublicTvSchedules = PublicTvSchedules,
+            TvGuideXmltvUrl = TvGuideXmltvUrl,
             SwitchToArcOnDenonPowerOn = SwitchToArcOnDenon,
             MuteTvSpeakersOnDenonPowerOn = MuteSpeakersOnDenon,
             ScreenOffOnMusicScene = ScreenOffOnMusicScene,

@@ -148,6 +148,11 @@ public sealed class HueEntertainmentAreaPickerTests
         }
     }
 
+    private sealed class NoWatchHistory : IPluginWatchHistory
+    {
+        public IReadOnlyList<PluginWatchSession> GetSessions(int days) => [];
+    }
+
     private sealed class FakeContext(IPluginStorage storage) : IPluginContext, IPluginLogger, IPluginEventLogger, IPluginReceiverBridge
     {
         public string PluginId => "philips-hue";
@@ -155,6 +160,8 @@ public sealed class HueEntertainmentAreaPickerTests
         public IPluginLogger Logger => this;
 
         public IPluginEventLogger Events => this;
+
+        public IPluginWatchHistory WatchHistory { get; } = new NoWatchHistory();
 
         public IPluginStorage Storage => storage;
 

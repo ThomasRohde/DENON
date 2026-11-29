@@ -5,7 +5,7 @@ using Denon.App.PluginSdk;
 
 namespace Denon.Plugin.SmartTv;
 
-public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
+public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
 {
     private static readonly JsonSerializerOptions ComputerJsonOptions = new()
     {
@@ -70,6 +70,7 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             () => context.CreateHttpClient(timeout: TimeSpan.FromSeconds(20)),
             context.Logger.Info,
             context.Logger.Warning);
+        InitializeGuide(context);
         _client.Configure(_config.TvIp, _config.ClientKey, _config.DemoMode, _config.LastModelName, _config.LastWebOsVersion);
         _viewModel = new SmartTvDashboardViewModel(this);
         _viewModel.SyncFromConfig(_config);
@@ -85,6 +86,7 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         _lastTelemetryState = null;
         _client.Configure(_config.TvIp, _config.ClientKey, _config.DemoMode, _config.LastModelName, _config.LastWebOsVersion);
         _client.StartBackgroundMonitor();
+        StartGuideRefresh();
         UpdateHealthStatus();
         return Task.CompletedTask;
     }
@@ -93,6 +95,7 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     {
         _isStarted = false; // EmitTvTelemetryDeltas writes nothing from here: the plugin stopping is not the TV turning off.
         _logoCts?.Cancel();
+        StopGuideRefresh();
         await _client.StopBackgroundMonitorAsync();
         _context?.ReportStatus("Stopped", PluginHealthState.Disabled);
     }
@@ -125,6 +128,16 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         new("tv.hdmi4", "TV → HDMI 4", "Switch TV input to HDMI 4.", "Inputs") { Parameters = [], IsDestructive = false },
         new("tv.livetv", "TV → Live TV", "Switch to the Live TV tuner. Does not turn the TV on; waits up to 15 s for a TV that is still starting.", "Inputs") { Parameters = [], IsDestructive = false },
         new("tv.watch_livetv", "Watch Live TV", "Turns the TV on if it is off (as TV Power On), then switches to Live TV.", "Inputs") { Parameters = [], IsDestructive = false },
+        new("tv.whats_on", "What's On TV", "Read-only: what the TV's top channels (by the user's watch time) show now and next, tonight, and the next airings of series the user watched, from public TV schedules. With 'channel', that channel's whole day.", "Guide")
+        {
+            Parameters =
+            [
+                new("channel", "string", "Optional channel name as the TV lists it (for example DR1). Without it, the top channels."),
+                new("day", "string", "Optional day: 0–6 (days from today) or yyyy-MM-dd. Default: today."),
+            ],
+            IsReadOnly = true,
+            IsDestructive = false,
+        },
         new("tv.youtube", "TV → Launch YouTube", "Open YouTube app on the Smart TV (or cast a video via 'contentId').", "Apps")
         {
             Parameters = [new("contentId", "string", "Optional YouTube video URL or id to play. Without it, YouTube opens.")],
@@ -163,6 +176,9 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         {
             switch (actionId.ToLowerInvariant())
             {
+                case "tv.whats_on":
+                    return WhatsOn(parameters);
+
                 case "tv.power_on":
                     if (_config.DemoMode)
                     {
@@ -549,6 +565,7 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         }
 
         _client.Configure(_config.TvIp, _config.ClientKey, _config.DemoMode, _config.LastModelName, _config.LastWebOsVersion);
+        ConfigureGuideSources();
         UpdateHealthStatus();
     }
 
@@ -616,6 +633,7 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     private void OnChannelListLoaded(IReadOnlyList<LgTvChannel> channels)
     {
         _channels = channels;
+        _scheduleCache?.SetTvChannels(channels);
         RefreshChannelLogos();
     }
 

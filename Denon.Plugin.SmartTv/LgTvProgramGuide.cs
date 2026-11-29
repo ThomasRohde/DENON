@@ -78,28 +78,39 @@ public static class LgTvProgramGuide
     }
 
     /// <summary>
-    /// The program on air at <paramref name="now"/> and the one after it. <paramref name="onAir"/> (from
-    /// <c>getChannelCurrentProgramInfo</c>) wins when it covers now; otherwise a guide program that covers now. A guide
-    /// for another day gives nothing: no title is better than another day's.
+    /// The program on air at <paramref name="now"/> and the one after it, best source first: <paramref name="onAir"/>
+    /// (the TV's <c>getChannelCurrentProgramInfo</c>) when it covers now, then the public <paramref name="schedule"/>
+    /// (<see cref="TvScheduleCache"/>), then the TV's <paramref name="guide"/> (<c>getChannelProgramInfo</c>) only where
+    /// it covers now: it can hold another day, and no title is better than another day's.
     /// </summary>
-    public static Pick PickCurrent(IReadOnlyList<LgTvProgram> programs, DateTimeOffset now, LgTvProgram? onAir = null)
+    public static Pick PickCurrent(
+        IReadOnlyList<LgTvProgram> guide,
+        DateTimeOffset now,
+        LgTvProgram? onAir = null,
+        IReadOnlyList<LgTvProgram>? schedule = null)
     {
+        schedule ??= [];
         var current = onAir is { } a && a.Start <= now && now < a.End
             ? a
-            : programs.FirstOrDefault(p => p.Start <= now && now < p.End);
+            : schedule.FirstOrDefault(p => p.Start <= now && now < p.End) ??
+              guide.FirstOrDefault(p => p.Start <= now && now < p.End);
         if (current is null)
         {
             return new Pick(null, null);
         }
 
-        // The next one starts where the current one ends (slack for rounded guide times). A guide for another day has
-        // nothing there, so no "next" either.
-        var next = programs.FirstOrDefault(p =>
+        return new Pick(current, NextAfter(schedule, current) ?? NextAfter(guide, current));
+    }
+
+    /// <summary>
+    /// The program that starts where <paramref name="current"/> ends (slack for rounded guide times). A guide for
+    /// another day has nothing there, so no "next" either.
+    /// </summary>
+    private static LgTvProgram? NextAfter(IReadOnlyList<LgTvProgram> programs, LgTvProgram current) =>
+        programs.FirstOrDefault(p =>
             p.Start > current.Start &&
             p.Start >= current.End - TimeSpan.FromMinutes(1) &&
             p.Start <= current.End + TimeSpan.FromMinutes(15));
-        return new Pick(current, next);
-    }
 
     /// <summary>"2026,11,25,13,55,00" as a <see cref="DateTime"/> (kind unspecified), or null.</summary>
     internal static DateTime? ParseTime(string? text)

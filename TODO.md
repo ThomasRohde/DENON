@@ -32,6 +32,9 @@ Each one needs the real devices, and most change them or play media, so they wai
       Reference Level Offset row (it needs Dynamic EQ on) and the Direct / Pure Direct rows (blocked by mode).
 
 **Smart TV and casting**
+- [ ] Guide tab with the real TV: the log says "TV guide: tvtid.tv2.dk gave 7 days …" and "N of the TV's 125 channels
+      have a schedule"; the deck shows the right film on TV 2 during a film; one Watch on a show on now switches the
+      channel (ask first). Try an XMLTV feed (for example epgshare01's DK1) for Rai 1, HISTORY2 and CNBC.
 - [ ] A wake from deep standby (TV off for hours) with "Chromecast on this TV" on Automatic.
 - [ ] A cast from the iPhone while the TV is off: the cast stays (no switch to Live TV).
 - [ ] The TV page's screen preview and trackpad still work, and "Wake TV with the receiver" without a MAC wakes the

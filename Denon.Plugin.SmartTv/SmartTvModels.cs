@@ -6,12 +6,13 @@ public sealed class SmartTvConfig
 {
     public const string WatchTab = "watch";
     public const string RemoteTab = "remote";
+    public const string GuideTab = "guide";
     public const string AppsTab = "apps";
     public const string SettingsTab = "settings";
 
     /// <summary>A known tab name, else Watch.</summary>
     public static string NormalizeTab(string? tab) =>
-        tab?.Trim().ToLowerInvariant() is RemoteTab or AppsTab or SettingsTab ? tab.Trim().ToLowerInvariant() : WatchTab;
+        tab?.Trim().ToLowerInvariant() is RemoteTab or GuideTab or AppsTab or SettingsTab ? tab.Trim().ToLowerInvariant() : WatchTab;
 
     /// <summary>The tab the Smart TV page opens on: the one the person used last.</summary>
     public string DashboardTab { get; set; } = WatchTab;
@@ -66,6 +67,19 @@ public sealed class SmartTvConfig
     /// channel list, then from the cache) and shows them in the now-playing hero and Insights.
     /// </summary>
     public bool ChannelLogos { get; set; } = true;
+
+    /// <summary>
+    /// Public TV schedules for the Guide tab and the Live TV program: the XMLTV file below, and in Denmark tvtid.tv2.dk
+    /// and dr.dk. Whole days for all channels are fetched once a day (a server never sees which channel plays) and kept
+    /// for 7 days in the plugin data folder.
+    /// </summary>
+    public bool PublicTvSchedules { get; set; } = true;
+
+    /// <summary>
+    /// An XMLTV schedule (an http(s) address or a file on this PC, plain or .gz) for any country or provider. Its
+    /// channels come first; empty uses the built-in sources only.
+    /// </summary>
+    public string TvGuideXmltvUrl { get; set; } = string.Empty;
 
     /// <summary>
     /// The Chromecast plugged into this TV (its id, name or IP), which wakes it over HDMI-CEC when Wake-on-LAN gets

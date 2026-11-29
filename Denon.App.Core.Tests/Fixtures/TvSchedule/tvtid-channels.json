@@ -1,0 +1,58 @@
+{
+  "channels": [
+    {
+      "id": "1",
+      "title": "DR1",
+      "icon": "https://epg-channel-logos.tv2a.dk/icon/1.png",
+      "logo": "https://epg-channel-logos.tv2a.dk/logo/1.png",
+      "svgLogo": "https://epg-channel-logos.tv2a.dk/svg/1.svg",
+      "lang": "",
+      "sort": 1
+    },
+    {
+      "id": "3",
+      "title": "TV 2 Danmark",
+      "icon": "https://epg-channel-logos.tv2a.dk/icon/3.png",
+      "logo": "https://epg-channel-logos.tv2a.dk/logo/3.png",
+      "svgLogo": "https://epg-channel-logos.tv2a.dk/svg/3.svg",
+      "lang": "",
+      "sort": 2
+    },
+    {
+      "id": "2",
+      "title": "DR2",
+      "icon": "https://epg-channel-logos.tv2a.dk/icon/2.png",
+      "logo": "https://epg-channel-logos.tv2a.dk/logo/2.png",
+      "svgLogo": "https://epg-channel-logos.tv2a.dk/svg/2.svg",
+      "lang": "",
+      "sort": 5
+    },
+    {
+      "id": "31",
+      "title": "TV 2 Charlie",
+      "icon": "https://epg-channel-logos.tv2a.dk/icon/31.png",
+      "logo": "https://epg-channel-logos.tv2a.dk/logo/31.png",
+      "svgLogo": "https://epg-channel-logos.tv2a.dk/svg/31.svg",
+      "lang": "",
+      "sort": 8
+    },
+    {
+      "id": "10153",
+      "title": "DR Ramasjang",
+      "icon": "https://epg-channel-logos.tv2a.dk/icon/10153.png",
+      "logo": "https://epg-channel-logos.tv2a.dk/logo/10153.png",
+      "svgLogo": "https://epg-channel-logos.tv2a.dk/svg/10153.svg",
+      "lang": "",
+      "sort": 17
+    },
+    {
+      "id": "10159",
+      "title": "History",
+      "icon": "https://epg-channel-logos.tv2a.dk/icon/10159.png",
+      "logo": "https://epg-channel-logos.tv2a.dk/logo/10159.png",
+      "svgLogo": "https://epg-channel-logos.tv2a.dk/svg/10159.svg",
+      "lang": "",
+      "sort": 999999
+    }
+  ]
+}

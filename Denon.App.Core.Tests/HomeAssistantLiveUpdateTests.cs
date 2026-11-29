@@ -989,6 +989,11 @@ public sealed class HomeAssistantLiveUpdateTests
         }
     }
 
+    private sealed class NoWatchHistory : IPluginWatchHistory
+    {
+        public IReadOnlyList<PluginWatchSession> GetSessions(int days) => [];
+    }
+
     private sealed class FakeContext(HomeAssistantConfig config) : IPluginContext, IPluginLogger, IPluginStorage, IPluginEventLogger, IPluginReceiverBridge
     {
         private object _config = config;
@@ -1002,6 +1007,8 @@ public sealed class HomeAssistantLiveUpdateTests
         public IPluginLogger Logger => this;
 
         public IPluginEventLogger Events => this;
+
+        public IPluginWatchHistory WatchHistory { get; } = new NoWatchHistory();
 
         public IPluginStorage Storage => this;
 

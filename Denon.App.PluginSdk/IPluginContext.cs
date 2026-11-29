@@ -64,6 +64,29 @@ public interface IPluginReceiverBridge
     PluginReceiverSnapshot CurrentSnapshot { get; }
 }
 
+/// <summary>
+/// A watch session the host logged for the plugin's own device (a <c>session.ended</c> event on the <c>media</c>
+/// stream). <paramref name="Seconds"/> is the time that counted, not covered by a more specific parallel session, as in
+/// Insights. <paramref name="Details"/> holds the event's text fields, for example <c>channelName</c> and
+/// <c>programName</c> for Live TV.
+/// </summary>
+public sealed record PluginWatchSession(
+    DateTimeOffset Start,
+    int Seconds,
+    string Kind,
+    string Title,
+    IReadOnlyDictionary<string, string> Details);
+
+/// <summary>What the plugin's own device played, from the host's event log (SDK 2.7).</summary>
+public interface IPluginWatchHistory
+{
+    /// <summary>
+    /// The ended watch sessions of this plugin's own device (never another device's) that started in the last
+    /// <paramref name="days"/> local days (1–90), oldest first. Empty while the user has event logging off.
+    /// </summary>
+    IReadOnlyList<PluginWatchSession> GetSessions(int days);
+}
+
 public interface IPluginContext
 {
     string PluginId { get; }
@@ -71,6 +94,9 @@ public interface IPluginContext
     IPluginLogger Logger { get; }
 
     IPluginEventLogger Events { get; }
+
+    /// <summary>What the plugin's own device played (SDK 2.7), for example the TV channels watched most.</summary>
+    IPluginWatchHistory WatchHistory { get; }
 
     IPluginStorage Storage { get; }
 
