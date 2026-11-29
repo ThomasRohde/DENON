@@ -68,11 +68,11 @@ public static class AutomationNodeTypes
         [new("Daily", "Every day"), new("Weekdays", "Monday to Friday"), new("Weekends", "Saturday and Sunday")];
 
     /// <summary>The kinds of "what plays now" (Volume memory's names).</summary>
-    public static IReadOnlyList<string> SourceKindValues { get; } = ["any", "tv_channel", "tv_app", "cast", "appletv", "input"];
+    public static IReadOnlyList<string> SourceKindValues { get; } = ["any", "tv_channel", "tv_app", "tv_input", "cast", "appletv", "input"];
 
     private static readonly IReadOnlyList<AutomationFieldOption> SourceKinds =
     [
-        new("any", "Any"), new("tv_channel", "TV channel"), new("tv_app", "TV app or input"),
+        new("any", "Any"), new("tv_channel", "TV channel"), new("tv_app", "TV app"), new("tv_input", "TV input (HDMI)"),
         new("cast", "Cast app"), new("appletv", "Apple TV app"), new("input", "Receiver input"),
     ];
 

@@ -129,7 +129,7 @@ public static partial class InsightsReport
 
     private static readonly HashSet<string> VideoKinds = new(StringComparer.Ordinal)
     {
-        "cast", "appletv", "tv_app", "tv_channel", "youtube",
+        "cast", "appletv", "tv_app", "tv_input", "tv_channel", "youtube",
     };
 
     /// <summary>
@@ -206,7 +206,8 @@ public static partial class InsightsReport
         "cast" => "Chromecast",
         "appletv" => "Apple TV",
         "homepod" => "HomePod",
-        "tv_app" => "TV apps & HDMI",
+        "tv_app" => "TV apps",
+        "tv_input" => "TV inputs (HDMI)",
         "tv_channel" => "Live TV",
         "youtube" => "YouTube",
         "avr_input" => "Receiver input",
@@ -691,7 +692,7 @@ public static partial class InsightsReport
             return seconds >= 30 * 60 ? (list.Sum(static a => a.Average * a.Seconds) / seconds, seconds) : null;
         }
 
-        if (Mix(receiver.Volume.ByApp.Where(static a => a.Kind is "cast" or "appletv" or "tv_app")) is { } streaming &&
+        if (Mix(receiver.Volume.ByApp.Where(static a => a.Kind is "cast" or "appletv" or "tv_app" or "tv_input")) is { } streaming &&
             Mix(receiver.Volume.ByApp.Where(static a => a.Kind == "tv_channel")) is { } liveTv &&
             Math.Abs(streaming.Average - liveTv.Average) >= 4)
         {

@@ -55,6 +55,7 @@ public sealed class LearnedVolumeItem : ObservableObject
         {
             "tv_channel" => "LIVE TV",
             "tv_app" => "TV APP",
+            "tv_input" => "TV INPUT",
             "cast" => "CHROMECAST",
             "appletv" => "APPLE TV",
             "input" => "INPUT",

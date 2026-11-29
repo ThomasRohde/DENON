@@ -33,7 +33,7 @@
 const { $, el } = Card;
 let state = null;
 
-const KINDS = { tv_channel: "TV channel", tv_app: "TV app", cast: "Cast", appletv: "Apple TV", input: "Input" };
+const KINDS = { tv_channel: "TV channel", tv_app: "TV app", tv_input: "TV input", cast: "Cast", appletv: "Apple TV", input: "Input" };
 
 function setLevel(item, level) {
   const target = Math.max(0, Math.min(state.safeVolume, level));

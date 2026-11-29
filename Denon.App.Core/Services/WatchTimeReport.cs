@@ -107,6 +107,25 @@ public static class WatchTimeReport
                   "excluded). Sessions count on the day they started; open sessions are not included.");
     }
 
+    /// <summary>
+    /// True when the TV shows one of its inputs (HDMI, AV) rather than Live TV or its own app: the picture comes from a
+    /// device behind it, often the receiver itself (an Apple TV on the receiver, shown on the TV's HDMI ARC input).
+    /// <paramref name="appId"/> is the TV's foreground app ("com.webos.app.hdmi2"); without it the shown name decides.
+    /// </summary>
+    public static bool IsTvInput(string? showing, string? appId)
+    {
+        if (!string.IsNullOrWhiteSpace(appId))
+        {
+            return appId.StartsWith("com.webos.app.hdmi", StringComparison.OrdinalIgnoreCase) ||
+                   appId.StartsWith("com.webos.app.externalinput", StringComparison.OrdinalIgnoreCase) ||
+                   appId.StartsWith("com.webos.app.avin", StringComparison.OrdinalIgnoreCase);
+        }
+
+        var text = showing?.Trim() ?? string.Empty;
+        return text.StartsWith("HDMI", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("(HDMI", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>"what was used": the cast app, the TV app or channel, the receiver input or the HEOS source.</summary>
     public static string AppLabel(string kind, JsonElement data, string title) => kind switch
     {
@@ -115,6 +134,7 @@ public static class WatchTimeReport
         "homepod" => GetString(data, "app") ?? "HomePod",
         "tv_channel" => GetString(data, "channelName") ?? ChannelFromShowing(title) ?? "Live TV",
         "tv_app" => title.Length > 0 ? title : "TV app",
+        "tv_input" => title.Length > 0 ? title : "TV input",
         "avr_input" => title.Length > 0 ? title : GetString(data, "input") ?? "Receiver input",
         "youtube" => "YouTube",
         _ => GetString(data, "source") ?? kind,

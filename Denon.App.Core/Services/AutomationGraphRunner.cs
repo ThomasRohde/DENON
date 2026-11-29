@@ -715,7 +715,8 @@ public static class AutomationGraphRunner
     internal static string KindLabel(string kind) => kind switch
     {
         "tv_channel" => "TV channel",
-        "tv_app" => "TV app or input",
+        "tv_app" => "TV app",
+        "tv_input" => "TV input",
         "cast" => "cast app",
         "appletv" => "Apple TV app",
         "input" => "receiver input",

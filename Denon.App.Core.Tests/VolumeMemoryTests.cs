@@ -101,7 +101,10 @@ public sealed class VolumeMemoryTests : IDisposable
 
     // ---- what counts as a source ---------------------------------------------------------------------------------
 
-    private static PluginRecordSnapshot SmartTv(string status, PluginHealthState health = PluginHealthState.Connected) => new()
+    private static PluginRecordSnapshot SmartTv(
+        string status,
+        PluginHealthState health = PluginHealthState.Connected,
+        IReadOnlyDictionary<string, string>? details = null) => new()
     {
         Id = "smart-tv",
         Name = "Smart TV",
@@ -119,6 +122,7 @@ public sealed class VolumeMemoryTests : IDisposable
         HasDashboardView = false,
         Health = health,
         StatusText = status,
+        StatusDetails = details ?? PluginRecordSnapshot.EmptyDetails,
         LastError = null,
         Actions = [],
     };
@@ -147,6 +151,23 @@ public sealed class VolumeMemoryTests : IDisposable
         Assert.Equal(45, store.Find("tv_channel:dr1")!.Level);
         Assert.Null(store.Find("input:tv"));
         Assert.Equal(1800, store.Find("input:mplay")!.Seconds);
+    }
+
+    [Fact]
+    public void A_TV_input_is_the_same_source_live_and_in_the_log()
+    {
+        // An AV input has no "HDMI" in its name: the TV's app id says it is an input, live as in the logged session.
+        var av = SmartTv("LIVE • 55UR73006LA • AV",
+            details: new Dictionary<string, string> { ["kind"] = "app", ["appId"] = "com.webos.app.externalinput.av1" });
+        var hdmi = SmartTv("LIVE • 55UR73006LA • HDMI 2");
+        var app = SmartTv("LIVE • 55UR73006LA • HBO Max",
+            details: new Dictionary<string, string> { ["kind"] = "app", ["appId"] = "com.hbo.hbomax" });
+
+        Assert.Equal("tv_input:av", ListeningSource.From(Status("TV", 45), [av])!.Key);
+        Assert.Equal(ListeningSource.FromSession("tv_input", System.Text.Json.JsonDocument.Parse("{}").RootElement, "AV")!.Key,
+            ListeningSource.From(Status("TV", 45), [av])!.Key);
+        Assert.Equal("tv_input:hdmi 2", ListeningSource.From(Status("TV", 45), [hdmi])!.Key);
+        Assert.Equal("tv_app:hbo max", ListeningSource.From(Status("TV", 45), [app])!.Key);
     }
 
     [Fact]

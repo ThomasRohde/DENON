@@ -118,6 +118,7 @@ const KIND_VAR = {
   appletv: "--accent-violet",
   homepod: "--accent-rose-text",
   tv_app: "--accent-amber",
+  tv_input: "--accent-amber-deep",
   tv_channel: "--accent-amber-bright",
   youtube: "--accent-crimson",
   avr_input: "--accent-indigo",

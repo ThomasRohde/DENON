@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **AirPlay to the Apple TV no longer ends on the Denon's own screen.** The TV on one of its inputs (HDMI, AV) is now
+  a session of its own kind, "TV input" (`tv_input`), not a TV app: the picture then comes from a device behind the
+  TV, often the receiver. Before, a "when the TV starts something, switch the Denon to TV Audio" automation took the
+  TV going to HDMI 2 for the TV playing by itself and switched the Denon from Media Player back to TV Audio. Such a
+  rule now leaves inputs alone with the filter `kind!=tv_input`. Automations' "what plays now" condition, Volume
+  Memory and Insights list TV inputs apart from TV apps (Volume Memory learns an input's volume again).
+
 ## [2.10.58] - 2026-11-29
 
 ### Fixed

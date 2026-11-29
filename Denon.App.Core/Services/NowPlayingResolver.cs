@@ -16,11 +16,13 @@ public sealed record ResolvedNowPlaying(
     bool CanPause = true,
     LiveTvShowing? LiveTv = null);
 
+/// <summary>What the TV shows. <paramref name="AppId"/> is its foreground app ("com.webos.app.hdmi2"), when the plugin says.</summary>
 public sealed record SmartTvNowShowing(
     string ModelName,
     string Showing,
     bool IsScreenOff,
-    LiveTvShowing? LiveTv = null);
+    LiveTvShowing? LiveTv = null,
+    string? AppId = null);
 
 /// <summary>
 /// The channel and program Live TV shows, from the Smart TV plugin's status details: the channel, its TV and DVB IDs,
@@ -397,7 +399,7 @@ public static class NowPlayingResolver
             return null;
         }
 
-        return new SmartTvNowShowing(model, showing, isScreenOff, TryReadLiveTv(tv.StatusDetails));
+        return new SmartTvNowShowing(model, showing, isScreenOff, TryReadLiveTv(tv.StatusDetails), tv.StatusDetails.GetValueOrDefault("appId"));
     }
 
     /// <summary>How long a paused HomePod stays in the hero after it was last seen playing.</summary>
