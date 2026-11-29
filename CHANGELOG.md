@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.60] - 2026-11-29
+
 ### Added
 - **Guide reminders** (Smart TV 2.8.0): a bell on each coming program in the Guide (a click on a Tonight chip does
   the same). Five minutes before it starts:
