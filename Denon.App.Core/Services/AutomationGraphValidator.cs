@@ -91,6 +91,20 @@ public static partial class AutomationGraphValidator
 
         switch (node.Type)
         {
+            case AutomationNodeTypes.ConditionReceiver:
+            {
+                foreach (var (key, label) in new[] { ("minVolume", "at least"), ("maxVolume", "at most") })
+                {
+                    var text = node.Get(key);
+                    if (text.Length > 0 && (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var level) || level is < 0 or > 98))
+                    {
+                        problems.Add(new(node.Id, $"Receiver state: volume {label} must be a number from 0 to 98."));
+                    }
+                }
+
+                break;
+            }
+
             case AutomationNodeTypes.ConditionSource:
             {
                 var kind = node.Get("kind");
@@ -169,9 +183,18 @@ public static partial class AutomationGraphValidator
                     case "group_with" when !value.Split(',').Any(static v => v.Trim().Length > 0):
                         problems.Add(new(node.Id, "Receiver: name the HEOS players to group with, comma-separated."));
                         break;
+                    case "sleep_timer" when !IsSleepValue(value):
+                        problems.Add(new(node.Id, "Receiver: the sleep timer takes minutes from 1 to 120, or off."));
+                        break;
+                    case "dynamic_volume" when DynamicVolumeMode(value) is null:
+                        problems.Add(new(node.Id, "Receiver: Dynamic Volume takes off, light, medium or heavy."));
+                        break;
+                    case "dynamic_eq" when OnOff(value) is null:
+                        problems.Add(new(node.Id, "Receiver: Dynamic EQ takes on or off."));
+                        break;
                     case "" or "power_on" or "power_off" or "mute" or "unmute" or "volume" or "input" or "sound_mode" or
                          "zone2_on" or "zone2_off" or "zone2_volume" or "zone2_source" or "zone2_mute" or "zone2_unmute" or
-                         "group_with" or "ungroup" or "group_volume":
+                         "group_with" or "ungroup" or "group_volume" or "sleep_timer" or "dynamic_volume" or "dynamic_eq":
                         break;
                     default:
                         problems.Add(new(node.Id, $"Receiver: unknown command '{command}'."));
@@ -231,6 +254,35 @@ public static partial class AutomationGraphValidator
     }
 
     /// <summary>A node on a cycle, or null when the graph has none.</summary>
+    /// <summary>The sleep timer value: minutes 1–120, or null for off ("off", "0").</summary>
+    public static int? SleepMinutes(string value) =>
+        int.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes) && minutes > 0 ? Math.Clamp(minutes, 1, 120) : null;
+
+    private static bool IsSleepValue(string value)
+    {
+        var text = value.Trim();
+        return text.Equals("off", StringComparison.OrdinalIgnoreCase) ||
+               (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes) && minutes is >= 0 and <= 120);
+    }
+
+    /// <summary>The receiver's Dynamic Volume code for a value (off, light, medium, heavy, or the codes OFF, LIT, MED, HEV).</summary>
+    public static string? DynamicVolumeMode(string value) => value.Trim().ToLowerInvariant() switch
+    {
+        "off" => "OFF",
+        "light" or "lit" => "LIT",
+        "medium" or "med" => "MED",
+        "heavy" or "hev" => "HEV",
+        _ => null,
+    };
+
+    /// <summary>On or off from "on", "off", "true", "false", "1", "0".</summary>
+    public static bool? OnOff(string value) => value.Trim().ToLowerInvariant() switch
+    {
+        "on" or "true" or "1" => true,
+        "off" or "false" or "0" => false,
+        _ => null,
+    };
+
     public static string? FindCycle(AutomationGraph graph)
     {
         var next = graph.Edges

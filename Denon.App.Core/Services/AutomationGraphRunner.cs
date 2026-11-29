@@ -20,7 +20,7 @@ public sealed record AutomationRun(
 /// The receiver as a condition sees it. Null values are unknown (no connection yet). <paramref name="IsHeosPlaying"/>
 /// is true when HEOS plays (play state "play"), false when it is stopped or paused.
 /// </summary>
-public sealed record ReceiverFacts(bool? IsOn, string? Input, bool? IsMuted, bool? IsHeosPlaying = null);
+public sealed record ReceiverFacts(bool? IsOn, string? Input, bool? IsMuted, bool? IsHeosPlaying = null, double? Volume = null);
 
 /// <summary>What a run can read and change. The engine passes the real room; tests pass a fake.</summary>
 public interface IAutomationEffects
@@ -267,6 +267,23 @@ public static class AutomationGraphRunner
                     pass = false; reasons.Add($"the input is {facts.Input ?? "unknown"}, not {input}");
                 }
 
+                var minText = node.Get("minVolume");
+                var maxText = node.Get("maxVolume");
+                if (minText.Length > 0 || maxText.Length > 0)
+                {
+                    var hasMin = double.TryParse(minText, NumberStyles.Float, CultureInfo.InvariantCulture, out var min);
+                    var hasMax = double.TryParse(maxText, NumberStyles.Float, CultureInfo.InvariantCulture, out var max);
+                    if (facts.Volume is not { } volume)
+                    {
+                        pass = false; reasons.Add("the volume is not known");
+                    }
+                    else if ((hasMin && volume < min) || (hasMax && volume > max))
+                    {
+                        pass = false;
+                        reasons.Add($"the volume is {volume:0.#}, not {(hasMin && hasMax ? $"{min:0.#}–{max:0.#}" : hasMin ? $"{min:0.#} or more" : $"{max:0.#} or less")}");
+                    }
+                }
+
                 switch (node.Get("muted"))
                 {
                     case "yes" when facts.IsMuted != true:
@@ -299,6 +316,11 @@ public static class AutomationGraphRunner
                         matched.Add(facts.IsMuted == true ? "it is muted" : "it is not muted");
                     }
 
+                    if ((minText.Length > 0 || maxText.Length > 0) && facts.Volume is { } heard)
+                    {
+                        matched.Add($"the volume is {heard:0.#}");
+                    }
+
                     return (true, matched.Count == 0 ? "The receiver matches." : "Yes: " + string.Join(", ", matched) + ".");
                 }
 
@@ -308,6 +330,43 @@ public static class AutomationGraphRunner
             default:
                 return (false, $"Unknown condition '{node.Type}'.");
         }
+    }
+
+    /// <summary>
+    /// The longest a run from <paramref name="startId"/> waits in all, in seconds. Branches that leave one port run one
+    /// after the other, so their waits add up; only a condition's yes and no exclude each other, so the longer of the
+    /// two counts. A webhook that answers before the run is done says this ("it waits up to 5 min").
+    /// </summary>
+    public static int LongestWaitSeconds(AutomationGraph graph, string startId)
+    {
+        var memo = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        int From(string id, int depth)
+        {
+            if (depth > MaxSteps || graph.FindNode(id) is not { } node)
+            {
+                return 0;
+            }
+
+            if (memo.TryGetValue(id, out var known))
+            {
+                return known;
+            }
+
+            var own = node.Type == AutomationNodeTypes.ActionDelay &&
+                      int.TryParse(node.Get("seconds"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var s)
+                ? Math.Clamp(s, 1, 600)
+                : 0;
+            var next = graph.Edges
+                .Where(e => e.From == id)
+                .GroupBy(static e => e.Port)
+                .Select(port => port.Sum(e => From(e.To, depth + 1)))
+                .DefaultIfEmpty(0)
+                .Max();
+            return memo[id] = own + next;
+        }
+
+        return From(startId, 0);
     }
 
     /// <summary>The words for a source kind: "TV channel", "cast app".</summary>
@@ -381,6 +440,9 @@ public static class AutomationGraphRunner
             "group_with" => "HEOS group with",
             "ungroup" => "Leave HEOS group",
             "group_volume" => "HEOS group volume",
+            "sleep_timer" => "Sleep timer",
+            "dynamic_volume" => "Dynamic Volume",
+            "dynamic_eq" => "Dynamic EQ",
             _ => $"Receiver {command.Replace('_', ' ')}",
         };
         return $"{title} {value}".TrimEnd();

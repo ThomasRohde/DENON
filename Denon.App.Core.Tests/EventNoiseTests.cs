@@ -158,7 +158,7 @@ public sealed class EventNoiseTests : IDisposable
                     device = "avr",
                     origin = "external",
                     startedUtc = lastSeen.AddHours(-3),
-                    data = new Dictionary<string, object?> { ["kind"] = "avr_input", ["title"] = "TV Audio", ["input"] = "TV" },
+                    data = new Dictionary<string, object?> { ["kind"] = "avr_input", ["title"] = "TV Audio", ["input"] = "TV", ["channelNumber"] = 5, ["avgVolume"] = 47.5 },
                 },
             },
         }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
@@ -175,6 +175,8 @@ public sealed class EventNoiseTests : IDisposable
         Assert.Equal("app_crashed", ended.GetText("reason"));
         Assert.Equal("TV Audio", ended.GetText("title"));
         Assert.Equal("10800", ended.GetText("durationSec"));
+        Assert.IsType<long>(ended.Data!["channelNumber"]); // a whole number stays whole (not 5.0)
+        Assert.Equal(47.5, Assert.IsType<double>(ended.Data["avgVolume"]));
         Assert.Equal(lastSeen, ended.Timestamp);
         Assert.False(File.Exists(rig.Telemetry.OpenSessionsPath));
     }

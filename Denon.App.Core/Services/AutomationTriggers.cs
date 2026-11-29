@@ -19,7 +19,8 @@ public static partial class AutomationTriggers
     /// <summary>Origin of changes that the automation engine made itself.</summary>
     public const string AutomationOrigin = "automation";
 
-    public sealed record FilterTerm(string Key, string Value, bool Negate);
+    /// <summary>One filter term: <paramref name="Op"/> is =, !=, &gt;, &gt;=, &lt; or &lt;= (the last four compare numbers).</summary>
+    public sealed record FilterTerm(string Key, string Value, bool Negate, string Op = "=");
 
     /// <summary>
     /// A hook name in lower case: letters, digits, '-' and '_', starting with a letter or digit, at most 64.
@@ -31,7 +32,10 @@ public static partial class AutomationTriggers
         return HookNamePattern().IsMatch(name) ? name : null;
     }
 
-    /// <summary>Parses "key=value, key!=value" terms. Terms without a key are ignored.</summary>
+    /// <summary>
+    /// Parses "key=value, key!=value, key&gt;50, key&lt;=40" terms: the first operator after the key counts. Terms without a
+    /// key are ignored.
+    /// </summary>
     public static IReadOnlyList<FilterTerm> ParseFilter(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -42,20 +46,41 @@ public static partial class AutomationTriggers
         var terms = new List<FilterTerm>();
         foreach (var part in raw.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var notEq = part.IndexOf("!=", StringComparison.Ordinal);
-            var eq = part.IndexOf('=');
-            if (notEq > 0)
+            var at = part.IndexOfAny(['!', '<', '>', '=']);
+            if (at <= 0)
             {
-                terms.Add(new FilterTerm(part[..notEq].Trim(), part[(notEq + 2)..].Trim(), Negate: true));
+                continue;
             }
-            else if (eq > 0)
+
+            var two = at + 1 < part.Length && part[at + 1] == '=';
+            var op = (part[at], two) switch
             {
-                terms.Add(new FilterTerm(part[..eq].Trim(), part[(eq + 1)..].Trim(), Negate: false));
+                ('!', true) => "!=",
+                ('>', true) => ">=",
+                ('<', true) => "<=",
+                ('>', false) => ">",
+                ('<', false) => "<",
+                ('=', _) => "=",
+                _ => null,
+            };
+            if (op is null)
+            {
+                continue;
+            }
+
+            var key = part[..at].Trim();
+            var value = part[(at + op.Length)..].Trim();
+            if (key.Length > 0)
+            {
+                terms.Add(new FilterTerm(key, value, Negate: op == "!=", op));
             }
         }
 
         return terms;
     }
+
+    private static bool TryNumber(string? text, out double value) =>
+        double.TryParse(text?.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value);
 
     /// <summary>
     /// True when <paramref name="eventName"/> is one of the comma-separated <paramref name="patterns"/>. A pattern
@@ -92,6 +117,23 @@ public static partial class AutomationTriggers
                 "stream" => roomEvent.Stream,
                 _ => roomEvent.GetText(term.Key),
             };
+
+            if (term.Op is ">" or ">=" or "<" or "<=")
+            {
+                // A number compare ("volume>50"): a missing or non-number value never matches.
+                if (!TryNumber(actual, out var left) || !TryNumber(term.Value, out var right) || !(term.Op switch
+                    {
+                        ">" => left > right,
+                        ">=" => left >= right,
+                        "<" => left < right,
+                        _ => left <= right,
+                    }))
+                {
+                    return false;
+                }
+
+                continue;
+            }
 
             // "source=DR1|TV 2" matches either value; "source!=DR1|TV 2" matches neither.
             var equal = actual is not null && term.Value

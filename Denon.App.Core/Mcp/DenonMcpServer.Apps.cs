@@ -608,10 +608,18 @@ public sealed partial class DenonMcpServer
     {
         "list" => $"{Count(s, "automations")} saved automations.",
         "error" => Str(s, "message"),
-        _ => $"Automation '{(s.TryGetProperty("automation", out var a) ? Str(a, "name") : string.Empty)}': " +
-             string.Join(" → ", s.GetProperty("steps").EnumerateArray().Select(st => $"{Str(st, "title")} ({Str(st, "text")})")) +
-             (Count(s, "problems") > 0 ? $". {Count(s, "problems")} problem(s): " + string.Join("; ", s.GetProperty("problems").EnumerateArray().Select(p => Str(p, "message"))) : "."),
+        // One line per step, indented by its branch ("yes:"/"no:"), so a graph with branches reads as a tree.
+        _ => $"Automation '{(s.TryGetProperty("automation", out var a) ? Str(a, "name") : string.Empty)}':\n" +
+             string.Join("\n", s.GetProperty("steps").EnumerateArray().Select(StepLine)) +
+             (Count(s, "problems") > 0 ? $"\n{Count(s, "problems")} problem(s): " + string.Join("; ", s.GetProperty("problems").EnumerateArray().Select(p => Str(p, "message"))) : string.Empty),
     };
+
+    private static string StepLine(JsonElement step)
+    {
+        var depth = step.TryGetProperty("depth", out var d) && d.ValueKind == JsonValueKind.Number ? d.GetInt32() : 0;
+        var port = step.TryGetProperty("port", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+        return $"{new string(' ', depth * 2)}- {(port is null ? string.Empty : port + ": ")}{Str(step, "title")} ({Str(step, "text")})";
+    }
 
     // ── Insights ──────────────────────────────────────────────────────────────────────────────────────────────────
 

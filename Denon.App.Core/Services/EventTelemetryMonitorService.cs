@@ -1031,7 +1031,8 @@ public sealed partial class EventTelemetryMonitorService : BackgroundService
     private static object? FromJson(System.Text.Json.JsonElement el) => el.ValueKind switch
     {
         System.Text.Json.JsonValueKind.String => el.GetString(),
-        System.Text.Json.JsonValueKind.Number => el.TryGetInt64(out var l) ? l : el.GetDouble(),
+        // (object) keeps a whole number a long: "cond ? long : double" would widen it to a double.
+        System.Text.Json.JsonValueKind.Number => el.TryGetInt64(out var l) ? (object)l : el.GetDouble(),
         System.Text.Json.JsonValueKind.True => true,
         System.Text.Json.JsonValueKind.False => false,
         _ => null,

@@ -423,6 +423,11 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
 
     private sealed record WebhookResult(string Automation, string Outcome, string Message);
 
+    /// <summary>"45 s", "5 min", "5 min 5 s".</summary>
+    private static string WaitText(int seconds) => seconds < 60
+        ? $"{seconds} s"
+        : seconds % 60 == 0 ? $"{seconds / 60} min" : $"{seconds / 60} min {seconds % 60} s";
+
     /// <summary>One automation's line in the webhook reply: ran, nothing, skipped, paused, failed or running.</summary>
     private static WebhookResult DescribeWebhookOutcome(TriggerOutcome outcome)
     {
@@ -441,7 +446,12 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
         var run = outcome.Run!;
         if (!run.IsCompleted)
         {
-            return new(name, "running", $"{name}: still running.");
+            // Say how long it can take, so a Shortcut that shows "running" for a 5-minute goodnight is not a puzzle.
+            // From the trigger that matched this hook: an automation may listen to several.
+            var wait = outcome.Trigger is { } trigger ? AutomationGraphRunner.LongestWaitSeconds(outcome.Graph, trigger.Id) : 0;
+            return new(name, "running", wait > 0
+                ? $"{name}: running; it waits up to {WaitText(wait)} in all, so it finishes within about {WaitText(wait + 5)}. The activity log shows what it did."
+                : $"{name}: still running. The activity log shows what it did.");
         }
 
         if (!run.IsCompletedSuccessfully)

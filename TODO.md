@@ -170,17 +170,10 @@ Each one needs the real devices, and most change them or play media, so they wai
 **Automations** (from the "Evening Conductor" stress test, 2026-11-29)
 - [ ] Triggers: sunset/sunrise with an offset; volume above a level for N s; nothing played for N min; a session
       longer than N min.
-- [ ] Conditions: volume range; plugin state (TV on, Hue lights on, HomePod playing); once per day for a branch;
-      AND/OR groups; number compares in filters (`volume>50`).
-- [ ] Actions: volume fade to X over N s; Dynamic Volume and Dynamic EQ; sleep timer; wait for an event or time out
-      (yes/no ports); a phone notification; undo the last change.
-- [ ] A dry run does not check plugin action parameters (a misspelt device name only fails in a real run), and the
-      MCP preview's text summary puts the branches of a graph in one "→" chain.
-- [ ] A webhook that runs longer than 4 s answers "running" (goodnight with a 5 min wait): say what it will do.
-
-**Telemetry and Insights**
-- [ ] The app's own crash recovery (`EventTelemetryMonitorService.FromJson`) reads every JSON number as a double
-      (`cond ? long : double`); the plugins' checkpoint keeps whole numbers. Harmless in the log today.
+- [ ] Conditions: plugin state (TV on, Hue lights on, HomePod playing); once per day for a branch; AND/OR groups.
+- [ ] Actions: volume fade to X over N s; wait for an event or time out (yes/no ports); a phone notification; undo the
+      last change.
+- [ ] A dry run does not check plugin action parameters (a misspelt device name only fails in a real run).
 
 **MCP**
 - [ ] Ask instead of refusing: input-required results (`InputRequiredException` with an elicitation) to confirm a
