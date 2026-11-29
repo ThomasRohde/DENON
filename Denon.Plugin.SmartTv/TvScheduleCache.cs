@@ -98,7 +98,8 @@ public sealed class TvScheduleCache
         {
             var now = _now();
             var today = TvScheduleTime.DayOf(now, _zone);
-            var wanted = Enumerable.Range(0, DayCount).Select(today.AddDays).ToList();
+            // Yesterday too: a program that started before midnight is still on air after it.
+            var wanted = Enumerable.Range(-1, DayCount + 1).Select(today.AddDays).ToList();
             var sources = _sources;
             var states = new List<(ITvScheduleSource Source, CacheFile? File)>();
             var changed = false;

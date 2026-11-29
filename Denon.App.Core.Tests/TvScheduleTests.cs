@@ -600,6 +600,46 @@ public sealed class TvScheduleTests : IDisposable
     }
 
     [Fact]
+    public void Guide_tonight_starts_at_18_local_on_a_summer_time_change()
+    {
+        // 29 March 2026: Copenhagen moves from +01:00 to +02:00 at 02:00, so midnight + 18 h would be 19:00.
+        var now = new DateTimeOffset(2026, 3, 29, 12, 0, 0, TimeSpan.FromHours(2));
+        LgTvChannel[] channels = [new("c1", "1", "DR1", false)];
+        IReadOnlyList<TvScheduleProgram> Lookup(string name, DateTimeOffset from, DateTimeOffset to) =>
+        [
+            Program("c1", "Afternoon", new DateTimeOffset(2026, 3, 29, 17, 0, 0, TimeSpan.FromHours(2)), 60),
+            Program("c1", "Evening", new DateTimeOffset(2026, 3, 29, 18, 0, 0, TimeSpan.FromHours(2)), 60),
+        ];
+
+        var guide = TvGuideBuilder.Build(channels, Lookup, [], now, new DateOnly(2026, 3, 29), Copenhagen);
+
+        Assert.Equal("Evening", Assert.Single(guide.Tonight.Single().Programs).Title);
+        Assert.Equal(new DateTimeOffset(2026, 3, 29, 18, 0, 0, TimeSpan.FromHours(2)),
+            TvScheduleTime.LocalTime(new DateOnly(2026, 3, 29), new TimeOnly(18, 0), Copenhagen));
+    }
+
+    [Fact]
+    public async Task Cache_asks_for_yesterday_too_for_programs_that_run_past_midnight()
+    {
+        var now = new DateTimeOffset(2026, 11, 30, 0, 30, 0, Cet);
+        IReadOnlyList<DateOnly>? asked = null;
+        var source = new FakeSource("a", days =>
+        {
+            asked = days;
+            return [new TvScheduleDay(new DateOnly(2026, 11, 29), [new TvScheduleChannel("x1", "DR1")],
+                [Program("x1", "Late film", new DateTimeOffset(2026, 11, 29, 23, 0, 0, Cet), 120)])];
+        });
+        var cache = Cache(() => now);
+        cache.Configure([source], TvChannels);
+
+        await cache.RefreshAsync(CancellationToken.None);
+
+        Assert.Equal(new DateOnly(2026, 11, 29), asked![0]);
+        Assert.Equal(8, asked.Count);
+        Assert.Equal("Late film", cache.ProgramsFor("DR1", now, now.AddMinutes(1)).Single().Title);
+    }
+
+    [Fact]
     public void Guide_without_viewing_ranks_by_channel_number()
     {
         var now = new DateTimeOffset(2026, 11, 29, 15, 30, 0, Cet);

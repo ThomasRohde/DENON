@@ -104,7 +104,7 @@ public static partial class TvGuideBuilder
             }
         }
 
-        var tonightFrom = TvScheduleTime.StartOfDay(day, zone) + TonightFrom;
+        var tonightFrom = TvScheduleTime.LocalTime(day, TimeOnly.FromTimeSpan(TonightFrom), zone);
         var tonight = new List<GuideTonight>();
         foreach (var channel in channels)
         {

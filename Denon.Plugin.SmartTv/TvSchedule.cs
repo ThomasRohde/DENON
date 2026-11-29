@@ -54,9 +54,15 @@ public sealed class TvScheduleFormatException(string message) : Exception(messag
 internal static class TvScheduleTime
 {
     /// <summary>Midnight of <paramref name="date"/> in <paramref name="zone"/>, as an instant.</summary>
-    public static DateTimeOffset StartOfDay(DateOnly date, TimeZoneInfo zone)
+    public static DateTimeOffset StartOfDay(DateOnly date, TimeZoneInfo zone) => LocalTime(date, TimeOnly.MinValue, zone);
+
+    /// <summary>
+    /// The wall-clock <paramref name="time"/> on <paramref name="date"/> in <paramref name="zone"/>, with that moment's
+    /// own offset (18:00 stays 18:00 on a summer-time change). A time the clock skips moves on to the first valid one.
+    /// </summary>
+    public static DateTimeOffset LocalTime(DateOnly date, TimeOnly time, TimeZoneInfo zone)
     {
-        var local = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        var local = date.ToDateTime(time, DateTimeKind.Unspecified);
         while (zone.IsInvalidTime(local))
         {
             local = local.AddMinutes(30);
