@@ -107,6 +107,9 @@ public sealed class PhoneRemotePwaTests : IAsyncLifetime
         // A guide answer is filed under the day it was asked for.
         Assert.Contains("const day = guideDay;", html);
         Assert.Contains("if (!j || day !== guideDay) return;", html);
+        // A channel's day fills only the sheet it was asked for.
+        Assert.Contains("const gen = sheetGen;", html);
+        Assert.Contains("if (!j || gen !== sheetGen) return;", html);
         // No inline handlers: every value rides in data-* attributes.
         Assert.DoesNotContain("onclick=", html);
         Assert.DoesNotContain("oninput=", html);
