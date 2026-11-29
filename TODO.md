@@ -171,9 +171,10 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] Once a day remembers its days only while the app runs; after a restart it can say yes again the same day.
 - [ ] Plugin state reads what a plugin last reported: Hue reads the bridge only after its own changes and on
       `hue.refresh`, so a light switched in the Hue app shows late. Apple TV and Chromecast report no details yet.
-- [ ] Actions: volume fade to X over N s; wait for an event or time out (yes/no ports); a phone notification; undo the
-      last change.
-- [ ] A dry run does not check plugin action parameters (a misspelt device name only fails in a real run).
+- [ ] A phone notification action: needs a decision on the channel first (an iPhone Shortcut, a push service, the
+      HomePod).
+- [ ] Plugin parameter checks: Chromecast, Apple TV and HomePod do not implement `IPluginActionChecker` yet, so a
+      misspelt device name there still shows only in a real run. Home Assistant checks only the id format.
 
 **MCP**
 - [ ] Ask instead of refusing: input-required results (`InputRequiredException` with an elicitation) to confirm a

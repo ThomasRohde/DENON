@@ -166,7 +166,7 @@ pwsh -File .\external-plugins\Denon.Plugin.HomePod\install.ps1
 
 | Project | Responsibility |
 | :--- | :--- |
-| **`Denon.App.PluginSdk`** | Zero-dependency `.NET 10` Plugin SDK (`IDenonPlugin`, `IPluginViewProvider`, `IAudioReactivePlugin`, `IPluginContext`, `PluginAudioFrame`, `PluginAlbumArtPalette`, `PluginReceiverEvent`) for both built-in and drop-in third-party extensions. |
+| **`Denon.App.PluginSdk`** | Zero-dependency `.NET 10` Plugin SDK (`IDenonPlugin`, `IPluginViewProvider`, `IAudioReactivePlugin`, `IPluginActionChecker`, `IPluginContext`, `PluginAudioFrame`, `PluginAlbumArtPalette`, `PluginReceiverEvent`) for both built-in and drop-in third-party extensions. |
 | **`Denon.App.Core`** | Persistent HEOS CLI (`:1255`) & AVR Telnet (`:23`) clients, real-time HEOS push listener, SSDP LAN auto-discovery, unified zero-admin LAN HTTP server (`LocalAudioRelayServer`), `YoutubeExplode` search/queue engine, Radio Browser 40k client, Smart Scenes 2.0 & `AutomationEngineService`, `PluginHostService` (`AssemblyLoadContext` loader), and atomic JSON settings store. |
 | **`Denon.Plugin.PhilipsHue`** | Official Philips Hue plugin (compiled strictly against `Denon.App.PluginSdk`): Bridge discovery & pairing, CLIP v1/v2 Rooms/Lights/Scenes/Entertainment Area client, **50 Hz DTLS/UDP (`:2100`) Entertainment streaming**, 4-Mode Real-Time FFT Music Sync, Album-Art Ambient sync, Demo Simulator, and Obsidian WPF dashboard. |
 | **`Denon.Plugin.SmartTv`** | Official LG webOS Smart TV + Wake-on-LAN plugin: SSAP WebSocket (`:3000`) pairing, power, HDMI input & app switching, on-screen toast notifications, and AVR scene coordination. |

@@ -90,6 +90,28 @@ public interface IAutomationEffects
     /// <paramref name="use"/>, the day is used up now.
     /// </summary>
     bool TryUseOncePerDay(string key, DateOnly day, bool use);
+
+    /// <summary>
+    /// Moves the receiver volume to <paramref name="target"/> (0–98, capped at the safe volume) step by step over
+    /// <paramref name="duration"/> and returns what it did. Stops early when the volume is turned by hand. Throws when
+    /// it fails.
+    /// </summary>
+    Task<string> FadeVolumeAsync(int target, TimeSpan duration, CancellationToken ct);
+
+    /// <summary>The first room event from now on that matches, or null when <paramref name="timeout"/> runs out.</summary>
+    Task<RoomEvent?> WaitForEventAsync(string names, IReadOnlyList<AutomationTriggers.FilterTerm> terms, TimeSpan timeout, CancellationToken ct);
+
+    /// <summary>Puts the receiver back from the last undo point and returns what it did. Throws when there is none or it fails.</summary>
+    Task<string> UndoLastChangeAsync(CancellationToken ct);
+
+    /// <summary>For a dry run: what Undo would restore, or that there is nothing to undo.</summary>
+    string DescribeUndo();
+
+    /// <summary>
+    /// What is wrong with a plugin action's parameters (an unknown name, a missing required one, a device the plugin
+    /// does not know); null when it cannot be told (the plugin is not running).
+    /// </summary>
+    IReadOnlyList<string>? CheckPluginAction(string pluginId, string actionId, IReadOnlyDictionary<string, string> parameters);
 }
 
 /// <summary>Walks an automation graph from one trigger. See docs/automation-graphs.md, "How a run works".</summary>
@@ -155,11 +177,17 @@ public static class AutomationGraphRunner
                 return;
             }
 
+            if (node.Type == AutomationNodeTypes.ActionWaitEvent)
+            {
+                await WaitForEventAsync(node);
+                return;
+            }
+
             try
             {
                 var message = dryRun ? Describe(node, effects) : await ExecuteAsync(node, effects, ct);
                 steps.Add(new(node.Id, dryRun ? "would-run" : "ran", message));
-                if (node.Type != AutomationNodeTypes.ActionDelay)
+                if (!IsWaitStep(node.Type))
                 {
                     done.Add(message);
                 }
@@ -172,6 +200,39 @@ public static class AutomationGraphRunner
             }
 
             await FollowAsync(node, AutomationNodeTypes.PortOut);
+        }
+
+        // Wait for an event: yes when one came, no when the time ran out. A dry run does not wait; it shows both.
+        async Task WaitForEventAsync(AutomationNode node)
+        {
+            var names = node.Get("event");
+            var seconds = WaitEventSeconds(node);
+            var filter = node.Get("filter");
+            var what = $"{names}{(filter.Length > 0 ? $" ({filter})" : string.Empty)}";
+            if (dryRun)
+            {
+                steps.Add(new(node.Id, "would-run", $"Would wait up to {seconds} s for {what}; a dry run shows both branches"));
+                await FollowAsync(node, AutomationNodeTypes.PortYes);
+                await FollowAsync(node, AutomationNodeTypes.PortNo);
+                return;
+            }
+
+            RoomEvent? hit;
+            try
+            {
+                hit = await effects.WaitForEventAsync(names, AutomationTriggers.ParseFilter(filter), TimeSpan.FromSeconds(seconds), ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                success = false;
+                steps.Add(new(node.Id, "failed", ex.Message));
+                return;
+            }
+
+            steps.Add(hit is null
+                ? new(node.Id, "no", $"No {what} within {seconds} s.")
+                : new(node.Id, "yes", $"{hit.Event} from {hit.Device} came."));
+            await FollowAsync(node, hit is null ? AutomationNodeTypes.PortNo : AutomationNodeTypes.PortYes);
         }
 
         await FollowAsync(trigger, AutomationNodeTypes.PortOut);
@@ -544,10 +605,13 @@ public static class AutomationGraphRunner
                 return known;
             }
 
-            var own = node.Type == AutomationNodeTypes.ActionDelay &&
-                      int.TryParse(node.Get("seconds"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var s)
-                ? Math.Clamp(s, 1, 600)
-                : 0;
+            var own = node.Type switch
+            {
+                AutomationNodeTypes.ActionDelay or AutomationNodeTypes.ActionVolumeFade
+                    when int.TryParse(node.Get("seconds"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var s) => Math.Clamp(s, 1, 600),
+                AutomationNodeTypes.ActionWaitEvent => WaitEventSeconds(node),
+                _ => 0,
+            };
             var next = graph.Edges
                 .Where(e => e.From == id)
                 .GroupBy(static e => e.Port)
@@ -559,6 +623,48 @@ public static class AutomationGraphRunner
 
         return From(startId, 0);
     }
+
+    /// <summary>Steps that only wait (Wait, Wait for an event): they do not act on the room and are not "done" in a summary.</summary>
+    public static bool IsWaitStep(string? type) => type is AutomationNodeTypes.ActionDelay or AutomationNodeTypes.ActionWaitEvent;
+
+    /// <summary>How long Wait for an event waits at most, 1–3600 s.</summary>
+    internal static int WaitEventSeconds(AutomationNode node) =>
+        Math.Clamp(int.TryParse(node.Get("seconds"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var s) ? s : 60, 1, 3600);
+
+    /// <summary>A plugin action node's parameters (the "p:" config keys that have a value), as a run passes them.</summary>
+    public static IReadOnlyDictionary<string, string> PluginParameters(AutomationNode node) =>
+        node.Config
+            .Where(static kv => kv.Key.StartsWith(AutomationNodeTypes.ParameterPrefix, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(kv.Value))
+            .ToDictionary(static kv => kv.Key[AutomationNodeTypes.ParameterPrefix.Length..], static kv => kv.Value.Trim(), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A dry run of a plugin action: what it would run, or a failure when the plugin says the parameters are wrong
+    /// (a misspelt device shows here, not only in a real run).
+    /// </summary>
+    private static string DescribePlugin(AutomationNode node, IAutomationEffects effects)
+    {
+        var label = effects.DescribePluginAction(node.Get("pluginId"), node.Get("actionId"));
+        var problems = effects.CheckPluginAction(node.Get("pluginId"), node.Get("actionId"), PluginParameters(node));
+        return problems is { Count: > 0 } ? throw new InvalidOperationException($"{label}: {string.Join(" ", problems)}") : label;
+    }
+
+    /// <summary>A dry run of a fade: from where to where, with the safe-volume cap.</summary>
+    private static string DescribeFade(AutomationNode node, IAutomationEffects effects)
+    {
+        var (target, note) = FadeTarget(node, effects.GetSafeVolume());
+        var from = effects.GetReceiverFacts().Volume is { } volume ? $" from {volume:0.#}" : string.Empty;
+        return $"Fade the volume{from} to {target}{note} over {FadeSeconds(node)} s";
+    }
+
+    /// <summary>The fade's level, capped at the safe volume, and a note when it was capped.</summary>
+    internal static (int Target, string Note) FadeTarget(AutomationNode node, int safe)
+    {
+        var requested = Math.Clamp(int.TryParse(node.Get("to"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var to) ? to : 0, 0, 98);
+        return requested > safe ? (safe, $" (capped from {requested} at the safe volume)") : (requested, string.Empty);
+    }
+
+    internal static int FadeSeconds(AutomationNode node) =>
+        Math.Clamp(int.TryParse(node.Get("seconds"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var s) ? s : 1, 1, 600);
 
     /// <summary>The words for a source kind: "TV channel", "cast app".</summary>
     internal static string KindLabel(string kind) => kind switch
@@ -610,7 +716,9 @@ public static class AutomationGraphRunner
         node.Type switch
         {
             AutomationNodeTypes.ActionScene => $"Scene '{effects.DescribeScene(node.Get("sceneId"))}'",
-            AutomationNodeTypes.ActionPlugin => effects.DescribePluginAction(node.Get("pluginId"), node.Get("actionId")),
+            AutomationNodeTypes.ActionPlugin => DescribePlugin(node, effects),
+            AutomationNodeTypes.ActionVolumeFade => DescribeFade(node, effects),
+            AutomationNodeTypes.ActionUndo => effects.DescribeUndo(),
             AutomationNodeTypes.ActionReceiver => DescribeReceiverCommand(node.Get("command"), node.Get("value")),
             AutomationNodeTypes.ActionDelay => $"Wait {node.Get("seconds")} s",
             AutomationNodeTypes.ActionLearnedVolume => DescribeLearnedVolume(node, effects),
@@ -649,9 +757,7 @@ public static class AutomationGraphRunner
 
             case AutomationNodeTypes.ActionPlugin:
             {
-                var parameters = node.Config
-                    .Where(static kv => kv.Key.StartsWith(AutomationNodeTypes.ParameterPrefix, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(kv.Value))
-                    .ToDictionary(static kv => kv.Key[AutomationNodeTypes.ParameterPrefix.Length..], static kv => kv.Value.Trim(), StringComparer.OrdinalIgnoreCase);
+                var parameters = PluginParameters(node);
                 var (ok, message) = await effects.RunPluginActionAsync(node.Get("pluginId"), node.Get("actionId"), parameters.Count > 0 ? parameters : null, ct);
                 var label = effects.DescribePluginAction(node.Get("pluginId"), node.Get("actionId"));
                 return ok ? label : throw new InvalidOperationException($"{label}: {message}");
@@ -662,6 +768,17 @@ public static class AutomationGraphRunner
 
             case AutomationNodeTypes.ActionLearnedVolume:
                 return await effects.SetLearnedVolumeAsync(PinOf(node), ct);
+
+            case AutomationNodeTypes.ActionVolumeFade:
+            {
+                // The cap is the effects' job too (as for every receiver volume); asking for the capped level here
+                // keeps the log honest.
+                var (target, _) = FadeTarget(node, effects.GetSafeVolume());
+                return await effects.FadeVolumeAsync(target, TimeSpan.FromSeconds(FadeSeconds(node)), ct);
+            }
+
+            case AutomationNodeTypes.ActionUndo:
+                return await effects.UndoLastChangeAsync(ct);
 
             case AutomationNodeTypes.ActionDelay:
             {

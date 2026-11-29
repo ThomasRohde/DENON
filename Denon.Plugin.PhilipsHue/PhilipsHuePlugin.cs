@@ -6,7 +6,7 @@ using Denon.Plugin.PhilipsHue.Views;
 
 namespace Denon.Plugin.PhilipsHue;
 
-public sealed class PhilipsHuePlugin : IDenonPlugin, IPluginViewProvider, IAudioReactivePlugin
+public sealed class PhilipsHuePlugin : IDenonPlugin, IPluginViewProvider, IAudioReactivePlugin, IPluginActionChecker
 {
     private static readonly (double X, double Y, string Hex)[] BeatPalette =
     [
@@ -1095,6 +1095,40 @@ public sealed class PhilipsHuePlugin : IDenonPlugin, IPluginViewProvider, IAudio
                 },
                 origin: "plugin");
         }
+    }
+
+    /// <summary>Automation dry runs: a room the bridge does not have. Says nothing before the first bridge read.</summary>
+    public IReadOnlyList<string> CheckActionParameters(string actionId, IReadOnlyDictionary<string, string> parameters) =>
+        CheckRoomParameters(parameters, _cachedRooms);
+
+    /// <summary>
+    /// <c>roomId</c> must be a room id on the bridge (or 0 for all); <c>room</c> a room name or id, or "all". Without
+    /// this, an unknown <c>room</c> quietly falls back to the target room.
+    /// </summary>
+    internal static IReadOnlyList<string> CheckRoomParameters(IReadOnlyDictionary<string, string> parameters, IReadOnlyList<HueRoomGroup> rooms)
+    {
+        if (rooms.Count == 0)
+        {
+            return [];
+        }
+
+        var problems = new List<string>();
+        var known = string.Join(", ", rooms.Take(8).Select(static r => $"{r.Name} ({r.Id})")) + (rooms.Count > 8 ? ", …" : string.Empty);
+        if (Value("roomId") is { } id && id != "0" && !rooms.Any(r => r.Id.Equals(id, StringComparison.OrdinalIgnoreCase)))
+        {
+            problems.Add($"No Hue room with the id '{id}'. Rooms: {known}.");
+        }
+
+        if (Value("room") is { } room && !room.Equals("all", StringComparison.OrdinalIgnoreCase) && room != "0" &&
+            !rooms.Any(r => r.Id.Equals(room, StringComparison.OrdinalIgnoreCase) || r.Name.Equals(room, StringComparison.OrdinalIgnoreCase)))
+        {
+            problems.Add($"No Hue room '{room}'. Rooms: {known}, or all.");
+        }
+
+        return problems;
+
+        string? Value(string key) =>
+            parameters.FirstOrDefault(p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Value?.Trim() is { Length: > 0 } v ? v : null;
     }
 
     private string ResolveRequestedGroupId(IReadOnlyDictionary<string, string>? parameters, string fallbackGroupId)

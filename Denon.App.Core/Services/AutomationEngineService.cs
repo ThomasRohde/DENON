@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Threading.Channels;
+using Denon.App.Core.Mcp;
 using Denon.App.Core.Models;
 using Denon.App.Core.Plugins;
 using Denon.App.PluginSdk;
@@ -81,6 +82,7 @@ public sealed class AutomationEngineService : BackgroundService
     private DateTimeOffset _eventTriggersPausedUntil = DateTimeOffset.MinValue;
     private CancellationToken _stopping = CancellationToken.None;
     private readonly VolumeMemoryService? _volumeMemory;
+    private readonly RoomIntelligenceService? _intelligence;
 
     public AutomationEngineService(
         AppSettingsStore settingsStore,
@@ -90,9 +92,11 @@ public sealed class AutomationEngineService : BackgroundService
         EventTelemetryLog telemetry,
         RoomEventBus eventBus,
         AppLogStore logStore,
-        VolumeMemoryService? volumeMemory = null)
+        VolumeMemoryService? volumeMemory = null,
+        RoomIntelligenceService? intelligence = null)
     {
         _volumeMemory = volumeMemory;
+        _intelligence = intelligence;
         _settingsStore = settingsStore;
         _receiverController = receiverController;
         _stateStore = stateStore;
@@ -614,7 +618,7 @@ public sealed class AutomationEngineService : BackgroundService
         run.Steps.Any(step => step.Outcome is "ran" or "failed" &&
                               graph.FindNode(step.NodeId) is { } node &&
                               AutomationNodeTypes.Find(node.Type)?.Group == AutomationNodeTypes.GroupAction &&
-                              node.Type != AutomationNodeTypes.ActionDelay);
+                              !AutomationGraphRunner.IsWaitStep(node.Type));
 
     /// <summary>
     /// Says in the activity log that the cooldown blocked a trigger, so a webhook or event that seems to do nothing
@@ -718,7 +722,9 @@ public sealed class AutomationEngineService : BackgroundService
         CooldownMark? mark = null,
         LoopTicket? ticket = null)
     {
-        var effects = dryRun ? EffectsOverride ?? _effects : new OriginStampingEffects(EffectsOverride ?? _effects, _telemetry, PluginDomains);
+        var effects = dryRun
+            ? EffectsOverride ?? _effects
+            : new OriginStampingEffects(EffectsOverride ?? _effects, _telemetry, PluginDomains, () => _intelligence?.CaptureSnapshot($"Automation: {graph.Name}"));
 
         AutomationRun run;
         try
@@ -833,11 +839,26 @@ public sealed class AutomationEngineService : BackgroundService
             : [domain];
     }
 
+    /// <summary>
+    /// Also saves one undo point per run, right before its first receiver change (a scene, a receiver command, a
+    /// learned volume or a fade), so Undo (the app, MCP, or an Undo node later in the run) can put the receiver back.
+    /// </summary>
     private sealed class OriginStampingEffects(
         IAutomationEffects inner,
         EventTelemetryLog telemetry,
-        Func<string, IReadOnlyList<string>> pluginDomains) : IAutomationEffects
+        Func<string, IReadOnlyList<string>> pluginDomains,
+        Action captureUndoPoint) : IAutomationEffects
     {
+        private int _undoPointSaved;
+
+        private void SaveUndoPointOnce()
+        {
+            if (Interlocked.Exchange(ref _undoPointSaved, 1) == 0)
+            {
+                captureUndoPoint();
+            }
+        }
+
         public ReceiverFacts GetReceiverFacts() => inner.GetReceiverFacts();
 
         public IReadOnlyList<RoomEvent> GetRecentEvents() => inner.GetRecentEvents();
@@ -848,6 +869,7 @@ public sealed class AutomationEngineService : BackgroundService
 
         public Task RunSceneAsync(string sceneId, CancellationToken ct)
         {
+            SaveUndoPointOnce();
             Stamp(EventTelemetryLog.StreamAvr, EventTelemetryLog.StreamTv, EventTelemetryLog.StreamLighting);
             return inner.RunSceneAsync(sceneId, ct);
         }
@@ -861,6 +883,7 @@ public sealed class AutomationEngineService : BackgroundService
 
         public Task<string> RunReceiverCommandAsync(string command, string value, CancellationToken ct)
         {
+            SaveUndoPointOnce();
             Stamp(EventTelemetryLog.StreamAvr);
             return inner.RunReceiverCommandAsync(command, value, ct);
         }
@@ -869,9 +892,31 @@ public sealed class AutomationEngineService : BackgroundService
 
         public Task<string> SetLearnedVolumeAsync(int? pinTo, CancellationToken ct)
         {
+            SaveUndoPointOnce();
             Stamp(EventTelemetryLog.StreamAvr);
             return inner.SetLearnedVolumeAsync(pinTo, ct);
         }
+
+        public Task<string> FadeVolumeAsync(int target, TimeSpan duration, CancellationToken ct)
+        {
+            SaveUndoPointOnce();
+            Stamp(EventTelemetryLog.StreamAvr);
+            return inner.FadeVolumeAsync(target, duration, ct);
+        }
+
+        public Task<string> UndoLastChangeAsync(CancellationToken ct)
+        {
+            Stamp(EventTelemetryLog.StreamAvr);
+            return inner.UndoLastChangeAsync(ct);
+        }
+
+        public Task<RoomEvent?> WaitForEventAsync(string names, IReadOnlyList<AutomationTriggers.FilterTerm> terms, TimeSpan timeout, CancellationToken ct) =>
+            inner.WaitForEventAsync(names, terms, timeout, ct);
+
+        public string DescribeUndo() => inner.DescribeUndo();
+
+        public IReadOnlyList<string>? CheckPluginAction(string pluginId, string actionId, IReadOnlyDictionary<string, string> parameters) =>
+            inner.CheckPluginAction(pluginId, actionId, parameters);
 
         public ListeningSource? GetCurrentSource() => inner.GetCurrentSource();
 
@@ -1108,6 +1153,83 @@ public sealed class AutomationEngineService : BackgroundService
             engine._volumeMemory?.Store.Find(key) is { } learned ? (learned.Level, learned.Pinned) : null;
 
         public int GetSafeVolume() => Math.Clamp(engine._settingsStore.Current.Mcp.MaxSafeVolume, 15, 98);
+
+        /// <summary>The shortest time between two fade steps.</summary>
+        private static readonly TimeSpan MinFadeStep = TimeSpan.FromMilliseconds(500);
+
+        public async Task<string> FadeVolumeAsync(int target, TimeSpan duration, CancellationToken ct)
+        {
+            var ceiling = GetSafeVolume();
+            var level = Math.Clamp(target, 0, ceiling);
+            var note = level < target ? $" (capped from {target} at the safe volume {ceiling})" : string.Empty;
+            if (GetReceiverFacts() is not { IsOn: true, Volume: { } from })
+            {
+                throw new InvalidOperationException("The receiver is not on, so there is no volume to fade.");
+            }
+
+            var start = (int)Math.Round(from);
+            var delta = level - start;
+            if (delta == 0)
+            {
+                return $"Volume already {level}{note}";
+            }
+
+            // One whole step at a time when there is time for it; bigger steps on a short fade. The steps update the
+            // known status without a full read, so a turn of the knob in between shows as a jump.
+            var steps = Math.Max(1, Math.Min(Math.Abs(delta), (int)(duration / MinFadeStep)));
+            var interval = duration / steps;
+            var last = (double)start;
+            for (var i = 1; i <= steps; i++)
+            {
+                await Task.Delay(interval, ct);
+                if (engine._stateStore.Snapshot.Status?.VolumeExact is { } now && now > 0.01 && Math.Abs(now - last) > 1.5)
+                {
+                    return $"Fade stopped at {now:0.#}: the volume was turned by hand";
+                }
+
+                var stepLevel = start + (int)Math.Round(delta * (double)i / steps);
+                var lastStep = i == steps;
+                await engine._receiverController.SetVolumeAsync(stepLevel, ct, logSuccess: lastStep, refreshStatus: lastStep);
+                last = stepLevel;
+            }
+
+            return $"Volume faded from {start} to {level}{note} in {duration.TotalSeconds:0} s";
+        }
+
+        public async Task<RoomEvent?> WaitForEventAsync(string names, IReadOnlyList<AutomationTriggers.FilterTerm> terms, TimeSpan timeout, CancellationToken ct)
+        {
+            var hit = new TaskCompletionSource<RoomEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var subscription = engine._eventBus.Subscribe(e =>
+            {
+                if (AutomationTriggers.EventNameMatches(e.Event, names) && AutomationTriggers.FilterMatches(e, terms))
+                {
+                    hit.TrySetResult(e);
+                }
+            });
+            try
+            {
+                return await hit.Task.WaitAsync(timeout, ct);
+            }
+            catch (TimeoutException)
+            {
+                return null;
+            }
+        }
+
+        public async Task<string> UndoLastChangeAsync(CancellationToken ct)
+        {
+            var intelligence = engine._intelligence ?? throw new InvalidOperationException("Undo is not available.");
+            var (ok, message) = await intelligence.RestoreLastSnapshotAsync(GetSafeVolume(), ct);
+            return ok ? message : throw new InvalidOperationException(message);
+        }
+
+        public string DescribeUndo() =>
+            engine._intelligence?.LastSnapshot is { } snapshot
+                ? $"Undo: back to before '{snapshot.Reason}' ({(snapshot.IsPoweredOn ? "on" : "standby")}, volume {Math.Min(snapshot.Volume, GetSafeVolume())}, input {snapshot.InputSource})"
+                : "Undo (nothing to undo now)";
+
+        public IReadOnlyList<string>? CheckPluginAction(string pluginId, string actionId, IReadOnlyDictionary<string, string> parameters) =>
+            engine._pluginHost.CheckActionParameters(pluginId, actionId, parameters);
 
         private ScenePreset? FindScene(string sceneId) =>
             engine._settingsStore.Current.Receiver.Scenes.FirstOrDefault(s => string.Equals(s.Id, sceneId, StringComparison.OrdinalIgnoreCase));

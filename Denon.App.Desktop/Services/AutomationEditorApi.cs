@@ -165,7 +165,7 @@ public sealed class AutomationEditorApi
         }
 
         graph.Id = id;
-        var problems = AutomationGraphValidator.Validate(graph, AutomationValidationContext.For(_settingsStore.Current));
+        var problems = AutomationGraphValidator.Validate(graph, AutomationValidationContext.For(_settingsStore.Current, _pluginHost));
         if (problems.Count > 0)
         {
             return (400, new { error = "The automation was not saved.", problems });
@@ -234,7 +234,7 @@ public sealed class AutomationEditorApi
         }
 
         graph.Id = id;
-        var problems = AutomationGraphValidator.Validate(graph, AutomationValidationContext.For(_settingsStore.Current));
+        var problems = AutomationGraphValidator.Validate(graph, AutomationValidationContext.For(_settingsStore.Current, _pluginHost));
         if (problems.Count > 0)
         {
             return (400, new { error = "Fix the automation before you run it.", problems });
