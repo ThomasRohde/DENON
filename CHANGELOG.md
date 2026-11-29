@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.52] - 2026-11-29
+
 ### Fixed
 - **TV Power On wakes a TV in "Active Standby"** (Smart TV 2.4.2): with Quick Start+ ("Always Ready") an LG TV keeps
   its network link in standby and still answers, so Power On said "The TV is already on" and did nothing. On now means
