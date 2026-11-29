@@ -90,7 +90,8 @@ Screenshot mode: `--capture-screenshots <dir>` with `--theme <id>`, `--skin <id>
 (every page and plugin page, plus `15-insights.png` with made-up events and `16-appearance.png` with the Hi-Fi skin).
 A start in a theme or skin and a live switch to it give the same pixels; only the clock and the animated
 "now playing" bars differ. `--fit` sizes the window as a first start does (and writes `fit.txt`), and
-`--capture-splash` adds the splash screen as `00-splash.png`.
+`--capture-splash` adds the splash screen as `00-splash.png`, and `--capture-dialog` the app's own dialog (`AppDialog`,
+used for every question and notice in place of the Windows message box) as `00-dialog.png`.
 
 The website and README pictures come from screenshot mode, never from your own app (it uses an empty temporary data
 folder, a demo receiver and the built-in plugins in demo mode):

@@ -461,8 +461,7 @@ public sealed partial class MainViewModel
     /// or a headless run can replace it.
     /// </summary>
     public Func<string, bool> ConfirmRunAutomationNow { get; set; } = static message =>
-        System.Windows.MessageBox.Show(message, "Run automation now", System.Windows.MessageBoxButton.OKCancel, System.Windows.MessageBoxImage.Question) ==
-        System.Windows.MessageBoxResult.OK;
+        AppDialog.Confirm(null, "Run automation now", message, "Run now");
 
     private async Task RunAutomationNowAsync(object? parameter)
     {

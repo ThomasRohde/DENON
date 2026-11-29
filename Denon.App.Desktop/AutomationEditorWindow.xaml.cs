@@ -112,17 +112,17 @@ public partial class AutomationEditorWindow : Window
                 return;
             }
 
-            var answer = MessageBox.Show(
+            var answer = AppDialog.Show(
                 this,
-                "This automation has changes that are not saved.\n\nYes: save, then close.\nNo: close without saving.\nCancel: keep editing.",
                 "Save the automation?",
-                MessageBoxButton.YesNoCancel,
-                MessageBoxImage.Question,
-                MessageBoxResult.Cancel);
+                "This automation has changes that are not saved.",
+                ["Save and close", "Close without saving", "Keep editing"],
+                defaultIndex: 0,
+                cancelIndex: 2);
 
             switch (answer)
             {
-                case MessageBoxResult.Yes:
+                case 0:
                     // The page saves and answers with a "saved" web message (OnWebMessageReceived closes on success).
                     try
                     {
@@ -131,12 +131,11 @@ public partial class AutomationEditorWindow : Window
                     catch (Exception ex)
                     {
                         // Keep the window open: the changes are still in the page.
-                        MessageBox.Show(this, $"The automation could not be saved: {ex.Message}", "Not saved",
-                            MessageBoxButton.OK, MessageBoxImage.Warning);
+                        AppDialog.Notice(this, "Not saved", $"The automation could not be saved: {ex.Message}", AppDialogTone.Warning);
                     }
 
                     break;
-                case MessageBoxResult.No:
+                case 1:
                     CloseConfirmed();
                     break;
             }
@@ -165,8 +164,7 @@ public partial class AutomationEditorWindow : Window
             }
             else
             {
-                MessageBox.Show(this, "The automation was not saved. The editor shows what to fix.", "Not saved",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Notice(this, "Not saved", "The automation was not saved. The editor shows what to fix.", AppDialogTone.Warning);
             }
         }
         catch (System.Text.Json.JsonException)

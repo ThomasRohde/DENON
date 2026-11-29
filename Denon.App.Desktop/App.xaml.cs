@@ -354,6 +354,12 @@ public partial class App : System.Windows.Application
                     await CaptureSplashAsync(captureDir!);
                 }
 
+                // --capture-dialog: the app's own dialog as 00-dialog.png.
+                if (e.Args.Contains("--capture-dialog", StringComparer.OrdinalIgnoreCase))
+                {
+                    await CaptureDialogAsync(captureDir!);
+                }
+
                 await ExitApplicationAsync();
                 return;
             }
@@ -571,6 +577,32 @@ public partial class App : System.Windows.Application
         }
 
         splash.Close();
+    }
+
+    /// <summary>--capture-dialog: the app's own dialog (AppDialog) with a sample question, as 00-dialog.png.</summary>
+    private static async Task CaptureDialogAsync(string outputDir)
+    {
+        var dialog = AppDialog.Preview(
+            "Apply recommended settings",
+            "Change 1 setting on the receiver?\n\n  Reference Level Offset: 0 dB (film reference)  →  10 dB\n\n" +
+            "The old values are saved first, and Undo puts them back.",
+            ["Apply", "Cancel"]);
+        dialog.ShowActivated = false;
+        dialog.Show();
+        await Task.Delay(400);
+        dialog.UpdateLayout();
+        var width = Math.Max(1, (int)Math.Round(dialog.ActualWidth));
+        var height = Math.Max(1, (int)Math.Round(dialog.ActualHeight));
+        var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        rtb.Render(dialog);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+        await using (var file = System.IO.File.Create(System.IO.Path.Combine(outputDir, "00-dialog.png")))
+        {
+            encoder.Save(file);
+        }
+
+        dialog.Close();
     }
 
     /// <summary>The value after a command-line option (<c>--theme light</c>), or null.</summary>
