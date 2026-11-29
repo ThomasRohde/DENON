@@ -4,7 +4,9 @@ Released separately from Denon Desktop with tags `chromecast-vX.Y.Z`.
 
 ## [Unreleased]
 
-Needs the next Denon Desktop release (Plugin SDK 2.4). An older Denon Desktop does not load it and says why.
+## [0.10.0] - 2026-11-29
+
+Needs Denon Desktop **2.10.43** or later (Plugin SDK 2.5). An older Denon Desktop does not load it and says why.
 
 ### Changed
 - **Sessions survive a crash.** The plugin saves its open watch sessions and app-run summaries (`cast.app_ended`) to `open-sessions.json` in its data folder every

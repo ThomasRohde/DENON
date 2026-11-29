@@ -53,12 +53,12 @@ Each one needs the real devices, and most change them or play media, so they wai
       discovery pass and check the pair keeps its name and link.
 - [ ] HomePod: a full listening session in Insights (play for more than 15 s), Apple Music started on the HomePod
       itself, and Play/Pause/Next.
-- [ ] HomePod stereo pair, leader move (after the next HomePod plugin release): make the other HomePod the leader
+- [ ] HomePod stereo pair, leader move (HomePod plugin 0.6.0): make the other HomePod the leader
       (restart the leading HomePod, or play to the pair from another device), and check the log says "a stereo
       pair's leader moved (mDNS announcement); discovering now" within a minute and the card stays linked. If the
       log instead says "not listening to mDNS announcements", note the reason. The installed app has an inbound
       UDP firewall rule; a fresh install without it would hear no announcements.
-- [ ] Plugin sessions after a crash (after the next plugin releases): while an Apple TV, Chromecast or HomePod
+- [ ] Plugin sessions after a crash (Apple TV 0.9.0, HomePod 0.6.0, Chromecast 0.10.0): while an Apple TV, Chromecast or HomePod
       session runs (more than 15 s), end Denon Desktop in Task Manager, start it again, and check the log line "Did
       not stop cleanly last time … Closed n open session(s)" and the `session.ended` with `reason: "app_crashed"`
       (Insights or the `media` event log) at the time of the kill (within a minute).
