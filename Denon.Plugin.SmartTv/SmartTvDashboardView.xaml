@@ -65,9 +65,9 @@
         <Style x:Key="ActiveArcBtn" TargetType="Button" BasedOn="{StaticResource TvChipBtn}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsAudioArcActive}" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrightBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource AccentCyanTextBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -75,9 +75,9 @@
         <Style x:Key="ActiveSpeakersBtn" TargetType="Button" BasedOn="{StaticResource TvChipBtn}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsAudioSpeakersActive}" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrightBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource AccentCyanTextBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -85,9 +85,9 @@
         <Style x:Key="ActiveOpticalBtn" TargetType="Button" BasedOn="{StaticResource TvChipBtn}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsAudioOpticalActive}" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrightBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource AccentCyanTextBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -95,9 +95,9 @@
         <Style x:Key="ActiveBluetoothBtn" TargetType="Button" BasedOn="{StaticResource TvChipBtn}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsAudioBluetoothActive}" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrightBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource AccentCyanTextBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -125,12 +125,12 @@
                                 <Setter TargetName="TabBd" Property="Background" Value="{DynamicResource ControlHoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="TabBd" Property="BorderBrush" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                <Setter TargetName="TabBd" Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="TabBd" Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                                <Setter TargetName="TabBd" Property="BorderBrush" Value="{DynamicResource AccentCyanBrightBrush}" />
-                                <Setter Property="Foreground" Value="{DynamicResource AccentCyanTextBrush}" />
+                                <Setter TargetName="TabBd" Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                <Setter TargetName="TabBd" Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -221,7 +221,7 @@
                         </Border>
                     </Grid>
 
-                    <TextBlock skin:LiveRegion.Polite="True" Text="{Binding StatusMessage}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentCyanBrightBrush}" TextWrapping="Wrap">
+                    <TextBlock skin:LiveRegion.Polite="True" Text="{Binding StatusMessage}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource InfoBrush}" TextWrapping="Wrap">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Style.Triggers>
@@ -335,14 +335,14 @@
                                                 </Border>
                                                 <ControlTemplate.Triggers>
                                                     <DataTrigger Binding="{Binding IsConnected}" Value="True">
-                                                        <Setter TargetName="SigDot" Property="Fill" Value="{DynamicResource AccentEmeraldBrush}" />
+                                                        <Setter TargetName="SigDot" Property="Fill" Value="{DynamicResource SuccessBrush}" />
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                        <Setter TargetName="InBd" Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                                                        <Setter TargetName="InBd" Property="BorderBrush" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                                        <Setter TargetName="InBd" Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                                        <Setter TargetName="InBd" Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
                                                     </DataTrigger>
                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="InBd" Property="BorderBrush" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                                        <Setter TargetName="InBd" Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
                                                     </Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
@@ -369,7 +369,7 @@
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="TV SCREEN" FontSize="{DynamicResource FontSize03}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" />
                             <Border Background="{DynamicResource Ink05Brush}" BorderBrush="{DynamicResource Ink12Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,1.5}" Margin="{skin:Space 8,0,0,0}" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding PreviewStatusText}" FontSize="{DynamicResource FontSize02}" Foreground="{DynamicResource AccentCyanBrightBrush}" />
+                                <TextBlock Text="{Binding PreviewStatusText}" FontSize="{DynamicResource FontSize02}" Foreground="{DynamicResource InfoBrush}" />
                             </Border>
                         </StackPanel>
                         <WrapPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -418,9 +418,9 @@
                                             <Ellipse x:Name="ClickMarker"
                                                      Width="{skin:Size 18}"
                                                      Height="{skin:Size 18}"
-                                                     Stroke="{DynamicResource AccentCyanBrightBrush}"
+                                                     Stroke="{DynamicResource AccentBrightBrush}"
                                                      StrokeThickness="2"
-                                                     Fill="{DynamicResource AccentCyanGlowBrush}"
+                                                     Fill="{DynamicResource AccentGlowBrush}"
                                                      Visibility="Collapsed" />
                                         </Canvas>
 
@@ -556,7 +556,7 @@
                                                 <TextBlock Text="VIRTUAL TRACKPAD"
                                                            FontSize="{DynamicResource FontSize04}"
                                                            FontWeight="Bold"
-                                                           Foreground="{DynamicResource AccentCyanBrightBrush}"
+                                                           Foreground="{DynamicResource AccentBrightBrush}"
                                                            HorizontalAlignment="Center"
                                                            Margin="{skin:Space 0,0,0,6}" />
                                                 <TextBlock x:Name="TrackpadHintText"
@@ -677,7 +677,7 @@
                                                                 <TextBlock Text="{Binding BadgeText}"
                                                                            FontSize="{DynamicResource FontSize02}"
                                                                            FontWeight="Bold"
-                                                                           Foreground="{DynamicResource AccentCyanBrightBrush}"
+                                                                           Foreground="{DynamicResource AccentBrightBrush}"
                                                                            HorizontalAlignment="Center"
                                                                            VerticalAlignment="Center" />
                                                             </Border>
@@ -692,13 +692,13 @@
                                                     </Border>
                                                     <ControlTemplate.Triggers>
                                                         <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                            <Setter TargetName="AppBd" Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                                                            <Setter TargetName="AppBd" Property="BorderBrush" Value="{DynamicResource AccentCyanBrightBrush}" />
-                                                            <Setter TargetName="AppBadge" Property="Background" Value="{DynamicResource AccentSkyDeepBrush}" />
+                                                            <Setter TargetName="AppBd" Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                                            <Setter TargetName="AppBd" Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
+                                                            <Setter TargetName="AppBadge" Property="Background" Value="{DynamicResource AccentDeepBrush}" />
                                                         </DataTrigger>
                                                         <Trigger Property="IsMouseOver" Value="True">
                                                             <Setter TargetName="AppBd" Property="Background" Value="{DynamicResource ControlHoverBrush}" />
-                                                            <Setter TargetName="AppBd" Property="BorderBrush" Value="{DynamicResource AccentCyanBrightBrush}" />
+                                                            <Setter TargetName="AppBd" Property="BorderBrush" Value="{DynamicResource AccentBrightBrush}" />
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>

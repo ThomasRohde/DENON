@@ -429,7 +429,7 @@ public sealed class HueDashboardViewModel : HueObservableObject
     private bool _isPaired;
     private bool _isPairing;
     private string _connectionBadgeText = "NOT CONNECTED";
-    private string _connectionBadgeTone = "AccentAmber"; // a token: a theme switch rebuilds the brush
+    private string _connectionBadgeTone = HostBrushes.Warning; // a token: a theme switch rebuilds the brush
     private string _statusMessage = "Discover your Philips Hue Bridge on LAN, enter its IP, or try Demo Mode.";
     private string _pairingHintText = string.Empty;
     private bool _isBusy;
@@ -1631,17 +1631,17 @@ public sealed class HueDashboardViewModel : HueObservableObject
         if (IsDemoMode)
         {
             ConnectionBadgeText = "DEMO SIMULATOR";
-            ConnectionBadgeTone = "AccentCyanBright";
+            ConnectionBadgeTone = HostBrushes.Info;
         }
         else if (IsPaired)
         {
             ConnectionBadgeText = $"CONNECTED • {BridgeIpInput}";
-            ConnectionBadgeTone = "AccentEmerald";
+            ConnectionBadgeTone = HostBrushes.Success;
         }
         else
         {
             ConnectionBadgeText = "SETUP REQUIRED";
-            ConnectionBadgeTone = "AccentAmber";
+            ConnectionBadgeTone = HostBrushes.Warning;
         }
     }
 

@@ -178,6 +178,8 @@ public static class HostBrushes
 
     public const string InfoBg = "InfoBg";
 
+    public const string InfoBgStrong = "InfoBgStrong";
+
     public const string InfoBorder = "InfoBorder";
 
     public const string InfoText = "InfoText";
@@ -236,6 +238,8 @@ public static class HostBrushes
 
     public const string SuccessBgDeep = "SuccessBgDeep";
 
+    public const string SuccessBgStrong = "SuccessBgStrong";
+
     public const string SuccessBorder = "SuccessBorder";
 
     public const string SuccessBright = "SuccessBright";
@@ -271,6 +275,8 @@ public static class HostBrushes
     public const string WarningBorder = "WarningBorder";
 
     public const string WarningBright = "WarningBright";
+
+    public const string WarningDeep = "WarningDeep";
 
     public const string WarningText = "WarningText";
 }

@@ -123,7 +123,7 @@
                     </WrapPanel>
 
                     <Border Background="{DynamicResource SidebarBgBrush}" BorderBrush="{DynamicResource Ink11Brush}" BorderThickness="1" CornerRadius="{DynamicResource Radius03}" Padding="{skin:Space 10,7}" Margin="{skin:Space 0,0,0,8}">
-                        <TextBlock Text="{Binding TelemetryPreviewText}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource AccentCyanBrightBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding TelemetryPreviewText}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSize03}" Foreground="{DynamicResource InfoBrush}" TextWrapping="Wrap" />
                     </Border>
 
                     <TextBlock skin:LiveRegion.Polite="True" Text="{Binding StatusMessage}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentEmeraldBrush}" TextWrapping="Wrap" />
@@ -298,11 +298,11 @@
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <DataTrigger Binding="{Binding IsOn}" Value="True">
-                                                    <Setter TargetName="EntBd" Property="Background" Value="{DynamicResource AccentEmeraldSubtleBgDeepBrush}" />
-                                                    <Setter TargetName="EntBd" Property="BorderBrush" Value="{DynamicResource AccentEmeraldBrush}" />
-                                                    <Setter TargetName="StatePill" Property="Background" Value="{DynamicResource AccentEmeraldDeeperBrush}" />
-                                                    <Setter TargetName="StatePill" Property="BorderBrush" Value="{DynamicResource AccentEmeraldBrush}" />
-                                                    <Setter TargetName="StateTxt" Property="Foreground" Value="{DynamicResource AccentEmeraldTextBrush}" />
+                                                    <Setter TargetName="EntBd" Property="Background" Value="{DynamicResource SuccessBgDeepBrush}" />
+                                                    <Setter TargetName="EntBd" Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+                                                    <Setter TargetName="StatePill" Property="Background" Value="{DynamicResource SuccessBgStrongBrush}" />
+                                                    <Setter TargetName="StatePill" Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+                                                    <Setter TargetName="StateTxt" Property="Foreground" Value="{DynamicResource SuccessTextBrush}" />
                                                 </DataTrigger>
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="EntBd" Property="BorderBrush" Value="{DynamicResource AccentEmeraldBrush}" />
