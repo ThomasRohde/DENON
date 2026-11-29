@@ -778,14 +778,16 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
 
         // On and standby follow the power state (TvPowerTracker): with Quick Start+ the TV stays connected in
         // "Active Standby", and the remote's power button then changes only the power state.
-        var (powerChangedTo, wokeOnSameConnection) = _power.Step(prev, state);
+        var (powerChangedTo, wokeOnSameConnection) = _power.Step(prev, state, now);
 
         if (now < _baselineUntil)
         {
             return;
         }
 
-        if (powerChangedTo is true && _config.WakeDenonWithTvPowerOn)
+        // Only a real power-on: a reconnect after a short network drop (the TV stayed on) must not wake a Denon
+        // left in standby or change the TV's sound output.
+        if (powerChangedTo is true && _config.WakeDenonWithTvPowerOn && _power.WasPowerOn(now, PowerOnGap))
         {
             _ = WakeDenonForTvAsync();
         }
