@@ -258,7 +258,7 @@
                             <Button Content="Power Off" Command="{Binding RunActionCommand}" CommandParameter="tv.power_off" Style="{StaticResource TvDangerBtn}" Margin="{skin:Space 0,0,7,7}" />
                             <Button Content="Screen Off" Command="{Binding RunActionCommand}" CommandParameter="tv.screen_off" Style="{StaticResource TvOledBtn}" Margin="{skin:Space 0,0,7,7}" ToolTip="Blank the TV display while keeping eARC / music audio playing" />
                             <Button Content="Wake Screen" Command="{Binding RunActionCommand}" CommandParameter="tv.screen_on" Style="{StaticResource TvBtn}" Margin="{skin:Space 0,0,7,7}" />
-                            <Button Content="Live TV" Command="{Binding RunActionCommand}" CommandParameter="tv.livetv" Style="{StaticResource TvBtn}" Margin="{skin:Space 0,0,7,7}" />
+                            <Button Content="Live TV" Command="{Binding RunActionCommand}" CommandParameter="tv.watch_livetv" ToolTip="Turns the TV on if it is off, then Live TV" Style="{StaticResource TvBtn}" Margin="{skin:Space 0,0,7,7}" />
                             <Button Content="Close App" Command="{Binding RunActionCommand}" CommandParameter="tv.close_app" Style="{StaticResource TvBtn}" Margin="{skin:Space 0,0,7,7}" />
                         </WrapPanel>
 

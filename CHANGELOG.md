@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **Live TV after a wake, and the Live TV button on a TV that is off** (Smart TV 2.4.3). A Wake-on-LAN boot reports
+  "Suspend" for a few seconds, so "TV on → Live TV" (4 s after the wake) was refused as standby, and the TV stayed on
+  its last input. `tv.livetv` now waits up to 15 s for a TV that is still starting; it still never turns the TV on
+  (automations run it), and on a TV that is off it says "Press Power On or Watch Live TV" at once instead of a
+  connection error. New action **Watch Live TV** (`tv.watch_livetv`): Power On when needed, then Live TV; the Watch
+  tab's Live TV button uses it.
+- **One power-on per wake in the TV events**: a boot no longer reports on → standby → on through "Unknown" and
+  "Suspend", and the remote's wake does not add a second power-on app change after a reconnect already counted one
+  (`TvPowerTracker`).
+
 ## [2.10.52] - 2026-11-29
 
 ### Fixed
