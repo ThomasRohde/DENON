@@ -18,7 +18,8 @@
 
     <!--
         The app's own question and notice box (AppDialog.Show / Confirm / Notice), in place of the Windows message box:
-        theme brushes and skin tokens only, so it matches Dark, Light and every skin. Drag it by the card.
+        theme brushes and skin tokens only, so it matches Dark, Light and every skin. Drag it by the card. The window is
+        capped at the screen's work area (AppDialog.FitToScreen); a long message scrolls and the buttons stay visible.
     -->
     <Border x:Name="Card"
             Margin="{skin:Space 14}"
@@ -32,8 +33,14 @@
             <DropShadowEffect Color="Black" BlurRadius="24" ShadowDepth="6" Opacity="0.55" />
         </Border.Effect>
 
-        <StackPanel>
-            <DockPanel Margin="{skin:Space 0,0,0,12}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="{skin:Space 0,0,0,12}">
                 <Ellipse x:Name="ToneDot"
                          DockPanel.Dock="Left"
                          Width="{skin:Size 9}"
@@ -47,15 +54,22 @@
                            TextWrapping="Wrap" />
             </DockPanel>
 
-            <TextBlock x:Name="MessageText"
-                       FontSize="{DynamicResource FontSize07}"
-                       Foreground="{DynamicResource TextSecondaryBrush}"
-                       TextWrapping="Wrap" />
+            <ScrollViewer x:Name="MessageScroll"
+                          Grid.Row="1"
+                          Focusable="False"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <TextBlock x:Name="MessageText"
+                           FontSize="{DynamicResource FontSize07}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           TextWrapping="Wrap" />
+            </ScrollViewer>
 
             <StackPanel x:Name="ButtonRow"
+                        Grid.Row="2"
                         Margin="{skin:Space 0,20,0,0}"
                         Orientation="Horizontal"
                         HorizontalAlignment="Right" />
-        </StackPanel>
+        </Grid>
     </Border>
 </Window>

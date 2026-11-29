@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Shapes;
 using Denon.App.Desktop.Infrastructure.Theming;
 using Button = System.Windows.Controls.Button;
@@ -39,6 +41,7 @@ public partial class AppDialog : Window
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
         }
 
+        FitToScreen(owner);
         Title = title;
         TitleText.Text = title;
         MessageText.Text = message;
@@ -113,6 +116,22 @@ public partial class AppDialog : Window
     /// <summary>A notice with one OK button.</summary>
     public static void Notice(Window? owner, string title, string message, AppDialogTone tone = AppDialogTone.Info) =>
         Show(owner, title, message, ["OK"], defaultIndex: 0, cancelIndex: 0, tone);
+
+    /// <summary>
+    /// Caps the window at the work area of the owner's screen (the primary screen without an owner), so a long message
+    /// scrolls inside the card and the buttons stay on screen.
+    /// </summary>
+    private void FitToScreen(Window? owner)
+    {
+        var workHeight = SystemParameters.WorkArea.Height;
+        if (owner is not null && new WindowInteropHelper(owner).Handle is var handle && handle != IntPtr.Zero)
+        {
+            var pixels = System.Windows.Forms.Screen.FromHandle(handle).WorkingArea.Height;
+            workHeight = pixels / VisualTreeHelper.GetDpi(owner).DpiScaleY;
+        }
+
+        MaxHeight = Math.Max(200, workHeight - 24);
+    }
 
     private static Window? ActiveWindow()
     {
