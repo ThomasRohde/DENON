@@ -81,15 +81,18 @@ Each one needs the real devices, and most change them or play media, so they wai
       300–400 ms). It also times the lyrics and the video. If one value cannot fit all, add a separate meter trim.
 - [ ] Meters: the DENON badge during PC Cast (in sync with the speakers) and the MUTED badge; ROOM mode with a real
       microphone (the mic opens and closes as the hints say, the gate and AGC on real TV audio, Hue beats).
-- [ ] Accessibility: Tab through the main window in Dark and Light and check the focus ring; Narrator reads the
-      symbol buttons, the command palette and the unsaved-changes banner; YouTube duration badges read well in Light.
+- [ ] Accessibility: Narrator reads the symbol buttons, the command palette and the unsaved-changes banner; YouTube
+      duration badges read well in Light.
+- [ ] After the next release (focus and theme fixes): Tab to STANDBY (Dark) and to the Deck's Play/Pause (Light) and
+      see the ring; Tab through Quick Levels with no box around the row; switch Dark to Light with the Apple TV page
+      opened before (heading and "Automations enabled" readable); the Chromecast page in Large (addresses and status
+      grow); right-click a text box in Dark (dark menu; Cut and Copy grey without a selection; Paste works).
       Then Tab through Settings, Scenes, Stations, Cast and the three plugin pages: Narrator reads each field and
       symbol button by name and speaks the status lines when they change.
-- [ ] Look at the empty states (YouTube, Stations presets and Radio Explorer, the Cast jukebox) and a right-click
-      menu in a text box (Cut, Copy, Paste; disabled items grey) in Dark and Light and in each skin.
+- [ ] Look at the empty states (YouTube, Stations presets and Radio Explorer, the Cast jukebox) in Dark and Light:
+      they show only with no saved data, so on a fresh profile (`--data-root`).
 - [ ] Uninstall with "Launch at Windows startup" on: the startup entry is gone. The next in-app update downloads,
       starts and shows notes without the download list.
-- [ ] Insights with the real event log on the installed app.
 - [ ] Station logos: the Deck and the phone remote show the TuneIn logo for a saved station (DR P6 Beat), now over
       https. Give another station its own logo (an https address, then an image file on this PC) and Save Changes:
       the Deck, the phone remote and the MCP now-playing card (show_now_playing) show it. Untick "Look up on TuneIn"
@@ -103,8 +106,8 @@ Each one needs the real devices, and most change them or play media, so they wai
       jumps there. Then let the track end: today the Jukebox does not move on after a seek (a read from the middle to
       the end looks like a tag probe to the relay). If HEOS seeks, make the relay tell the two apart.
 - [ ] Skins and windows: the first start on a small screen (1366 × 768, or 1920 × 1080 at 150 %) picks Compact; a
-      second monitor with another scale opens at the right size; the tray flyout, Cinema window and the Chromecast
-      and Apple TV pages in Light and in each skin; the plugin grid with six or more plugins in a narrow window.
+      second monitor with another scale opens at the right size; the tray flyout and Cinema window in Light and in
+      each skin; the plugin grid with six or more plugins in a narrow window.
 - [ ] iPhone: remove the old phone-remote icon, scan the QR code, add it to the Home Screen again, and open it.
 - [ ] MCP: the now-playing card's play/pause button, the cards in Claude Desktop, and which protocol version Claude
       Code and Claude Desktop choose.

@@ -40,6 +40,7 @@ public static class ThemeManager
     // Registers the pack:// URI scheme, which only WPF's own start-up does otherwise (unit tests have none).
     private static readonly string PackScheme = System.IO.Packaging.PackUriHelper.UriSchemePack;
     private static readonly Uri BrushesUri = Pack("Themes/Brushes.xaml");
+    private static readonly List<WeakReference<DependencyObject>> DetachedRoots = [];
     private static string _setting = SystemThemeId;
     private static bool _listeningToWindows;
 
@@ -139,11 +140,40 @@ public static class ThemeManager
             Refresh(window, oldBrushes);
         }
 
+        RefreshDetachedRoots(oldBrushes);
         ThemeChanged?.Invoke(null, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Keeps a view that is often in no window in step with theme switches: a plugin page the host keeps while
+    /// another page shows. A theme switch refreshes the open windows only, so such a page kept the old theme's brushes
+    /// that its code had assigned (white headings on a light page). The view is held weakly. Call on the UI thread.
+    /// </summary>
+    public static void TrackDetachedRoot(DependencyObject root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        DetachedRoots.RemoveAll(r => !r.TryGetTarget(out _));
+        if (!DetachedRoots.Any(r => r.TryGetTarget(out var known) && ReferenceEquals(known, root)))
+        {
+            DetachedRoots.Add(new WeakReference<DependencyObject>(root));
+        }
+    }
+
+    /// <summary>Refreshes the tracked views (<see cref="TrackDetachedRoot"/>) after a theme switch.</summary>
+    internal static void RefreshDetachedRoots(IReadOnlyDictionary<Brush, string> oldBrushes)
+    {
+        DetachedRoots.RemoveAll(r => !r.TryGetTarget(out _));
+        foreach (var reference in DetachedRoots.ToList())
+        {
+            if (reference.TryGetTarget(out var root))
+            {
+                Refresh(root, oldBrushes);
+            }
+        }
+    }
+
     /// <summary>Every brush of a brushes dictionary and its key (the brushes are frozen and shared).</summary>
-    private static Dictionary<Brush, string> BrushKeys(ResourceDictionary brushes)
+    internal static Dictionary<Brush, string> BrushKeys(ResourceDictionary brushes)
     {
         var map = new Dictionary<Brush, string>(ReferenceEqualityComparer.Instance);
         foreach (var key in brushes.Keys.OfType<string>())

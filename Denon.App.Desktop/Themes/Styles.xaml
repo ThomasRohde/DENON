@@ -50,7 +50,7 @@
     </Style>
 
     <!--
-        Menus: ContextMenu (the TextBox right-click menu too), MenuItem in all four roles, separators, submenus and the
+        Menus: ContextMenu (text boxes get TextBoxContextMenu below), MenuItem in all four roles, separators, submenus and the
         disabled state. Full templates, so no part falls back to the light Windows menu. The colors are theme tokens and
         the sizes skin tokens, so the menus follow every theme and skin live.
     -->
@@ -362,6 +362,15 @@
 
     <!-- Buttons -->
     <!--
+        A plain ItemsControl (a row of chips, the station presets, the input list) only holds its items: without this
+        it is a Tab stop of its own, with WPF's dotted focus rectangle, before its first item. ListBox and the other
+        selectors are other types, so they keep their focus.
+    -->
+    <Style TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+    </Style>
+
+    <!--
         Keyboard focus (#57): a 2 px accent ring around the control, in both themes. WPF's default is a 1 px black
         dotted line, which cannot be seen on the dark chassis. It shows only for keyboard focus (Tab), not for clicks.
     -->
@@ -381,6 +390,20 @@
             <Setter.Value>
                 <ControlTemplate>
                     <Ellipse Margin="{skin:Space -3}" SnapsToDevicePixels="True" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        For a button filled with the accent and lit by an accent glow (the Deck's Play/Pause): an accent ring would sit
+        inside the glow and not be seen, so this ring has the text color and sits outside the glow.
+    -->
+    <Style x:Key="FocusRingRoundOnAccent">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Ellipse Margin="{skin:Space -5}" SnapsToDevicePixels="True" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="2" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -522,7 +545,7 @@
     </Style>
 
     <Style x:Key="HeroPlayCircleButton" TargetType="Button">
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingRound}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingRoundOnAccent}" />
         <Setter Property="Width" Value="{skin:Size 54}" />
         <Setter Property="Height" Value="{skin:Size 54}" />
         <Setter Property="Background" Value="{DynamicResource AccentGradient}" />
@@ -1024,7 +1047,20 @@
     </Style>
 
     <!-- Modern Dark TextBox (supports subtle placeholder via Tag) -->
+    <!--
+        The right-click menu of text and password boxes. WPF's own menu for them is a private ContextMenu subclass
+        (with MenuItem subclasses), so the ContextMenu and MenuItem styles above never reach it: it stayed light in
+        Dark. This one is a plain ContextMenu with the same three commands (the header and Ctrl+X come from each
+        command; a command that cannot run is greyed). Not shared: each box gets its own.
+    -->
+    <ContextMenu x:Key="TextBoxContextMenu" x:Shared="False">
+        <MenuItem Command="ApplicationCommands.Cut" />
+        <MenuItem Command="ApplicationCommands.Copy" />
+        <MenuItem Command="ApplicationCommands.Paste" />
+    </ContextMenu>
+
     <Style TargetType="TextBox">
+        <Setter Property="ContextMenu" Value="{DynamicResource TextBoxContextMenu}" />
         <Setter Property="Background" Value="{DynamicResource SidebarBgBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Ink11Brush}" />
@@ -1071,6 +1107,7 @@
 
     <!-- Dark PasswordBox, same look as the TextBox -->
     <Style TargetType="PasswordBox">
+        <Setter Property="ContextMenu" Value="{DynamicResource TextBoxContextMenu}" />
         <Setter Property="Background" Value="{DynamicResource SidebarBgBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Ink11Brush}" />

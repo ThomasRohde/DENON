@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **Focus ring on the STANDBY button, the plugin cards and the Help page buttons.** Their styles set no focus ring,
+  so Tab showed WPF's 1 px dotted line, which can hardly be seen in Dark. They now have the app's accent ring. A test
+  checks every button style of a view.
+- **Focus ring on the Deck's Play/Pause in Light.** The accent ring sat inside the button's own accent glow and could
+  not be seen. It now has its own ring in the text color, outside the glow.
+- **Rows of chips and lists are no extra Tab stops.** Each plain list of buttons (Quick Levels, the station presets,
+  the inputs, the sound modes, …) was a Tab stop of its own, with a dotted box around the whole list, before its
+  first button. Tab now goes from button to button. List boxes keep their focus.
+- **Plugin pages follow a theme switch while another page shows.** The app keeps each plugin page once it is built,
+  and a theme switch refreshed only the pages in a window. A plugin page kept the old theme's colors where its code
+  had set them: after Dark to Light, the Apple TV page's heading and "Automations enabled" were white on white. Kept
+  plugin pages are now refreshed too (`ThemeManager.TrackDetachedRoot`).
+- **Plugin text grows with the skin.** Plugin text without a size of its own (addresses, status lines, "Volume 90")
+  stayed at 12 px in the Large skin while titles and buttons grew. The plugin page now gives it the skin's body size
+  (11 px in Compact, 14.5 px in Large, 12 px as before in Default and Hi-Fi).
+- **The right-click menu of text and password boxes follows the theme.** WPF's own menu for them is a private
+  subclass of ContextMenu, so the app's menu styles never reached it, and it stayed light in Dark. Text and password
+  boxes now have the app's menu with Cut, Copy and Paste (greyed when they cannot run).
+
 ## [2.10.43] - 2026-11-29
 
 ### Added
