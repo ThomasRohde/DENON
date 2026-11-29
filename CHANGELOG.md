@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.47] - 2026-11-29
+
 ### Added
 - **Automation condition "What plays now"** (`condition.source`): checks what plays through the receiver right now,
   as Volume memory names it, by name (`DR1|TV 2`) and kind (TV channel, TV app, cast app, Apple TV app, input). A
