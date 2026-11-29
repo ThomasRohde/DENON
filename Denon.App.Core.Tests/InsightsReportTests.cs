@@ -118,11 +118,17 @@ public sealed class InsightsReportTests
     }
 
     [Fact]
-    public void Volume_reads_in_receiver_decibels()
+    public void Volume_is_the_receiver_number_without_decibels()
     {
-        Assert.Equal("−26 dB", InsightsReport.Db(54));
-        Assert.Equal("−30.5 dB", InsightsReport.Db(49.5));
-        Assert.Equal("+2 dB", InsightsReport.Db(82));
+        // The app shows volume as the receiver's 0-98 number; the report carries no dB text to show.
+        string[] dbProperties = typeof(InsightsReport.Volume).GetProperties()
+            .Concat(typeof(InsightsReport.VolumePoint).GetProperties())
+            .Concat(typeof(InsightsReport.BlockVolume).GetProperties())
+            .Concat(typeof(InsightsReport.AppVolume).GetProperties())
+            .Select(p => p.Name)
+            .Where(n => n.Contains("Db", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Empty(dbProperties);
     }
 
     [Fact]
@@ -149,7 +155,7 @@ public sealed class InsightsReportTests
             Ev("tv", "smart-tv", "app.changed", "external", t, new { appTitle = "HDMI 2" }),
         });
 
-        Assert.Equal("Volume 56.5 → 54 (−26 dB)", items[0].Text);
+        Assert.Equal("Volume 56.5 → 54", items[0].Text);
         Assert.Equal("Phone remote", items[0].OriginLabel);
         Assert.False(items[0].Quiet);
         Assert.True(items[1].Quiet);

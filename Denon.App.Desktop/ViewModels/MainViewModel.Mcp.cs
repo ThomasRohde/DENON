@@ -100,7 +100,7 @@ public sealed partial class MainViewModel
         }
     }
 
-    public string McpMaxSafeVolumeLabel => $"{McpMaxSafeVolume} ({RoomIntelligenceService.FormatDb(McpMaxSafeVolume)})";
+    public string McpMaxSafeVolumeLabel => McpMaxSafeVolume.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     public bool McpEnableRoomDoctor
     {

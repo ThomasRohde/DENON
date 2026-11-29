@@ -50,12 +50,12 @@ public static partial class InsightsReport
     /// <summary>Cells[day][hour] in seconds; day 0 is Monday.</summary>
     public sealed record Rhythm(int[][] Cells, int MaxCell, int? PeakDay, int? PeakHour, string PeakText, IReadOnlyList<BlockShare> ByBlock);
 
-    public sealed record VolumePoint(string Ts, double Volume, string Db);
+    public sealed record VolumePoint(string Ts, double Volume);
 
-    public sealed record BlockVolume(string Block, string Label, double? Average, string? AverageDb, int Samples);
+    public sealed record BlockVolume(string Block, string Label, double? Average, int Samples);
 
     /// <summary>The listening volume of one app or source, weighted by the time it played.</summary>
-    public sealed record AppVolume(string Label, string Kind, double Average, string AverageDb, int Seconds);
+    public sealed record AppVolume(string Label, string Kind, double Average, int Seconds);
 
     /// <summary>
     /// <paramref name="Average"/> and <paramref name="ByBlock"/> are weighted by listening time (the sessions' average
@@ -63,7 +63,6 @@ public static partial class InsightsReport
     /// </summary>
     public sealed record Volume(
         double? Average,
-        string? AverageDb,
         double? Min,
         double? Max,
         int Changes,
@@ -237,13 +236,6 @@ public static partial class InsightsReport
         >= 17 and < 22 => "Evening",
         _ => "LateNight",
     };
-
-    /// <summary>Denon volume 0–98 as the receiver shows it in dB (80 = 0 dB).</summary>
-    public static string Db(double volume)
-    {
-        var db = volume - 80.0;
-        return (db >= 0 ? "+" : "−") + Math.Abs(db).ToString("0.#", CultureInfo.InvariantCulture) + " dB";
-    }
 
     // ---------------------------------------------------------------- watch
 
@@ -470,7 +462,7 @@ public static partial class InsightsReport
             {
                 var inBlock = heard.Where(s => BlockOf(s.Start.LocalDateTime.Hour) == b).ToList();
                 var blockAvg = Weighted(inBlock);
-                return new BlockVolume(b, BlockLabel(b), blockAvg, blockAvg is { } v ? Db(v) : null, inBlock.Count);
+                return new BlockVolume(b, BlockLabel(b), blockAvg, inBlock.Count);
             })
             .ToList();
 
@@ -480,19 +472,18 @@ public static partial class InsightsReport
             .Where(static g => g.Average is not null && g.Seconds >= 10 * 60)
             .OrderByDescending(static g => g.Seconds)
             .Take(8)
-            .Select(static g => new AppVolume(g.App, g.Kind, g.Average!.Value, Db(g.Average!.Value), g.Seconds))
+            .Select(static g => new AppVolume(g.App, g.Kind, g.Average!.Value, g.Seconds))
             .ToList();
 
         // A 0 is the receiver switching inputs or muting, not a listening level.
         var levels = points.Where(static p => p.Volume > 0.5).ToList();
         var volume = new Volume(
             avg,
-            avg is { } a ? Db(a) : null,
             levels.Count > 0 ? levels.Min(p => p.Volume) : null,
             levels.Count > 0 ? levels.Max(p => p.Volume) : null,
             points.Count,
-            // The chart too: a 0 would pull its scale down to −80 dB for a moment that was no listening level.
-            levels.Select(p => new VolumePoint(p.Ts.ToString("O", CultureInfo.InvariantCulture), p.Volume, Db(p.Volume))).ToList(),
+            // The chart too: a 0 would pull its scale down to 0 for a moment that was no listening level.
+            levels.Select(p => new VolumePoint(p.Ts.ToString("O", CultureInfo.InvariantCulture), p.Volume)).ToList(),
             byBlock,
             byApp);
 

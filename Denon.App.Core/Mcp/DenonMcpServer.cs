@@ -41,9 +41,19 @@ public sealed partial class DenonMcpServer : IAsyncDisposable
     private const string ServerName = "denon-desktop-mcp";
     private const string RoomStateUri = "denon://room/state";
 
-    private const string Instructions =
+    /// <summary>
+    /// The name the app's client config gives this server (<see cref="BuildClientConfigJson"/>), with a hyphen. Some
+    /// clients show tool names with an underscore (Codex: <c>mcp__denon_desktop__get_room_state</c>), and a resource
+    /// read with that spelling fails with "unknown MCP server" before it reaches the app.
+    /// </summary>
+    internal const string ClientServerName = "denon-desktop";
+
+    internal const string Instructions =
         "Denon Desktop Living-Room Intelligence MCP Server. Read denon://room/state and denon://memory/habits first to understand the user's " +
         "Denon AVR, Philips Hue lights, LG webOS Smart TV, Home Assistant entities, active Room Doctor insights, and preferred listening volumes. " +
+        "Resources are read by URI from the server named \"" + ClientServerName + "\" (with a hyphen, as the app's client config names it, even where tool " +
+        "names show denon_desktop). In Codex: read_mcp_resource({server: \"" + ClientServerName + "\", uri: \"" + RoomStateUri + "\"}). " +
+        "Give and report volume as the receiver's 0-98 number, not in dB. " +
         "Use apply_atmosphere for cohesive multi-device moods (it automatically captures an Undo snapshot and enforces MaxSafeVolume). " +
         "Use tv_computer to visually see (screenshot) and operate the LG webOS TV OS, Web Browser, Magic Remote pointer, and apps in a single unified tool.";
 
@@ -198,7 +208,7 @@ public sealed partial class DenonMcpServer : IAsyncDisposable
         {
             ["mcpServers"] = new Dictionary<string, object>
             {
-                ["denon-desktop"] = serverEntry,
+                [ClientServerName] = serverEntry,
             },
         };
 

@@ -793,7 +793,7 @@ public sealed partial class MainViewModel : ObservableObject
             var displayVal = Math.Abs(LiveVolumeExact - TargetVolume) < 1.0 && LiveVolumeExact > 0
                 ? LiveVolumeExact
                 : TargetVolume;
-            return displayVal.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+            return DenonVolumeMath.FormatAbsolute(displayVal);
         }
     }
 
@@ -1671,7 +1671,7 @@ public sealed partial class MainViewModel : ObservableObject
         TargetVolume = preset.Level;
         _suppressVolumeSend = false;
         _volumeGuard.Sent(preset.Level);
-        await ExecuteReceiverActionAsync(() => _receiverController.SetVolumeAsync(preset.Level), $"{preset.Name} volume ({preset.DbLabel}) applied.");
+        await ExecuteReceiverActionAsync(() => _receiverController.SetVolumeAsync(preset.Level), $"{preset.Name} volume ({preset.Level}) applied.");
     }
 
     private async Task SelectInputAsync(object? parameter)
@@ -2425,7 +2425,7 @@ public sealed partial class MainViewModel : ObservableObject
                 audioCheck.SetResult(
                     DiagnosticCheckState.Warning,
                     $"Volume is very quiet ({DenonVolumeMath.FormatDecibels(avrStatus.Volume)} / level {avrStatus.Volume}).",
-                    "Levels below 20 (-60 dB) are often inaudible. Click 'Fix Silent Audio' or raise the volume slider.");
+                    "Levels below 20 are often inaudible. Click 'Fix Silent Audio' or raise the volume slider.");
             }
             else if (!DenonCatalog.InputMatches(avrStatus.InputSource, "NET"))
             {

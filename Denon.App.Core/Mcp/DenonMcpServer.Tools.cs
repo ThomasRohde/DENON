@@ -145,7 +145,7 @@ public sealed partial class DenonMcpServer
                 title: "Set AVR Power",
                 destructive: true, idempotent: true),
             Tool("avr_set_volume",
-                "Set Denon AVR master volume (0-98 scale, where 80 = 0.0 dB, 50 = -30.0 dB). Enforces the configured MaxSafeVolume safety ceiling.",
+                "Set Denon AVR master volume as the receiver's 0-98 number (the number on its display; 80 is reference level). Give and report volumes as this number, not in dB. Enforces the configured MaxSafeVolume safety ceiling.",
                 ObjSchema(("volume", "integer", "Target volume (0-98)", true)),
                 title: "Set AVR Volume",
                 idempotent: true),
@@ -746,7 +746,7 @@ public sealed partial class DenonMcpServer
                 _intelligence.CaptureSnapshot($"MCP avr_set_volume({clamped})");
                 await _receiverController.SetVolumeAsync(clamped, ct);
                 var note = wasCapped ? $" (capped from {requested} by MaxSafeVolume ceiling {cfg.MaxSafeVolume})" : string.Empty;
-                return BuildToolText($"Set Denon AVR volume to {clamped} ({RoomIntelligenceService.FormatDb(clamped)}){note}.");
+                return BuildToolText($"Set Denon AVR volume to {clamped}{note}.");
             }
 
             case "avr_set_mute":
@@ -1135,7 +1135,7 @@ public sealed partial class DenonMcpServer
         {
             var clamped = ApplyVolumeCeiling(vol, cfg.MaxSafeVolume, out var capped);
             await _receiverController.SetVolumeAsync(clamped, ct);
-            stepsTaken.Add($"Volume → {clamped} ({RoomIntelligenceService.FormatDb(clamped)}){(capped ? " [capped]" : string.Empty)}");
+            stepsTaken.Add($"Volume → {clamped}{(capped ? " [capped]" : string.Empty)}");
         }
 
         if (GetString(args, "input_source") is { Length: > 0 } input)

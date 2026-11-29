@@ -5,7 +5,7 @@ using Denon.App.Core.Services;
 namespace Denon.App.Core.Insights;
 
 /// <summary>
-/// The Insights page activity feed: habit events as short sentences ("Volume 54 → 50 (−30 dB)"), with the device,
+/// The Insights page activity feed: habit events as short sentences ("Volume 54 → 50"), with the device,
 /// who made the change and an icon. Connection and duplicate bookkeeping events are marked as <c>Quiet</c>; the page
 /// hides them unless the user asks for all events.
 /// </summary>
@@ -114,7 +114,7 @@ public static class ActivityFeed
 
             case "volume.settled":
                 text = Num("to") is { } to
-                    ? $"Volume {Fmt(Num("from"))} → {Fmt(to)} ({InsightsReport.Db(to)})"
+                    ? $"Volume {Fmt(Num("from"))} → {Fmt(to)}"
                     : "Volume changed";
                 icon = "volume";
                 break;
