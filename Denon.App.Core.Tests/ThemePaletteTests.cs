@@ -40,8 +40,9 @@ public sealed partial class ThemePaletteTests
     [MemberData(nameof(Palettes))]
     public void Palette_defines_exactly_the_tokens_of_the_dark_palette(string palette)
     {
-        var dark = Load("Dark").Keys.ToHashSet();
-        var keys = Load(palette).Keys.ToHashSet();
+        // All keys, so a state alias counts whether it is a color of its own or a StaticResource to one.
+        var dark = PaletteKeys("Dark");
+        var keys = PaletteKeys(palette);
         Assert.True(dark.SetEquals(keys),
             $"{palette}: missing {string.Join(", ", dark.Except(keys))}; extra {string.Join(", ", keys.Except(dark))}");
     }
@@ -96,7 +97,7 @@ public sealed partial class ThemePaletteTests
     public void Views_refer_to_theme_brushes_live()
     {
         var themeKeys = XKey().Matches(File.ReadAllText(Path.Combine(Themes, "Brushes.xaml"))).Select(m => m.Groups[1].Value)
-            .Concat(Load("Dark").Keys.Select(k => k + "Color"))
+            .Concat(PaletteKeys("Dark"))
             .ToHashSet(StringComparer.Ordinal);
 
         var offenders = XamlFiles()
@@ -138,6 +139,10 @@ public sealed partial class ThemePaletteTests
         Assert.Equal("dark", ThemeManager.Resolve("no-such-theme").Id);
         Assert.Equal("light", ThemeManager.Resolve("Light").Id);
     }
+
+    private static HashSet<string> PaletteKeys(string palette) =>
+        XKey().Matches(File.ReadAllText(Path.Combine(Themes, "Palettes", palette + ".xaml"))).Select(m => m.Groups[1].Value)
+            .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>Token (without "Color") → "#RRGGBB" or "#AARRGGBB".</summary>
     private static Dictionary<string, string> Load(string palette) =>

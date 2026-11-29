@@ -27,13 +27,13 @@
             <GradientStop Color="{DynamicResource Ink00Color}" Offset="1" />
         </LinearGradientBrush>
         <RadialGradientBrush x:Key="SplashGlowBrush">
-            <GradientStop Color="{DynamicResource AccentCyanGlowColor}" Offset="0" />
+            <GradientStop Color="{DynamicResource AccentGlowColor}" Offset="0" />
             <GradientStop Color="{DynamicResource OverlayHighlightClearColor}" Offset="1" />
         </RadialGradientBrush>
         <LinearGradientBrush x:Key="SplashBarBrush" StartPoint="0,1" EndPoint="0,0">
-            <GradientStop Color="{DynamicResource AccentSkyDeepColor}" Offset="0" />
-            <GradientStop Color="{DynamicResource AccentCyanColor}" Offset="0.6" />
-            <GradientStop Color="{DynamicResource AccentCyanBrightColor}" Offset="1" />
+            <GradientStop Color="{DynamicResource AccentDeepColor}" Offset="0" />
+            <GradientStop Color="{DynamicResource AccentColor}" Offset="0.6" />
+            <GradientStop Color="{DynamicResource AccentBrightColor}" Offset="1" />
         </LinearGradientBrush>
     </Window.Resources>
 
@@ -75,8 +75,8 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <Border x:Name="KindPill"
                             HorizontalAlignment="Left"
-                            Background="{DynamicResource AccentCyanSubtleBgBrush}"
-                            BorderBrush="{DynamicResource AccentCyanBorderBrush}"
+                            Background="{DynamicResource AccentBgBrush}"
+                            BorderBrush="{DynamicResource AccentBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="{DynamicResource Radius07}"
                             Padding="{skin:Space 10,3}"
@@ -85,7 +85,7 @@
                                    Text="Welcome"
                                    FontSize="{DynamicResource FontSize03}"
                                    FontWeight="Bold"
-                                   Foreground="{DynamicResource AccentCyanTextBrush}" />
+                                   Foreground="{DynamicResource AccentTextBrush}" />
                     </Border>
                     <TextBlock Text="Denon Desktop"
                                FontFamily="{DynamicResource DisplayFont}"

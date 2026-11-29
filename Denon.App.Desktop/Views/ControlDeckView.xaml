@@ -24,7 +24,7 @@
             <!-- Zero-Clutter Live Room Brain Insight Strip (only visible when Room Doctor spots an actionable fix!) -->
             <Border Grid.Row="0"
                     Background="{DynamicResource CardElevatedBrush}"
-                    BorderBrush="{DynamicResource AccentAmberBrush}"
+                    BorderBrush="{DynamicResource WarningBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource Radius04}"
                     Padding="{skin:Space 12,8}"
@@ -36,8 +36,8 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Border Grid.Column="0" Background="{DynamicResource AccentAmberSubtleBgBrush}" BorderBrush="{DynamicResource AccentAmberBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,2}" Margin="{skin:Space 0,0,10,0}" VerticalAlignment="Center">
-                        <TextBlock Text="ROOM BRAIN" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource AccentAmberTextBrush}" />
+                    <Border Grid.Column="0" Background="{DynamicResource WarningBgBrush}" BorderBrush="{DynamicResource WarningBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,2}" Margin="{skin:Space 0,0,10,0}" VerticalAlignment="Center">
+                        <TextBlock Text="ROOM BRAIN" FontSize="{DynamicResource FontSize01}" FontWeight="Bold" Foreground="{DynamicResource WarningTextBrush}" />
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Title}" FontSize="{DynamicResource FontSize06}" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
@@ -93,8 +93,8 @@
                             <!-- Default Hi-Fi Disc Emblem -->
                             <Grid Visibility="{Binding HasArtwork, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}">
                                 <Ellipse Width="{skin:Size 60}" Height="{skin:Size 60}" Stroke="{DynamicResource AccentBlueBorderSoftBrush}" StrokeThickness="2" Fill="{DynamicResource Ink05Brush}" />
-                                <Ellipse Width="{skin:Size 38}" Height="{skin:Size 38}" Stroke="{DynamicResource AccentCyanBorderBrush}" StrokeThickness="1.2" />
-                                <Ellipse Width="{skin:Size 16}" Height="{skin:Size 16}" Fill="{DynamicResource AccentCyanBrush}" Opacity="0.85" />
+                                <Ellipse Width="{skin:Size 38}" Height="{skin:Size 38}" Stroke="{DynamicResource AccentBorderBrush}" StrokeThickness="1.2" />
+                                <Ellipse Width="{skin:Size 16}" Height="{skin:Size 16}" Fill="{DynamicResource AccentBrush}" Opacity="0.85" />
                                 <Ellipse Width="{skin:Size 5}" Height="{skin:Size 5}" Fill="{DynamicResource OledBgBrush}" />
                             </Grid>
 
@@ -133,8 +133,8 @@
                                 <Border x:Name="Eq5" Style="{StaticResource EqBarStyle}" Height="{skin:Size 6}" />
                             </StackPanel>
 
-                            <Border Background="{DynamicResource AccentCyanSubtleBgDeepBrush}" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,2.5}" Margin="{skin:Space 0,0,6,0}">
-                                <TextBlock Text="{Binding InputSourceDisplay}" FontSize="{DynamicResource FontSize03}" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
+                            <Border Background="{DynamicResource AccentBgDeepBrush}" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,2.5}" Margin="{skin:Space 0,0,6,0}">
+                                <TextBlock Text="{Binding InputSourceDisplay}" FontSize="{DynamicResource FontSize03}" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
                             </Border>
                             <Border Background="{DynamicResource ControlBgBrush}" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,2.5}" Margin="{skin:Space 0,0,6,0}">
                                 <TextBlock Text="{Binding PlayState}" FontSize="{DynamicResource FontSize03}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
@@ -214,7 +214,7 @@
                             <Grid>
                                 <!-- Play Icon -->
                                 <Path Data="{DynamicResource IconPlay}"
-                                      Fill="{DynamicResource AccentCyanInkBrush}"
+                                      Fill="{DynamicResource AccentInkBrush}"
                                       Width="{skin:Size 20}"
                                       Height="{skin:Size 20}"
                                       Margin="{skin:Space 3,0,0,0}"
@@ -222,7 +222,7 @@
                                       Visibility="{Binding IsTransportPlaying, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
                                 <!-- Pause Icon -->
                                 <Path Data="{DynamicResource IconPause}"
-                                      Fill="{DynamicResource AccentCyanInkBrush}"
+                                      Fill="{DynamicResource AccentInkBrush}"
                                       Width="{skin:Size 18}"
                                       Height="{skin:Size 18}"
                                       Stretch="Uniform"
@@ -273,8 +273,8 @@
                         Margin="{skin:Space 0,10,0,0}"
                         Visibility="{Binding ShowLiveLyrics, Converter={StaticResource BoolToVis}}">
                     <DockPanel>
-                        <Border DockPanel.Dock="Right" Background="{DynamicResource Ink08Brush}" BorderBrush="{DynamicResource AccentBlueSubtleBgBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,2}" VerticalAlignment="Center" Margin="{skin:Space 10,0,0,0}">
-                            <TextBlock Text="{Binding LyricsStatusBadge}" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrightBrush}" />
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource Ink08Brush}" BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius02}" Padding="{skin:Space 7,2}" VerticalAlignment="Center" Margin="{skin:Space 10,0,0,0}">
+                            <TextBlock Text="{Binding LyricsStatusBadge}" FontSize="{DynamicResource FontSize00}" FontWeight="Bold" Foreground="{DynamicResource AccentBrightBrush}" />
                         </Border>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding CurrentLyricLine}"
@@ -387,8 +387,8 @@
                                                 <Setter Property="BorderBrush" Value="{DynamicResource Ink11Brush}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsCurrentlyPlaying}" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource AccentCyanSubtleBgDeepBrush}" />
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
+                                                        <Setter Property="Background" Value="{DynamicResource AccentBgDeepBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -430,7 +430,7 @@
                                                         <TextBlock Text="ON AIR"
                                                                    FontSize="{DynamicResource FontSize00}"
                                                                    FontWeight="Bold"
-                                                                   Foreground="{DynamicResource AccentEmeraldBrush}"
+                                                                   Foreground="{DynamicResource SuccessBrush}"
                                                                    Margin="{skin:Space 0,0,5,0}"
                                                                    Visibility="{Binding IsCurrentlyPlaying, Converter={StaticResource BoolToVis}}" />
                                                         <TextBlock Text="{Binding Alias}"
@@ -520,7 +520,7 @@
                                                        HorizontalAlignment="Center"
                                                        Style="{StaticResource OledMonoText}">
                                                 <TextBlock.Effect>
-                                                    <DropShadowEffect Color="{DynamicResource AccentCyanColor}" BlurRadius="14" ShadowDepth="0" Opacity="0.35" />
+                                                    <DropShadowEffect Color="{DynamicResource AccentColor}" BlurRadius="14" ShadowDepth="0" Opacity="0.35" />
                                                 </TextBlock.Effect>
                                             </TextBlock>
                                             <TextBlock Text="{Binding SecondaryVolumeText}"
@@ -566,9 +566,9 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsMuted}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource AccentCrimsonBgStrongBrush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentCrimsonBrush}" />
-                                                <Setter Property="Foreground" Value="{DynamicResource AccentCrimsonTextBrush}" />
+                                                <Setter Property="Background" Value="{DynamicResource DangerBgStrongBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -615,7 +615,7 @@
                                        HorizontalAlignment="Right"
                                        FontSize="{DynamicResource FontSize05}"
                                        FontWeight="SemiBold"
-                                       Foreground="{DynamicResource AccentCyanBrightBrush}" />
+                                       Foreground="{DynamicResource AccentBrightBrush}" />
                         </DockPanel>
 
                         <ItemsControl ItemsSource="{Binding InputSources}">
@@ -799,9 +799,9 @@
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsZone2On}" Value="True">
                                                         <Setter Property="Content" Value="Zone 2: ON" />
-                                                        <Setter Property="Background" Value="{DynamicResource AccentEmeraldSubtleBgBrush}" />
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentEmeraldBrush}" />
-                                                        <Setter Property="Foreground" Value="{DynamicResource AccentEmeraldBrush}" />
+                                                        <Setter Property="Background" Value="{DynamicResource SuccessBgBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>

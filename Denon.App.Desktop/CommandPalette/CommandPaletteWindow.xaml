@@ -55,11 +55,11 @@
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardElevatedBrush}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentCyanSubtleBgBrush}" />
-                                <Setter TargetName="Bar" Property="Background" Value="{DynamicResource AccentCyanBrush}" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentBgBrush}" />
+                                <Setter TargetName="Bar" Property="Background" Value="{DynamicResource AccentBrush}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentCyanBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -88,7 +88,7 @@
                          AutomationProperties.Name="Search commands"
                          AutomationProperties.HelpText="Type to search. Up and Down choose a result, Enter runs it, Escape closes." />
                 <Path Data="{DynamicResource IconChevronRight}"
-                      Fill="{DynamicResource AccentCyanBrush}"
+                      Fill="{DynamicResource AccentBrush}"
                       Width="{skin:Size 12}"
                       Height="{skin:Size 12}"
                       Stretch="Uniform"
@@ -167,7 +167,7 @@
                                 <TextBlock Text="{Binding Badge}"
                                            FontSize="{DynamicResource FontSize02}"
                                            FontWeight="Bold"
-                                           Foreground="{DynamicResource AccentEmeraldTextBrush}"
+                                           Foreground="{DynamicResource SuccessTextBrush}"
                                            VerticalAlignment="Center"
                                            Margin="{skin:Space 0,0,8,0}"
                                            Visibility="{Binding HasBadge, Converter={StaticResource BoolToVis}}" />
@@ -184,7 +184,7 @@
                         </Grid>
                         <DataTemplate.Triggers>
                             <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                <Setter TargetName="RowIcon" Property="Fill" Value="{DynamicResource AccentCyanBrush}" />
+                                <Setter TargetName="RowIcon" Property="Fill" Value="{DynamicResource AccentBrush}" />
                             </DataTrigger>
                         </DataTemplate.Triggers>
                     </DataTemplate>

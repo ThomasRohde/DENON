@@ -396,8 +396,8 @@ public sealed class TrayIconController : IDisposable
     private sealed class TrayMenuRenderer : Forms.ToolStripProfessionalRenderer
     {
         private static Color BgColor => ThemeResources.DrawingColor("Ink03");
-        private static Color HoverFillColor => ThemeResources.DrawingColor("AccentCyanDim");
-        private static Color HoverBorderColor => ThemeResources.DrawingColor("AccentCyan");
+        private static Color HoverFillColor => ThemeResources.DrawingColor("AccentDim");
+        private static Color HoverBorderColor => ThemeResources.DrawingColor("Accent");
         private static Color SeparatorColor => ThemeResources.DrawingColor("Ink11");
         private static Color NormalTextColor => ThemeResources.DrawingColor("TextStrong");
         private static Color HoverTextColor => ThemeResources.DrawingColor("TextPrimary");

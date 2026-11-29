@@ -17,16 +17,16 @@ public enum DiagnosticCheckState
 public sealed class DiagnosticCheckItem : ObservableObject
 {
     private static Brush PendingBrush => ThemeResources.Brush("TextFaint");
-    private static Brush RunningBrush => ThemeResources.Brush("AccentCyanBright");
-    private static Brush PassBrush => ThemeResources.Brush("AccentEmerald");
-    private static Brush WarningBrush => ThemeResources.Brush("AccentAmber");
-    private static Brush FailBrush => ThemeResources.Brush("AccentCrimson");
+    private static Brush RunningBrush => ThemeResources.Brush("Info");
+    private static Brush PassBrush => ThemeResources.Brush("Success");
+    private static Brush WarningBrush => ThemeResources.Brush("Warning");
+    private static Brush FailBrush => ThemeResources.Brush("Danger");
 
     private static Brush PendingBg => ThemeResources.Brush("CardElevated");
-    private static Brush RunningBg => ThemeResources.Brush("AccentCyanSubtleBg");
-    private static Brush PassBg => ThemeResources.Brush("AccentEmeraldSubtleBg");
-    private static Brush WarningBg => ThemeResources.Brush("AccentAmberBg");
-    private static Brush FailBg => ThemeResources.Brush("AccentCrimsonBg");
+    private static Brush RunningBg => ThemeResources.Brush("InfoBg");
+    private static Brush PassBg => ThemeResources.Brush("SuccessBg");
+    private static Brush WarningBg => ThemeResources.Brush("WarningBgStrong");
+    private static Brush FailBg => ThemeResources.Brush("DangerBg");
 
     private DiagnosticCheckState _state = DiagnosticCheckState.Pending;
     private string _summary;

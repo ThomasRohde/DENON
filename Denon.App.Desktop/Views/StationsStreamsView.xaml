@@ -117,7 +117,7 @@
                     <StackPanel Grid.Row="1">
                         <!-- Why the last save did not save (shortcut collision, error); also in the log and the status line. -->
                         <TextBlock Text="{Binding SettingsSaveProblem}"
-                                   Foreground="{DynamicResource AccentCrimsonBrush}"
+                                   Foreground="{DynamicResource DangerBrush}"
                                    FontSize="{DynamicResource FontSize05}"
                                    TextWrapping="Wrap"
                                    Margin="{skin:Space 0,0,0,10}"
@@ -224,7 +224,7 @@
                                                           ToolTip="Search TuneIn's directory for a logo by the station's name when it has no own logo. Off: no TuneIn search." />
                                             </Grid>
                                             <TextBlock sdk:LiveRegion.Polite="True" Text="{Binding LogoProblem}"
-                                                       Foreground="{DynamicResource AccentAmberBrush}"
+                                                       Foreground="{DynamicResource WarningTextBrush}"
                                                        FontSize="{DynamicResource FontSize04}"
                                                        Margin="{skin:Space 44,4,0,0}"
                                                        TextWrapping="Wrap"
@@ -328,7 +328,7 @@
                                             Margin="{skin:Space 0,0,8,8}"
                                             Padding="{skin:Space 14,8}">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding PresetIndex, StringFormat='#{0}  '}" Foreground="{DynamicResource AccentCyanBrush}" FontWeight="Bold" />
+                                            <TextBlock Text="{Binding PresetIndex, StringFormat='#{0}  '}" Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" />
                                             <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextPrimaryBrush}" />
                                         </StackPanel>
                                     </Button>
@@ -383,7 +383,7 @@
                         <CheckBox HorizontalAlignment="Right" Content="Hi-Res (256k+ / FLAC) only" IsChecked="{Binding RadioBrowserHiResOnly}" Style="{StaticResource ToggleSwitchStyle}" Margin="0" />
                     </DockPanel>
 
-                    <TextBlock sdk:LiveRegion.Polite="True" Text="{Binding RadioBrowserStatusText}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentCyanBrightBrush}" Margin="{skin:Space 0,8,0,0}" />
+                    <TextBlock sdk:LiveRegion.Polite="True" Text="{Binding RadioBrowserStatusText}" FontSize="{DynamicResource FontSize05}" Foreground="{DynamicResource AccentBrightBrush}" Margin="{skin:Space 0,8,0,0}" />
                 </StackPanel>
             </Border>
 

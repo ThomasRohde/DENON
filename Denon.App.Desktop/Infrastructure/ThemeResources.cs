@@ -13,11 +13,11 @@ namespace Denon.App.Desktop.Infrastructure;
 /// </summary>
 public static class ThemeResources
 {
-    /// <summary>The frozen brush for a token, for example <c>Brush("AccentEmerald")</c> → <c>AccentEmeraldBrush</c>.</summary>
+    /// <summary>The frozen brush for a token, for example <c>Brush("Success")</c> → <c>SuccessBrush</c>.</summary>
     public static Brush Brush(string token) =>
         Application.Current?.TryFindResource(token + "Brush") as Brush ?? Brushes.Transparent;
 
-    /// <summary>The color for a token, for example <c>Color("AccentEmerald")</c> → <c>AccentEmeraldColor</c>.</summary>
+    /// <summary>The color for a token, for example <c>Color("Success")</c> → <c>SuccessColor</c>.</summary>
     public static Color Color(string token) =>
         Application.Current?.TryFindResource(token + "Color") is Color color ? color : Colors.Transparent;
 
