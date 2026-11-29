@@ -43,6 +43,13 @@ internal sealed class TvPowerTracker
         var woke = !_powerOnReported && prev.IsConnected && state.IsConnected &&
                    SmartTvPlugin.IsStandbyPowerState(prev.PowerState) && known == true;
 
+        if (known == false && state.IsConnected)
+        {
+            // The TV says it is in standby (also after a drop already counted as off): a wake from here is a
+            // real power-on, however soon it comes.
+            _offWasDrop = false;
+        }
+
         bool? changedTo = null;
         if (known is { } on && on != _reportedOn)
         {

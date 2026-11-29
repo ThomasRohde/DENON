@@ -90,4 +90,20 @@ public sealed class TvPowerTrackerTests
         tracker.Step(On("Unknown"), On("Active"), T0.AddSeconds(260));
         Assert.True(tracker.WasPowerOn(T0.AddSeconds(260), Gap));    // gone for a minute: a power-on
     }
+
+    [Fact]
+    public void A_standby_reported_after_a_drop_makes_the_next_wake_a_power_on()
+    {
+        var tracker = new TvPowerTracker();
+        tracker.Step(Off, On("Active"), T0);
+        var drop = new LgTvLiveState { IsConnected = false, PowerState = "Active" };
+
+        tracker.Step(On("Active"), drop, T0.AddSeconds(100));
+        tracker.Step(drop, On("Unknown"), T0.AddSeconds(102));
+        tracker.Step(On("Unknown"), On("Active Standby"), T0.AddSeconds(103));
+        var (up, _) = tracker.Step(On("Active Standby"), On("Active"), T0.AddSeconds(108));
+
+        Assert.True(up);
+        Assert.True(tracker.WasPowerOn(T0.AddSeconds(108), Gap));    // the TV said standby: woken within 20 s still counts
+    }
 }
