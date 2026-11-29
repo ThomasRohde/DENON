@@ -91,6 +91,28 @@ public static partial class AutomationGraphValidator
 
         switch (node.Type)
         {
+            case AutomationNodeTypes.ConditionSource:
+            {
+                var kind = node.Get("kind");
+                if (kind.Length > 0 && kind is not ("any" or "tv_channel" or "tv_app" or "cast" or "appletv" or "input"))
+                {
+                    problems.Add(new(node.Id, $"What plays now: unknown kind '{kind}'."));
+                }
+
+                break;
+            }
+
+            case AutomationNodeTypes.ActionLearnedVolume:
+            {
+                var pin = node.Get("pin");
+                if (pin.Length > 0 && (!int.TryParse(pin, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var level) || level is < 0 or > 98))
+                {
+                    problems.Add(new(node.Id, "Learned volume: the pin must be a whole number from 0 to 98."));
+                }
+
+                break;
+            }
+
             case AutomationNodeTypes.TriggerWebhook:
             {
                 var raw = node.Get("hook");

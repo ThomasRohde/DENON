@@ -373,9 +373,12 @@ public sealed partial class DenonMcpServer
             Tool("create_or_update_automation",
                 "Create or replace an automation graph in settings.json. Nodes: trigger.event (config event, filter), trigger.webhook (hook, filter), " +
                 "trigger.schedule (time HH:mm, days), trigger.app_launch (processes), condition.event (filter), condition.time (from, to, days), " +
-                "condition.receiver (power any/on/standby/idle — idle: standby, or on with HEOS stopped or paused; input, muted any/yes/no), condition.recent_event (event names comma-separated, seconds, filter; yes when one happened that recently), action.scene (sceneId), action.plugin (pluginId, actionId, p:<param>), " +
+                "condition.receiver (power any/on/standby/idle — idle: standby, or on with HEOS stopped or paused; input, muted any/yes/no), condition.recent_event (event names comma-separated, seconds, filter; yes when one happened that recently), " +
+                "condition.source (what plays now: source names a|b, kind any/tv_channel/tv_app/cast/appletv/input), action.scene (sceneId), action.plugin (pluginId, actionId, p:<param>), " +
+                "action.learned_volume (pin: optional 0-98, keeps what plays now at that volume in Volume memory), " +
                 "action.receiver (command power_on/power_off/mute/unmute/volume/input/sound_mode/zone2_on/zone2_off/zone2_volume/zone2_source/zone2_mute/zone2_unmute/group_with/ungroup/group_volume, value; group_with takes HEOS player names comma-separated), action.delay (seconds). " +
-                "Edges {from, port, to}: port 'out', or 'yes'/'no' after a condition. No cycles. Read denon://catalog/capabilities for node types, scenes and plugin actions. " +
+                "Edges {from, port, to}: port 'out', or 'yes'/'no' after a condition. No cycles. Filters are key=value terms, comma-separated; key!=value for 'not'; a|b for either (source=DR1|TV 2). " +
+                "Each trigger has its own cooldown. Read denon://catalog/capabilities for node types, scenes and plugin actions. " +
                 "The automation starts disabled unless enabled is true; the user turns it on in the app.",
                 ObjSchema(
                     ("automation", "object", "{ id?, name, enabled?, cooldownSeconds?, nodes: [{ id, type, x?, y?, config }], edges: [{ from, port, to }] }. Without id a new one is made.", true)),

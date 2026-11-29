@@ -56,10 +56,14 @@ public sealed class AutomationEngineService : BackgroundService
     private readonly RoomEffects _effects;
 
     private readonly object _gate = new();
-    private readonly Dictionary<string, DateTimeOffset> _lastRunByGraph = new(StringComparer.Ordinal);
+    /// <summary>
+    /// The last run per trigger ("graphId/triggerId"): each trigger has its own cooldown, so a busy trigger (a source
+    /// change) cannot block another one of the same automation (a "goodnight" webhook).
+    /// </summary>
+    private readonly Dictionary<string, DateTimeOffset> _lastRunByTrigger = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateOnly> _lastScheduleDayByNode = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AutomationRun> _lastRunResult = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, DateTimeOffset> _lastSkipNoticeByGraph = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> _lastSkipNoticeByTrigger = new(StringComparer.Ordinal);
     /// <summary>One ticket per event-started run in the loop window; under <see cref="_gate"/> (runs finish on other threads).</summary>
     private readonly List<LoopTicket> _recentEventRuns = [];
     private readonly Channel<RoomEvent> _pendingEvents = Channel.CreateBounded<RoomEvent>(new BoundedChannelOptions(256)
@@ -236,10 +240,10 @@ public sealed class AutomationEngineService : BackgroundService
             var detail = isWebhook
                 ? $"Webhook '{roomEvent.GetText("hook")}'"
                 : $"Event {AutomationTriggers.Describe(roomEvent)}";
-            if (!IsOutOfCooldown(graph, now, minimum))
+            if (!IsOutOfCooldown(graph, trigger, now, minimum))
             {
-                ReportCooldownSkip(graph, now, minimum, detail);
-                outcomes.Add(new TriggerOutcome(graph, TriggerOutcomeKind.Skipped, CooldownUntil(graph, minimum), null));
+                ReportCooldownSkip(graph, trigger, now, minimum, detail);
+                outcomes.Add(new TriggerOutcome(graph, TriggerOutcomeKind.Skipped, CooldownUntil(graph, trigger, minimum), null));
                 continue;
             }
 
@@ -250,11 +254,11 @@ public sealed class AutomationEngineService : BackgroundService
                 continue;
             }
 
-            if (!TryMarkRun(graph, now, minimum, out var mark))
+            if (!TryMarkRun(graph, trigger, now, minimum, out var mark))
             {
-                ReturnLoopTicket(ticket); // A schedule or app start of this graph got there first: no run, no count.
-                ReportCooldownSkip(graph, now, minimum, detail);
-                outcomes.Add(new TriggerOutcome(graph, TriggerOutcomeKind.Skipped, CooldownUntil(graph, minimum), null));
+                ReturnLoopTicket(ticket); // Another start of this trigger got there first: no run, no count.
+                ReportCooldownSkip(graph, trigger, now, minimum, detail);
+                outcomes.Add(new TriggerOutcome(graph, TriggerOutcomeKind.Skipped, CooldownUntil(graph, trigger, minimum), null));
                 continue;
             }
 
@@ -265,12 +269,12 @@ public sealed class AutomationEngineService : BackgroundService
         return outcomes;
     }
 
-    /// <summary>When the graph's cooldown ends, from its last run (null when it has none).</summary>
-    private DateTimeOffset? CooldownUntil(AutomationGraph graph, TimeSpan minimum)
+    /// <summary>When the trigger's cooldown ends, from its last run (null when it has none).</summary>
+    private DateTimeOffset? CooldownUntil(AutomationGraph graph, AutomationNode trigger, TimeSpan minimum)
     {
         lock (_gate)
         {
-            if (!_lastRunByGraph.TryGetValue(graph.Id, out var last))
+            if (!_lastRunByTrigger.TryGetValue(CooldownKey(graph, trigger), out var last))
             {
                 return null;
             }
@@ -319,13 +323,13 @@ public sealed class AutomationEngineService : BackgroundService
                     }
 
                     var detail = $"'{started}.exe' started";
-                    if (TryMarkRun(graph, now, MinAppLaunchCooldown, out var mark))
+                    if (TryMarkRun(graph, node, now, MinAppLaunchCooldown, out var mark))
                     {
                         runs.Add(RunAsync(graph, node, null, detail, dryRun: false, ct, now, mark));
                     }
                     else
                     {
-                        ReportCooldownSkip(graph, now, MinAppLaunchCooldown, detail);
+                        ReportCooldownSkip(graph, node, now, MinAppLaunchCooldown, detail);
                     }
                 }
             }
@@ -355,9 +359,9 @@ public sealed class AutomationEngineService : BackgroundService
                 // in the same minute.
                 _lastScheduleDayByNode[key] = today;
                 var scheduled = $"Scheduled {at:HH\\:mm}";
-                if (!TryMarkRun(graph, now, TimeSpan.Zero, out var mark))
+                if (!TryMarkRun(graph, node, now, TimeSpan.Zero, out var mark))
                 {
-                    ReportCooldownSkip(graph, now, TimeSpan.Zero, scheduled);
+                    ReportCooldownSkip(graph, node, now, TimeSpan.Zero, scheduled);
                     continue;
                 }
 
@@ -371,11 +375,13 @@ public sealed class AutomationEngineService : BackgroundService
     private List<AutomationGraph> EnabledGraphs() =>
         (_settingsStore.Current.AutomationGraphs ?? []).Where(static g => g.Enabled).ToList();
 
-    private bool IsOutOfCooldown(AutomationGraph graph, DateTimeOffset now, TimeSpan minimum)
+    private static string CooldownKey(AutomationGraph graph, AutomationNode trigger) => $"{graph.Id}/{trigger.Id}";
+
+    private bool IsOutOfCooldown(AutomationGraph graph, AutomationNode trigger, DateTimeOffset now, TimeSpan minimum)
     {
         lock (_gate)
         {
-            return IsOutOfCooldownLocked(graph, now, minimum);
+            return IsOutOfCooldownLocked(graph, trigger, now, minimum);
         }
     }
 
@@ -383,45 +389,46 @@ public sealed class AutomationEngineService : BackgroundService
     /// Checks the cooldown and marks the run in one step: the event loop and the 3-second tick run on different
     /// threads, and both may try to start the same graph.
     /// </summary>
-    private bool TryMarkRun(AutomationGraph graph, DateTimeOffset now, TimeSpan minimum, out CooldownMark mark)
+    private bool TryMarkRun(AutomationGraph graph, AutomationNode trigger, DateTimeOffset now, TimeSpan minimum, out CooldownMark mark)
     {
         lock (_gate)
         {
-            mark = new CooldownMark(now, _lastRunByGraph.TryGetValue(graph.Id, out var previous) ? previous : null);
-            if (!IsOutOfCooldownLocked(graph, now, minimum))
+            var key = CooldownKey(graph, trigger);
+            mark = new CooldownMark(key, now, _lastRunByTrigger.TryGetValue(key, out var previous) ? previous : null);
+            if (!IsOutOfCooldownLocked(graph, trigger, now, minimum))
             {
                 return false;
             }
 
-            _lastRunByGraph[graph.Id] = now;
+            _lastRunByTrigger[key] = now;
             return true;
         }
     }
 
     /// <summary>The cooldown mark a run set, and the one before it, so a run that changed nothing can give it back.</summary>
-    private readonly record struct CooldownMark(DateTimeOffset At, DateTimeOffset? Previous);
+    private readonly record struct CooldownMark(string Key, DateTimeOffset At, DateTimeOffset? Previous);
 
     /// <summary>
     /// Gives the cooldown back after a run that changed nothing (its checks said no, or it only waited): the cooldown
     /// is there to space out actions, so a test or a "no" must not block the next real run. Only undone while the
     /// mark is still this run's own.
     /// </summary>
-    private void ReleaseCooldownMark(string graphId, CooldownMark mark)
+    private void ReleaseCooldownMark(CooldownMark mark)
     {
         lock (_gate)
         {
-            if (!_lastRunByGraph.TryGetValue(graphId, out var current) || current != mark.At)
+            if (!_lastRunByTrigger.TryGetValue(mark.Key, out var current) || current != mark.At)
             {
                 return;
             }
 
             if (mark.Previous is { } previous)
             {
-                _lastRunByGraph[graphId] = previous;
+                _lastRunByTrigger[mark.Key] = previous;
             }
             else
             {
-                _lastRunByGraph.Remove(graphId);
+                _lastRunByTrigger.Remove(mark.Key);
             }
         }
     }
@@ -437,18 +444,19 @@ public sealed class AutomationEngineService : BackgroundService
     /// Says in the activity log that the cooldown blocked a trigger, so a webhook or event that seems to do nothing
     /// can be explained. At most once a minute per automation, so a busy event trigger cannot flood the log.
     /// </summary>
-    private void ReportCooldownSkip(AutomationGraph graph, DateTimeOffset now, TimeSpan minimum, string detail)
+    private void ReportCooldownSkip(AutomationGraph graph, AutomationNode trigger, DateTimeOffset now, TimeSpan minimum, string detail)
     {
         DateTimeOffset last, until;
+        var key = CooldownKey(graph, trigger);
         lock (_gate)
         {
-            if (!_lastRunByGraph.TryGetValue(graph.Id, out last) ||
-                (_lastSkipNoticeByGraph.TryGetValue(graph.Id, out var lastNotice) && now - lastNotice < TimeSpan.FromMinutes(1)))
+            if (!_lastRunByTrigger.TryGetValue(key, out last) ||
+                (_lastSkipNoticeByTrigger.TryGetValue(key, out var lastNotice) && now - lastNotice < TimeSpan.FromMinutes(1)))
             {
                 return;
             }
 
-            _lastSkipNoticeByGraph[graph.Id] = now;
+            _lastSkipNoticeByTrigger[key] = now;
             var cooldown = TimeSpan.FromSeconds(Math.Clamp(graph.CooldownSeconds, 0, 86400));
             until = last + (cooldown < minimum ? minimum : cooldown);
         }
@@ -458,7 +466,7 @@ public sealed class AutomationEngineService : BackgroundService
         ActivityLogged?.Invoke(new AutomationActivityEntry(now, graph.Name, message, Success: false, Skipped: true));
     }
 
-    private bool IsOutOfCooldownLocked(AutomationGraph graph, DateTimeOffset now, TimeSpan minimum)
+    private bool IsOutOfCooldownLocked(AutomationGraph graph, AutomationNode trigger, DateTimeOffset now, TimeSpan minimum)
     {
         var cooldown = TimeSpan.FromSeconds(Math.Clamp(graph.CooldownSeconds, 0, 86400));
         if (cooldown < minimum)
@@ -466,7 +474,7 @@ public sealed class AutomationEngineService : BackgroundService
             cooldown = minimum;
         }
 
-        return !_lastRunByGraph.TryGetValue(graph.Id, out var last) || now - last >= cooldown;
+        return !_lastRunByTrigger.TryGetValue(CooldownKey(graph, trigger), out var last) || now - last >= cooldown;
     }
 
     /// <summary>
@@ -556,7 +564,7 @@ public sealed class AutomationEngineService : BackgroundService
         {
             if (mark is { } own)
             {
-                ReleaseCooldownMark(graph.Id, own);
+                ReleaseCooldownMark(own);
             }
 
             ReturnLoopTicket(ticket);
@@ -683,11 +691,15 @@ public sealed class AutomationEngineService : BackgroundService
 
         public Task DelayAsync(TimeSpan delay, CancellationToken ct) => inner.DelayAsync(delay, ct);
 
-        public Task<string> SetLearnedVolumeAsync(CancellationToken ct)
+        public Task<string> SetLearnedVolumeAsync(int? pinTo, CancellationToken ct)
         {
             Stamp(EventTelemetryLog.StreamAvr);
-            return inner.SetLearnedVolumeAsync(ct);
+            return inner.SetLearnedVolumeAsync(pinTo, ct);
         }
+
+        public ListeningSource? GetCurrentSource() => inner.GetCurrentSource();
+
+        public (double Level, bool Pinned)? GetLearnedLevel(string key) => inner.GetLearnedLevel(key);
 
         private void Stamp(params string[] domains)
         {
@@ -847,9 +859,18 @@ public sealed class AutomationEngineService : BackgroundService
 
         public Task DelayAsync(TimeSpan delay, CancellationToken ct) => Task.Delay(delay, ct);
 
-        public Task<string> SetLearnedVolumeAsync(CancellationToken ct) =>
-            engine._volumeMemory?.ApplyLearnedNowAsync(AutomationTriggers.AutomationOrigin, ct)
+        public Task<string> SetLearnedVolumeAsync(int? pinTo, CancellationToken ct) =>
+            engine._volumeMemory?.ApplyLearnedNowAsync(AutomationTriggers.AutomationOrigin, ct, pinTo)
             ?? throw new InvalidOperationException("Volume memory is not running.");
+
+        public ListeningSource? GetCurrentSource()
+        {
+            var snapshot = engine._stateStore.Snapshot;
+            return ListeningSource.From(snapshot.IsConnected ? snapshot.Status : null, engine._pluginHost.GetPlugins());
+        }
+
+        public (double Level, bool Pinned)? GetLearnedLevel(string key) =>
+            engine._volumeMemory?.Store.Find(key) is { } learned ? (learned.Level, learned.Pinned) : null;
 
         private ScenePreset? FindScene(string sceneId) =>
             engine._settingsStore.Current.Receiver.Scenes.FirstOrDefault(s => string.Equals(s.Id, sceneId, StringComparison.OrdinalIgnoreCase));

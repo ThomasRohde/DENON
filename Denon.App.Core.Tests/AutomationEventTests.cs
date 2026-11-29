@@ -106,11 +106,20 @@ public sealed class AutomationEventTests : IDisposable
             return DelayGate?.Task ?? Task.CompletedTask;
         }
 
-        public Task<string> SetLearnedVolumeAsync(CancellationToken ct)
+        public Task<string> SetLearnedVolumeAsync(int? pinTo, CancellationToken ct)
         {
-            lock (Calls) Calls.Add("learned-volume");
-            return Task.FromResult("Volume 42 for DR1 (learned)");
+            lock (Calls) Calls.Add(pinTo is { } pin ? $"learned-volume:pin={pin}" : "learned-volume");
+            return Task.FromResult(pinTo is { } p ? $"Volume {p} for DR1 (pinned)" : "Volume 42 for DR1 (learned)");
         }
+
+        /// <summary>What plays now (the What plays now condition); null is standby or not known.</summary>
+        public ListeningSource? Current { get; set; } = ListeningSource.Create("tv_channel", "DR1");
+
+        public ListeningSource? GetCurrentSource() => Current;
+
+        public Dictionary<string, (double Level, bool Pinned)> Levels { get; } = new() { ["tv_channel:dr1"] = (45, false) };
+
+        public (double Level, bool Pinned)? GetLearnedLevel(string key) => Levels.TryGetValue(key, out var level) ? level : null;
     }
 
     // ---- Event bus -----------------------------------------------------------------------------------------
@@ -808,8 +817,10 @@ public sealed class AutomationEventTests : IDisposable
     }
 
     [Fact]
-    public async Task Engine_ScheduleHonoursTheGraphCooldown()
+    public async Task Engine_EachTriggerHasItsOwnCooldown()
     {
+        // One automation, two triggers: a webhook run does not block the schedule (or a busy source trigger a
+        // "goodnight" webhook), but each trigger keeps its own cooldown.
         var graph = SceneGraph("both", Node("t", AutomationNodeTypes.TriggerWebhook, ("hook", "home")), cooldown: 120);
         graph.Nodes.Add(Node("s", AutomationNodeTypes.TriggerSchedule, ("time", "22:00"), ("days", "Daily")));
         graph.Edges.Add(Edge("s", "a"));
@@ -819,9 +830,73 @@ public sealed class AutomationEventTests : IDisposable
         var offset = TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 11, 25));
         var webhookAt = new DateTimeOffset(2026, 11, 25, 21, 59, 50, offset);
         Assert.Single(await rig.Engine.HandleRoomEventAsync(Hook("home"), webhookAt));
-        await rig.Engine.EvaluateTickAsync(webhookAt.AddSeconds(20), default); // 22:00:10, inside the 120 s cooldown
+        await rig.Engine.EvaluateTickAsync(webhookAt.AddSeconds(20), default); // 22:00:10: the schedule's own cooldown is free
         await rig.Engine.EvaluateTickAsync(webhookAt.AddSeconds(60), default); // 22:00:50, still today's slot
-        Assert.Equal(new[] { "scene:movie-night" }, rig.Effects.Calls);
+        Assert.Empty(await rig.Engine.HandleRoomEventAsync(Hook("home"), webhookAt.AddSeconds(30))); // the webhook's own 120 s
+        Assert.Equal(new[] { "scene:movie-night", "scene:movie-night" }, rig.Effects.Calls);
+    }
+
+    [Fact]
+    public void Filters_take_alternatives_with_a_bar()
+    {
+        var tv2 = Event("source.changed", data: [("source", "TV 2"), ("kind", "tv_channel")]);
+        Assert.True(AutomationTriggers.FilterMatches(tv2, AutomationTriggers.ParseFilter("source=DR1|TV 2")));
+        Assert.True(AutomationTriggers.FilterMatches(tv2, AutomationTriggers.ParseFilter("source = DR1 | tv 2, kind=tv_channel")));
+        Assert.False(AutomationTriggers.FilterMatches(tv2, AutomationTriggers.ParseFilter("source!=DR1|TV 2")));
+        Assert.True(AutomationTriggers.FilterMatches(tv2, AutomationTriggers.ParseFilter("source!=DR1|DR2")));
+        Assert.False(AutomationTriggers.FilterMatches(tv2, AutomationTriggers.ParseFilter("source=DR1|DR2")));
+    }
+
+    [Fact]
+    public void What_plays_now_checks_the_source_and_its_kind()
+    {
+        var effects = new FakeEffects { Current = ListeningSource.Create("tv_channel", "TV 2") };
+        var now = DateTimeOffset.Now;
+        var ev = Event("manual");
+        (bool Pass, string Why) Check(string source, string kind) =>
+            AutomationGraphRunner.Evaluate(Node("c", AutomationNodeTypes.ConditionSource, ("source", source), ("kind", kind)), ev, effects, now);
+
+        Assert.True(Check("DR1|TV 2", "tv_channel").Pass);
+        Assert.True(Check("", "any").Pass);
+        Assert.Equal("Yes: TV 2 (TV channel) plays now.", Check("tv 2", "").Why);
+        Assert.False(Check("DR1|DR2", "").Pass);
+        Assert.Equal("No: TV 2 (TV channel) plays now.", Check("", "cast").Why);
+
+        effects.Current = null;
+        var (pass, why) = Check("", "any");
+        Assert.False(pass);
+        Assert.StartsWith("Nothing known plays now", why);
+    }
+
+    [Fact]
+    public async Task Learned_volume_pins_what_plays_and_a_dry_run_says_which_level()
+    {
+        var graph = new AutomationGraph
+        {
+            Id = "kids", Name = "kids", Enabled = true,
+            Nodes =
+            [
+                Node("t", AutomationNodeTypes.TriggerSource, ("filter", "kind=tv_channel")),
+                Node("pin", AutomationNodeTypes.ActionLearnedVolume, ("pin", "38")),
+                Node("plain", AutomationNodeTypes.ActionLearnedVolume),
+            ],
+            Edges = [Edge("t", "pin"), Edge("pin", "plain")],
+        };
+        var effects = new FakeEffects();
+        var trigger = graph.FindNode("t")!;
+
+        var dry = await AutomationGraphRunner.RunAsync(graph, trigger, null, "Dry run", effects, dryRun: true, DateTimeOffset.Now, default);
+        Assert.Equal(["Pin DR1 at 38", "Set DR1 to its learned volume 45"], dry.Steps.Skip(1).Select(static s => s.Message));
+        Assert.Empty(effects.Calls);
+
+        await AutomationGraphRunner.RunAsync(graph, trigger, null, "Run", effects, dryRun: false, DateTimeOffset.Now, default);
+        Assert.Equal(["learned-volume:pin=38", "learned-volume"], effects.Calls);
+
+        Assert.Empty(AutomationGraphValidator.Validate(graph));
+        graph.FindNode("pin")!.Config["pin"] = "120";
+        graph.Nodes.Add(Node("c", AutomationNodeTypes.ConditionSource, ("kind", "radio")));
+        graph.Edges.Add(Edge("plain", "c"));
+        Assert.Equal(["pin", "c"], AutomationGraphValidator.Validate(graph).Select(static p => p.NodeId));
     }
 
     [Fact]

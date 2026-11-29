@@ -405,6 +405,32 @@ public sealed class VolumeMemoryTests : IDisposable
     }
 
     [Fact]
+    public async Task A_pin_keeps_a_source_at_its_volume_and_listening_does_not_move_it()
+    {
+        // "Kids channel at 38": the automation pins it, so Volume memory itself sets 38 on the next switch too, and
+        // the two never set different levels for one switch.
+        var rig = await CreateRigAsync();
+        using var _ = rig.Cleanup;
+        rig.Store.Learn(ListeningSource.Create("input", "Media Player"), 55, 60, T0);
+        rig.State.UpdateStatus(Status("MPLAY", 55));
+
+        Assert.Equal("Volume 38 for Media Player (pinned)", await rig.Service.ApplyLearnedNowAsync("automation", CancellationToken.None, pinTo: 38));
+        Assert.Equal((38, true), rig.Set[^1]);
+        var pinned = rig.Store.Find("input:media player")!;
+        Assert.True(pinned.Pinned);
+        Assert.Equal(38, pinned.Level);
+
+        rig.Store.Learn(ListeningSource.Create("input", "Media Player"), 60, 3600, T0.AddHours(1)); // an hour at 60
+        Assert.Equal(38, rig.Store.Find("input:media player")!.Level);
+        Assert.Equal(3660, rig.Store.Find("input:media player")!.Seconds);
+
+        // Never above the safe volume (65 by default), and a new source can be pinned before it is learned.
+        rig.State.UpdateStatus(Status("TV", 40));
+        rig.OnSet = level => rig.State.UpdateStatus(Status("TV", level)); // the receiver follows each fade step
+        Assert.Equal("Volume 65 for TV Audio (pinned)", await rig.Service.ApplyLearnedNowAsync("automation", CancellationToken.None, pinTo: 90));
+    }
+
+    [Fact]
     public async Task Flipping_through_sources_or_the_app_starting_sets_nothing()
     {
         var rig = await CreateRigAsync();

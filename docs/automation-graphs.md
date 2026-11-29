@@ -31,6 +31,9 @@ editor, a page that the app serves on `127.0.0.1` (the Insights server) and show
 - `x`, `y`: the node's top-left position on the canvas, in canvas units. Only the editor uses them.
 - `config`: a flat map of strings. Plugin action parameters use keys `p:<name>`, e.g. `p:roomId`.
 - `edges`: `port` is the output port of `from`. Every node except a trigger has one input.
+- `filter` (on triggers and conditions): `key=value` terms, comma-separated, all of which must match;
+  `key!=value` for "not"; `a|b` for either value (`source=DR1|TV 2`; `source!=DR1|TV 2` matches neither). `stream`,
+  `device` and `origin` test the event itself, other keys its data.
 
 ## Node types
 
@@ -45,11 +48,12 @@ editor, a page that the app serves on `127.0.0.1` (the Insights server) and show
 | `condition.time` | condition | `yes`, `no` | `from`, `to` (`HH:mm`, may pass midnight), `days` |
 | `condition.receiver` | condition | `yes`, `no` | `power` (`any`, `on`, `standby`, `idle` = standby, or on with HEOS stopped or paused; another input is never idle), `input` (code or empty), `muted` (`any`, `yes`, `no`) |
 | `condition.recent_event` | condition | `yes`, `no` | `event` (names, comma-separated, `*` suffix allowed), `seconds` (1–3600), `filter` (e.g. `origin=external`): yes when a matching event happened that recently; the triggering event never counts |
+| `condition.source` | condition | `yes`, `no` | What plays now, as Volume memory names it: `source` (names, `a|b` for either; empty for any), `kind` (`any`, `tv_channel`, `tv_app`, `cast`, `appletv`, `input`). No in standby and while the TV has not said what plays |
 | `action.scene` | action | `out` | `sceneId` |
 | `action.plugin` | action | `out` | `pluginId`, `actionId`, `p:<name>` parameters |
 | `action.receiver` | action | `out` | `command` (`power_on`, `power_off`, `mute`, `unmute`, `volume`, `input`, `sound_mode`, `zone2_on`, `zone2_off`, `zone2_volume`, `zone2_source`, `zone2_mute`, `zone2_unmute`, `group_with`, `ungroup`, `group_volume`), `value` |
 | `action.delay` | action | `out` | `seconds` (1–600) |
-| `action.learned_volume` | action | `out` | none: sets the Volume memory level of what plays now (capped at the safe volume) |
+| `action.learned_volume` | action | `out` | `pin` (optional, 0–98): without it, sets the Volume memory level of what plays now; with it, pins what plays now at that level first, so Volume memory keeps it there and stops learning it (Forget on the Volume memory page undoes it). Capped at the safe volume |
 
 `trigger.source` fires on `source.changed`, which Volume memory publishes when what plays through the receiver changes
 and holds for 5 s. Its data: `source` (the name), `kind` (`tv_channel`, `tv_app`, `cast`, `appletv`, `input`), `key`
@@ -71,15 +75,17 @@ The `value` of `action.receiver` by command:
 ## How a run works
 
 1. A trigger fires with an event: a room event, a webhook call (its JSON fields are the event data), a schedule or an
-   app start. The graph runs only if it is enabled and out of its cooldown. Only a run that acts (a scene, plugin
-   or receiver step ran or failed) starts the cooldown; a run whose checks said no, or that only waited, gives it
-   back. A trigger that the cooldown blocks is written to the activity log (at most once a minute per graph).
+   app start. The graph runs only if it is enabled and that trigger is out of its cooldown: each trigger has its own
+   cooldown (`cooldownSeconds`), so a busy trigger (a source change) never blocks another one of the same graph (a
+   webhook). Only a run that acts (a scene, plugin or receiver step ran or failed) starts the cooldown; a run whose
+   checks said no, or that only waited, gives it back. A trigger that the cooldown blocks is written to the activity
+   log (at most once a minute per trigger).
 2. Graphs that one event (or one tick) starts run side by side, each from that moment: a graph that waits holds up
    neither the others nor the next event. The runner walks the edges from that trigger. An action runs, then its `out` edges run in the order they were made.
    A condition follows `yes` or `no`. A node with several outgoing edges runs each branch in turn.
 3. A run stops after 100 steps. Graphs must have no cycles (the editor and the server refuse them).
 4. Loop protection as for room event rules: events caused by an automation never start an event trigger, event
-   triggers wait at least 10 s per graph, and more than 20 event-started runs in a minute pause event triggers for a
+   triggers wait at least 10 s per trigger, and more than 20 event-started runs in a minute pause event triggers for a
    minute. Webhooks are not paused. Only runs that acted count: a run whose checks said no gives back its cooldown
    and its loop-guard count, since it cannot have caused a loop.
 5. A webhook call starts its automations itself and waits up to 4 s for them, then answers
@@ -104,7 +110,7 @@ A body over 512 KB gets `413`. All answers are JSON.
 | `PUT /api/automations/{id}` body `Graph` | `200 { graph }` or `400 { error, problems: [{ nodeId?, message }] }` |
 | `DELETE /api/automations/{id}` | `200 { deleted: id }` |
 | `POST /api/automations/{id}/enabled` body `{ enabled: bool }` | `200 { graph }`: changes only `enabled` of the saved graph (the on/off switch) |
-| `POST /api/automations/{id}/test` body `{ dryRun: bool, triggerNodeId?: string, data?: { key: value }, graph?: Graph }` | `200 Run`; with `graph`, that unsaved graph runs instead of the saved one (the editor's Dry run sends its draft this way and saves nothing) |
+| `POST /api/automations/{id}/test` body `{ dryRun: bool, triggerNodeId?: string, data?: { key: value }, graph?: Graph }` | `200 Run`; with `graph`, that unsaved graph runs instead of the saved one (the editor's Dry run sends its draft this way and saves nothing). `data` is the event data the run's conditions see: the editor sends a selected trigger's "Dry run with data" field (`source=DR Ramasjang, kind=tv_channel`), on a dry run only |
 
 `Run`: `{ at, graphId, trigger, dryRun, success, summary, steps: [{ nodeId, outcome, message }] }` where `outcome` is
 `ran`, `yes`, `no`, `failed`, `skipped` or `would-run` (dry run). `runs` in the list holds the last run per graph.

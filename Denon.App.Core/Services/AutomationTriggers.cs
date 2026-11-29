@@ -93,7 +93,10 @@ public static partial class AutomationTriggers
                 _ => roomEvent.GetText(term.Key),
             };
 
-            var equal = actual is not null && string.Equals(actual.Trim(), term.Value, StringComparison.OrdinalIgnoreCase);
+            // "source=DR1|TV 2" matches either value; "source!=DR1|TV 2" matches neither.
+            var equal = actual is not null && term.Value
+                .Split('|', StringSplitOptions.TrimEntries)
+                .Any(value => string.Equals(actual.Trim(), value, StringComparison.OrdinalIgnoreCase));
             if (equal == term.Negate)
             {
                 return false;
