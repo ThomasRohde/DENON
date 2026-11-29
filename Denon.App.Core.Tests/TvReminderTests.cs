@@ -100,6 +100,23 @@ public sealed class TvReminderTests : IDisposable
     }
 
     [Fact]
+    public void The_TVs_channel_list_is_kept_for_when_the_TV_is_off()
+    {
+        // Series reminders and the Guide match schedules to the TV's channels: after a restart with the TV off, the
+        // list the TV sent last time is used.
+        LgTvChannel[] channels = [new("3_18_1_1", "1", "DR1", false), new("3_19_2_2", "2", "TV 2", false)];
+        TvChannelListFile.Save(_dir, channels, _warnings.Add);
+
+        Assert.Equal(channels, TvChannelListFile.Load(_dir, _warnings.Add));
+        Assert.Empty(_warnings);
+
+        File.WriteAllText(Path.Combine(_dir, TvChannelListFile.FileName), "[ broken");
+        Assert.Empty(TvChannelListFile.Load(_dir, _warnings.Add));
+        Assert.Single(_warnings);
+        Assert.Empty(TvChannelListFile.Load(Path.Combine(_dir, "none"), _warnings.Add));
+    }
+
+    [Fact]
     public void A_damaged_file_starts_without_reminders()
     {
         Directory.CreateDirectory(_dir);

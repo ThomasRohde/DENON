@@ -683,6 +683,10 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     {
         _channels = channels;
         _scheduleCache?.SetTvChannels(channels);
+        if (_context is { } context)
+        {
+            TvChannelListFile.Save(context.Storage.PluginDataDirectory, channels, context.Logger.Warning);
+        }
         RefreshChannelLogos();
     }
 
