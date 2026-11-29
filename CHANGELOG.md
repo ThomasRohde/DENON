@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.57] - 2026-11-29
+
 ### Added
 - **The phone remote is an iPhone app**: Share → Add to Home Screen gives a full-screen app with its own icon that
   keeps the pairing, follows Dark and Light, fits around the notch and the home bar, and grows with the iPhone's Text
