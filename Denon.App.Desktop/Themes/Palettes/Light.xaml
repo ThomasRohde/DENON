@@ -137,10 +137,12 @@
     <Color x:Key="SuccessTextColor">#047857</Color> <!-- AccentEmeraldText -->
     <Color x:Key="SuccessBgColor">#E2F5EC</Color> <!-- AccentEmeraldSubtleBg -->
     <Color x:Key="SuccessBgDeepColor">#EEF9F4</Color> <!-- AccentEmeraldSubtleBgDeep -->
+    <Color x:Key="SuccessBgStrongColor">#D1F2E4</Color> <!-- AccentEmeraldDeeper -->
     <Color x:Key="SuccessBorderColor">#A7DFC6</Color> <!-- AccentEmeraldBorder -->
     <!-- Warning: needs attention, standby, unsaved changes. -->
     <Color x:Key="WarningColor">#A84D07</Color> <!-- AccentAmber -->
     <Color x:Key="WarningBrightColor">#D97706</Color> <!-- AccentAmberBright -->
+    <Color x:Key="WarningDeepColor">#92400E</Color> <!-- AccentAmberDeep -->
     <Color x:Key="WarningTextColor">#92400E</Color> <!-- AccentAmberText -->
     <Color x:Key="WarningBgColor">#FDF2D8</Color> <!-- AccentAmberSubtleBg -->
     <Color x:Key="WarningBgDeepColor">#FEF8EA</Color> <!-- AccentAmberSubtleBgDeep -->
@@ -158,6 +160,7 @@
     <!-- Info: neutral news, running checks, info badges. -->
     <Color x:Key="InfoColor">#0E7490</Color> <!-- AccentCyanBright -->
     <Color x:Key="InfoBgColor">#E0F3F9</Color> <!-- AccentCyanSubtleBg -->
+    <Color x:Key="InfoBgStrongColor">#BFD7F5</Color> <!-- AccentBlueSubtleBg -->
     <Color x:Key="InfoTextColor">#1D4ED8</Color> <!-- AccentBlueText -->
     <Color x:Key="InfoTextSoftColor">#1E3A8A</Color> <!-- AccentBlueTextSoft -->
     <Color x:Key="InfoBorderColor">#BFD7F5</Color> <!-- AccentBlueSubtleBg -->
