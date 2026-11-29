@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.44] - 2026-11-29
+
 ### Fixed
 - **Focus ring on the STANDBY button, the plugin cards and the Help page buttons.** Their styles set no focus ring,
   so Tab showed WPF's 1 px dotted line, which can hardly be seen in Dark. They now have the app's accent ring. A test
