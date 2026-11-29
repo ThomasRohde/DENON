@@ -13,13 +13,22 @@ internal sealed class TvPowerTracker
 {
     private bool _reportedOn;
     private bool _powerOnReported;
+    private DateTimeOffset _offAt = DateTimeOffset.MinValue;
+    private bool _offWasDrop;
 
     /// <summary>The last on/standby value reported.</summary>
     public bool ReportedOn => _reportedOn;
 
+    /// <summary>
+    /// The last "on" was a real power-on: the TV came out of a standby it reported on its connection, or it was gone
+    /// for at least <paramref name="gap"/>. A short network drop while the TV stayed on is not one.
+    /// </summary>
+    public bool WasPowerOn(DateTimeOffset now, TimeSpan gap) =>
+        _reportedOn && (!_offWasDrop || now - _offAt >= gap);
+
     /// <summary>One state change. Returns the new on value when it changed (else null), and whether this step woke
     /// the TV on the same connection, so the next app counts as a power-on.</summary>
-    public (bool? PowerChangedTo, bool WokeOnSameConnection) Step(LgTvLiveState prev, LgTvLiveState state)
+    public (bool? PowerChangedTo, bool WokeOnSameConnection) Step(LgTvLiveState prev, LgTvLiveState state, DateTimeOffset now)
     {
         bool? known = !state.IsConnected ? false
             : IsUnknown(state.PowerState) ? null
@@ -34,11 +43,23 @@ internal sealed class TvPowerTracker
         var woke = !_powerOnReported && prev.IsConnected && state.IsConnected &&
                    SmartTvPlugin.IsStandbyPowerState(prev.PowerState) && known == true;
 
+        if (known == false && state.IsConnected)
+        {
+            // The TV says it is in standby (also after a drop already counted as off): a wake from here is a
+            // real power-on, however soon it comes.
+            _offWasDrop = false;
+        }
+
         bool? changedTo = null;
         if (known is { } on && on != _reportedOn)
         {
             _reportedOn = on;
             changedTo = on;
+            if (!on)
+            {
+                _offAt = now;
+                _offWasDrop = !state.IsConnected; // gone from the network, not a standby the TV reported
+            }
         }
 
         return (changedTo, woke);

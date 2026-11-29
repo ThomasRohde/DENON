@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **"Wake Denon and use HDMI ARC when the TV turns ON"** (Smart TV 2.5.0, Settings → DENON AVR COORDINATION, off by
+  default): the mirror of "Wake TV when Denon powers ON". On each power-on the TV reports, also from its own remote, a
+  Denon in standby comes on and selects TV (HDMI ARC arrives on TV Audio); a Denon already on keeps its input. The TV's
+  sound goes to HDMI ARC: an LG TV falls back to its own speakers when the receiver goes to standby first, and then
+  does not wake the receiver over HDMI-CEC. The Smart TV plugin now declares receiver control for it.
+
 ## [2.10.53] - 2026-11-29
 
 ### Fixed

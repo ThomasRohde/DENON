@@ -42,6 +42,9 @@ public sealed class SmartTvConfig
 
     public bool TurnOffWithDenonStandby { get; set; }
 
+    /// <summary>When the TV turns on: wake the Denon (and select TV), and send the TV's sound to HDMI ARC.</summary>
+    public bool WakeDenonWithTvPowerOn { get; set; }
+
     public bool ShowSceneToastOnTv { get; set; } = true;
 
     public bool SwitchToArcOnDenonPowerOn { get; set; }
