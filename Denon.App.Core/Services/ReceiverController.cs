@@ -31,6 +31,15 @@ public sealed class ReceiverController
     private readonly object _pushRefreshSync = new();
     private CancellationTokenSource? _pushRefreshCts;
 
+    /// <summary>Guards <see cref="_inputNames"/> and <see cref="_inputNamesHost"/>.</summary>
+    private readonly object _inputNamesSync = new();
+    private ReceiverInputNames _inputNames = ReceiverInputNames.Empty;
+    private string? _inputNamesHost;
+
+    /// <summary>The port 23 link the names were read on, and whether the receiver was on then (see <see cref="ReadInputNamesOnNewLinkAsync"/>).</summary>
+    private long _inputNamesLinkGeneration;
+    private bool _inputNamesReadWhileOn;
+
     public ReceiverController(
         HeosClient heosClient,
         DenonAvrClient avrClient,
@@ -59,6 +68,28 @@ public sealed class ReceiverController
 
     /// <summary>A number for the open port 23 link (a new one for each connection), or 0 when none is open.</summary>
     public long AvrLinkGeneration => _avrClient.OpenLinkGeneration;
+
+    /// <summary>
+    /// The receiver's own input names and hidden inputs (SSFUN and SSSOD). Empty for a model that does not report
+    /// them, and until the first read on a link.
+    /// </summary>
+    public ReceiverInputNames InputNames
+    {
+        get
+        {
+            lock (_inputNamesSync)
+            {
+                return _inputNames;
+            }
+        }
+    }
+
+    /// <summary>
+    /// <see cref="InputNames"/> changed: a read on a new link, a line the receiver pushed, or another receiver in the
+    /// settings (back to empty). Raised on a background thread, in order, under a lock: a handler must not block or
+    /// wait for another thread (post to the UI thread instead).
+    /// </summary>
+    public event Action<ReceiverInputNames>? InputNamesChanged;
 
     /// <summary>The saved station this app started last; null after another source took over. Kept on disk.</summary>
     private string? LastPlayedStation
@@ -1435,6 +1466,11 @@ public sealed class ReceiverController
                 ? acoustics => _avrClient.LatestLiveState(received)?.ApplyAcousticsTo(acoustics) ?? acoustics
                 : null);
 
+        if (received.Lines.Any(ReceiverInputNames.IsInputNameLine))
+        {
+            MergeInputNames(host, ReceiverInputNames.Parse(received.Lines));
+        }
+
         if (before is { IsAvrConfirmed: true } &&
             _stateStore.Snapshot.Status is { } after &&
             (before.IsPoweredOn != after.IsPoweredOn ||
@@ -1442,6 +1478,62 @@ public sealed class ReceiverController
              !string.Equals(before.InputSource, after.InputSource, StringComparison.OrdinalIgnoreCase)))
         {
             ScheduleRefreshAfterPush();
+        }
+    }
+
+    /// <summary>
+    /// Reads the input names once on each new port 23 link, and once more after power on when the read in standby got
+    /// no answer (some models do not answer in standby). A model that never answers costs two short waits per link.
+    /// </summary>
+    private async Task ReadInputNamesOnNewLinkAsync(ReceiverSettings settings, AvrDeviceStatus avrStatus, CancellationToken cancellationToken)
+    {
+        var generation = _avrClient.OpenLinkGeneration;
+        if (generation == 0 ||
+            (generation == _inputNamesLinkGeneration && (_inputNamesReadWhileOn || !avrStatus.IsPoweredOn)))
+        {
+            return;
+        }
+
+        _inputNamesLinkGeneration = generation;
+        _inputNamesReadWhileOn = avrStatus.IsPoweredOn;
+        if (await _avrClient.TryGetInputNamesAsync(settings, cancellationToken) is { } names)
+        {
+            _inputNamesReadWhileOn = true;
+            MergeInputNames(settings.Host, names);
+        }
+    }
+
+    /// <summary>Another receiver in the settings: its inputs are not the old one's, so the old names go at once.</summary>
+    private void ForgetInputNamesOfOtherHost(string host)
+    {
+        lock (_inputNamesSync)
+        {
+            if (_inputNamesHost is not { } old || string.Equals(old, host, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            _inputNames = ReceiverInputNames.Empty;
+            _inputNamesHost = null;
+            InputNamesChanged?.Invoke(ReceiverInputNames.Empty);
+        }
+    }
+
+    /// <summary>Puts what the receiver at <paramref name="host"/> said on top of the names already in (see <see cref="ReceiverInputNames.Merge"/>).</summary>
+    private void MergeInputNames(string host, ReceiverInputNames read)
+    {
+        lock (_inputNamesSync)
+        {
+            var sameHost = string.Equals(_inputNamesHost, host, StringComparison.OrdinalIgnoreCase);
+            var next = (sameHost ? _inputNames : ReceiverInputNames.Empty).Merge(read);
+            if (sameHost && next.Equals(_inputNames))
+            {
+                return;
+            }
+
+            _inputNames = next;
+            _inputNamesHost = host;
+            InputNamesChanged?.Invoke(next);
         }
     }
 
@@ -1476,6 +1568,7 @@ public sealed class ReceiverController
 
     private async Task<ReceiverStatus> GetMergedStatusAsync(ReceiverSettings settings, CancellationToken cancellationToken)
     {
+        ForgetInputNamesOfOtherHost(settings.Host);
         var heosStatus = await _heosClient.GetStatusAsync(settings, cancellationToken);
         AvrDeviceStatus? avrStatus = null;
         try
@@ -1484,6 +1577,7 @@ public sealed class ReceiverController
             _avrProtocolAvailable = true;
             _hasConfirmedAvrOnce = true;
             _consecutiveAvrFailures = 0;
+            await ReadInputNamesOnNewLinkAsync(settings, avrStatus, cancellationToken);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {

@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Input names from the receiver.** The Control deck, the tray, the Zone 2 pickers (Deck and scene editor), Ctrl+K,
+  the automation editor, the phone remote and MCP show the names you gave the inputs on the receiver (Setup → Inputs →
+  Rename), and leave out the inputs you hid there (Source Delete). The app reads them once per connection
+  (`SSFUN ?` and `SSSOD ?`, X-series from 2016 on) and when the receiver sends a change. The input codes stay the
+  same; only the names change. A model that does not answer keeps the standard Denon names. MCP `get_room_state` has a
+  new `inputName` field.
+
 ## [2.10.48] - 2026-11-29
 
 ### Added

@@ -4,6 +4,7 @@ using System.Windows;
 using Denon.App.Core.Heos;
 using Denon.App.Core.Infrastructure;
 using Denon.App.Core.Mcp;
+using Denon.App.Core.Models;
 using Denon.App.Core.Plugins;
 using Denon.App.Core.Setup;
 using Denon.App.Core.Services;
@@ -143,7 +144,13 @@ public partial class App : System.Windows.Application
             builder.Services.AddSingleton<WindowsStartupService>();
             builder.Services.AddSingleton<GlobalHotkeyService>();
             builder.Services.AddSingleton(_ => new LastStationFile());
-            builder.Services.AddSingleton<ReceiverController>();
+            builder.Services.AddSingleton(sp =>
+            {
+                var controller = ActivatorUtilities.CreateInstance<ReceiverController>(sp);
+                // The receiver's own input names go app-wide: the Deck, Zone 2, Ctrl+K, the tray, MCP and the editor.
+                controller.InputNamesChanged += static names => DenonCatalog.UseReceiverInputNames(names);
+                return controller;
+            });
             builder.Services.AddSingleton(sp => new ReceiverSetupService(
                 sp.GetRequiredService<ReceiverController>(),
                 sp.GetRequiredService<ReceiverStateStore>(),

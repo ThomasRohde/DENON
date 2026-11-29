@@ -65,9 +65,14 @@ public sealed partial class MainViewModel
     private int? _heosGroupVolume;
     private int? _heosGroupId;
     private string? _ownHeosPlayerName;
+    private IReadOnlyList<InputSourceItem> _zone2Sources = ToInputItems(DenonCatalog.Zone2Sources);
 
-    public IReadOnlyList<InputSourceItem> Zone2Sources { get; } =
-        DenonCatalog.Zone2Sources.Select(static s => new InputSourceItem(s.Code, s.DisplayName, s.ShortLabel)).ToList();
+    /// <summary>The Zone 2 picker's sources (see <see cref="DenonCatalog.Zone2Sources"/>); a new list when the receiver's names change.</summary>
+    public IReadOnlyList<InputSourceItem> Zone2Sources
+    {
+        get => _zone2Sources;
+        private set => SetProperty(ref _zone2Sources, value);
+    }
 
     public ObservableCollection<HeosPlayerChip> HeosPlayerChips { get; } = [];
 

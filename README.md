@@ -108,6 +108,8 @@ Denon Desktop combines the **HEOS CLI Protocol (TCP `:1255`)** for streaming, me
 > **Recommended Receiver Setting:** On your Denon/Marantz receiver, enable **`Setup → Network → Network Control → Always On`** so Denon Desktop can wake your receiver from Standby and discover it reliably at any time.
 >
 > **Note on AVR Telnet (`:23`):** Denon/Marantz receivers accept only one concurrent Telnet `:23` connection at a time. Close other Telnet-based remote apps if AVR commands time out, or click **Reset Links** in Health & Support.
+>
+> **Input names from the receiver:** The app shows the names you gave the inputs on the receiver (Setup → Inputs → Rename) and hides the inputs you hid there (Source Delete). It reads them over `:23` (`SSFUN ?` and `SSSOD ?`, X-series from 2016 on) once per connection, and when the receiver says they changed. A model that does not answer gets the standard Denon names.
 
 ---
 
