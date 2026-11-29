@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.55] - 2026-11-29
+
 ### Fixed
 - **HDMI ARC stays on after the TV wakes the Denon** (Smart TV 2.5.1): after an HDMI-CEC wake the LG dropped ARC to
   its speakers while the audio link to the Denon started (ARC → speakers → ARC → speakers within 4 s), after the
