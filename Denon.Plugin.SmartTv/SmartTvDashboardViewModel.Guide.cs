@@ -297,32 +297,35 @@ public sealed partial class SmartTvDashboardViewModel
     /// <summary>The channel's cached logo (tv-logos), small and frozen; null without one.</summary>
     private ImageSource? Logo(string channelName)
     {
-        if (_logoImages.TryGetValue(channelName, out var cached))
+        // Keyed by the logo file the plugin gives now: a logo downloaded later, or logos turned off, show at once.
+        if (_plugin.ChannelLogoPath(channelName) is not { } path)
+        {
+            return null;
+        }
+
+        if (_logoImages.TryGetValue(path, out var cached))
         {
             return cached;
         }
 
-        ImageSource? image = null;
-        if (_plugin.ChannelLogoPath(channelName) is { } path)
+        ImageSource? image;
+        try
         {
-            try
-            {
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.UriSource = new Uri(path, UriKind.Absolute);
-                bmp.DecodePixelHeight = 48;
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.EndInit();
-                bmp.Freeze();
-                image = bmp;
-            }
-            catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException or InvalidOperationException)
-            {
-                image = null;
-            }
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.UriSource = new Uri(path, UriKind.Absolute);
+            bmp.DecodePixelHeight = 48;
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.EndInit();
+            bmp.Freeze();
+            image = bmp;
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException or InvalidOperationException)
+        {
+            image = null;
         }
 
-        _logoImages[channelName] = image;
+        _logoImages[path] = image;
         return image;
     }
 }

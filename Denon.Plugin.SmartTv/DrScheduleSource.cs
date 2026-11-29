@@ -41,11 +41,17 @@ public sealed class DrScheduleSource : ITvScheduleSource
         var result = new List<TvScheduleDay>();
         foreach (var day in days.Distinct().Order())
         {
-            var start = TvScheduleTime.StartOfDay(day, zone).UtcDateTime;
-            var url = $"{BaseUrl}/schedules?date={start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}" +
-                      $"&hour={start.Hour.ToString(CultureInfo.InvariantCulture)}&duration=24{ids}";
-            var programs = ParseSchedules(await GetAsync(http, url, ct))
+            var fetched = new List<TvScheduleProgram>();
+            foreach (var (start, hours) in Windows(day, zone))
+            {
+                var url = $"{BaseUrl}/schedules?date={start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}" +
+                          $"&hour={start.Hour.ToString(CultureInfo.InvariantCulture)}&duration={hours.ToString(CultureInfo.InvariantCulture)}{ids}";
+                fetched.AddRange(ParseSchedules(await GetAsync(http, url, ct)));
+            }
+
+            var programs = fetched
                 .Where(p => TvScheduleTime.DayOf(p.Start, zone) == day)
+                .DistinctBy(p => (p.ChannelId, p.Start))
                 .OrderBy(p => p.Start)
                 .ToList();
             if (programs.Count > 0)
@@ -55,6 +61,19 @@ public sealed class DrScheduleSource : ITvScheduleSource
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The UTC windows (start, whole hours) of the API that cover a local day: one of 24 h, and a second one for the
+    /// 25th hour of the day the clocks go back (the API takes at most 24 h).
+    /// </summary>
+    internal static IReadOnlyList<(DateTime StartUtc, int Hours)> Windows(DateOnly day, TimeZoneInfo zone)
+    {
+        var start = TvScheduleTime.StartOfDay(day, zone).UtcDateTime;
+        var hours = (int)Math.Ceiling((TvScheduleTime.StartOfDay(day.AddDays(1), zone).UtcDateTime - start).TotalHours);
+        return hours <= 24
+            ? [(start, 24)]
+            : [(start, 24), (start.AddHours(24), hours - 24)];
     }
 
     /// <summary>DR's own channels in the TV-guide list: <c>{"items":[{"id":"20875","title":"DR1","categories":["dr"]}]}</c>.</summary>

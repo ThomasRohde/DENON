@@ -125,6 +125,17 @@ public sealed class TvScheduleTests : IDisposable
     }
 
     [Fact]
+    public void Dr_asks_for_all_25_hours_of_the_day_the_clocks_go_back()
+    {
+        // 25 October 2026 in Copenhagen: midnight is 22:00 UTC the day before, and the day has 25 hours.
+        Assert.Equal(
+            [(new DateTime(2026, 10, 24, 22, 0, 0, DateTimeKind.Utc), 24), (new DateTime(2026, 10, 25, 22, 0, 0, DateTimeKind.Utc), 1)],
+            DrScheduleSource.Windows(new DateOnly(2026, 10, 25), Copenhagen));
+        Assert.Equal([(new DateTime(2026, 3, 28, 23, 0, 0, DateTimeKind.Utc), 24)], DrScheduleSource.Windows(new DateOnly(2026, 3, 29), Copenhagen));
+        Assert.Equal([(new DateTime(2026, 11, 28, 23, 0, 0, DateTimeKind.Utc), 24)], DrScheduleSource.Windows(new DateOnly(2026, 11, 29), Copenhagen));
+    }
+
+    [Fact]
     public void Dr_drops_the_same_schedule_from_two_windows()
     {
         const string json = """
