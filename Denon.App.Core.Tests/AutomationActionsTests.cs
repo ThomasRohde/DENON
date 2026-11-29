@@ -265,6 +265,92 @@ public sealed partial class AutomationEventTests
     }
 
     /// <summary>A plugin with two actions that knows its devices.</summary>
+    [Fact]
+    public async Task Checks_of_one_plugin_share_one_refresh_and_a_slow_refresh_is_not_cancelled()
+    {
+        var log = new AppLogStore(Path.Combine(_tempDir, "refresh.log"));
+        var store = new AppSettingsStore(log, Path.Combine(_tempDir, "refresh-settings.json"));
+        await store.InitializeAsync();
+        using var bus = new RoomEventBus(log);
+        await using var telemetry = new EventTelemetryLog(store, log, bus, Path.Combine(_tempDir, "refresh-events"));
+        var state = new ReceiverStateStore();
+        var controller = new ReceiverController(new HeosClient(), new DenonAvrClient(), store, state, telemetry, log);
+        var plugin = new SlowRefreshPlugin();
+        await using var host = new PluginHostService([plugin], store, state, controller, telemetry, log);
+        await host.InitializeAndStartAsync();
+        using var engine = new AutomationEngineService(store, controller, state, host, telemetry, bus, log) { PluginRefreshWait = TimeSpan.FromMilliseconds(200) };
+
+        var graph = new AutomationGraph
+        {
+            Id = "lamp", Name = "lamp",
+            Nodes = [Node("t", AutomationNodeTypes.TriggerWebhook, ("hook", "x")), Node("c", AutomationNodeTypes.ConditionPlugin, ("pluginId", "slow"), ("state", "connected"))],
+            Edges = [Edge("t", "c")],
+        };
+
+        // Two checks at once (one event starting two automations): one refresh, both wait for it (at most the limit).
+        var runs = await Task.WhenAll(
+            engine.RunGraphNowAsync(graph, "t", null, dryRun: true),
+            engine.RunGraphNowAsync(graph.Clone(), "t", null, dryRun: true));
+        Assert.Equal(1, plugin.Refreshes);
+        Assert.All(runs, static run => Assert.Equal("yes", run.Steps.Single(s => s.NodeId == "c").Outcome));
+
+        // The refresh outlived the wait: it was not cancelled, so the plugin is not marked as failed.
+        Assert.Equal(PluginHealthState.Connected, host.GetPlugins().Single(static p => p.Id == "slow").Health);
+        Assert.False(plugin.Cancelled);
+
+        plugin.Gate.SetResult();
+        await plugin.Finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.Delay(50);
+        await engine.RunGraphNowAsync(graph, "t", null, dryRun: true); // within 30 s of the finished refresh
+        Assert.Equal(1, plugin.Refreshes);
+    }
+
+    private sealed class SlowRefreshPlugin : IDenonPlugin
+    {
+        private IPluginContext? _context;
+        private int _refreshes;
+
+        public TaskCompletionSource Gate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Refreshes => Volatile.Read(ref _refreshes);
+
+        public bool Cancelled { get; private set; }
+
+        public PluginManifest Manifest { get; } = new("slow", "Slow", "1.0", "test", "", "Test", "#000000", "*", PluginCapabilities.Actions);
+
+        public Task InitializeAsync(IPluginContext context, CancellationToken cancellationToken = default)
+        {
+            _context = context;
+            return Task.CompletedTask;
+        }
+
+        public Task StartAsync(CancellationToken cancellationToken = default)
+        {
+            _context?.ReportStatus("Lamp on", PluginHealthState.Connected);
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public IReadOnlyList<PluginActionDescriptor> GetActions() =>
+            [new("slow.refresh", "Refresh", "Reads the device again.", "System") { Parameters = [], IsReadOnly = true }];
+
+        public async Task<PluginActionResult> ExecuteActionAsync(string actionId, IReadOnlyDictionary<string, string>? parameters = null, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _refreshes);
+            using var registration = cancellationToken.Register(() => Cancelled = true);
+            await Gate.Task;
+            Finished.TrySetResult();
+            return PluginActionResult.Ok("refreshed");
+        }
+
+        public Task OnReceiverEventAsync(PluginReceiverEvent receiverEvent, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
     private sealed class CheckingPlugin : IDenonPlugin, IPluginActionChecker
     {
         public PluginManifest Manifest { get; } = new("checker", "Checker", "1.0", "test", "", "Test", "#000000", "*", PluginCapabilities.Actions);
