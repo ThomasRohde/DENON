@@ -8,10 +8,11 @@ and add a CHANGELOG entry (the CHANGELOGs and git history keep what was done). K
 Each one needs the real devices, and most change them or play media, so they wait for you.
 
 **Receiver and HEOS**
-- [ ] Input names from the receiver: after the update, check the Control deck, the Zone 2 picker and Ctrl+K show the
-      receiver's own names (Health & Support console: `SSFUN ?` and `SSSOD ?` show what it reports). Rename one input
-      on the receiver (Setup → Inputs → Rename) and hide one (Source Delete): check the app follows without a restart,
-      or after Reset Links if the receiver does not send the change by itself. Put both back after.
+- [ ] Input names from the receiver: after the update, the Control deck gets DVD and AUX2 buttons (the X2400H reports
+      them; nothing is renamed or hidden there now), "CBL/SAT" and "AUX1" in the receiver's spelling. Rename one input
+      on the receiver (Setup → Inputs → Rename) and hide one (Source Delete): check the Deck, the Zone 2 picker and
+      Ctrl+K follow without a restart, or after Reset Links if the receiver does not send the change by itself. Put
+      both back after.
 - [ ] Volume Memory: switch between the Apple TV, DR1 and TV 2 Charlie and check the volume follows; Morning Jazz
       keeps its own volume. During a Volume Memory fade, Reset Connections must not freeze the app.
 - [ ] An input change on the remote gives one `input.changed`, not an extra one (seen once: TV → NET → TV, then

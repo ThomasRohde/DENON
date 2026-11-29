@@ -181,6 +181,30 @@ public sealed class ReceiverInputNamesTests
     }
 
     [Fact]
+    public void An_X2400H_with_default_names_keeps_its_inputs_and_adds_the_ones_the_fixed_table_lacks()
+    {
+        // The shape of a real AVR-X2400H answer (2026-11-29, nothing renamed or hidden): SSFUN lists only the inputs
+        // that can be renamed (no NET, TUNER, BT, PHONO); SSSOD lists the ones that can be hidden (no BT, PHONO).
+        var catalog = new ReceiverInputCatalog(ReceiverInputNames.Parse(
+        [
+            "SSFUNDVD DVD", "SSFUNBD Blu-ray", "SSFUNTV TV Audio", "SSFUNSAT/CBL CBL/SAT", "SSFUNMPLAY Media Player",
+            "SSFUNGAME Game", "SSFUNAUX1 AUX1", "SSFUNCD CD", "SSFUNAUX2 AUX2", "SSFUN END",
+            "SSSODDVD USE", "SSSODBD USE", "SSSODTV USE", "SSSODSAT/CBL USE", "SSSODMPLAY USE", "SSSODGAME USE",
+            "SSSODAUX1 USE", "SSSODCD USE", "SSSODAUX2 USE", "SSSODTUNER USE", "SSSODNET USE", "SSSOD END",
+        ]));
+
+        // An input in neither answer cannot be renamed or hidden: it stays, with its fixed name.
+        Assert.Equal(
+            [.. DenonCatalog.FixedInputSources.Select(static o => o.Code), "DVD", "AUX2"],
+            catalog.InputSources.Select(static o => o.Code));
+        Assert.Equal("CBL/SAT", catalog.GetFriendlyInputName("SAT/CBL")); // the receiver's spelling
+        Assert.Equal("AUX1", catalog.GetFriendlyInputName("AUX1"));
+        Assert.Equal("Bluetooth", catalog.GetFriendlyInputName("BT"));
+        Assert.Equal("HEOS Music", catalog.GetFriendlyInputName("NET"));
+        Assert.Contains(catalog.Zone2Sources, static o => o.Code == "DVD");
+    }
+
+    [Fact]
     public void The_HEOS_aliases_use_the_receivers_name_for_NET()
     {
         var catalog = new ReceiverInputCatalog(ReceiverInputNames.Parse(["SSFUNNET Streaming"]));
