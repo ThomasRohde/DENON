@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.53] - 2026-11-29
+
 ### Fixed
 - **Live TV after a wake, and the Live TV button on a TV that is off** (Smart TV 2.4.3). A Wake-on-LAN boot reports
   "Suspend" for a few seconds, so "TV on → Live TV" (4 s after the wake) was refused as standby, and the TV stayed on
