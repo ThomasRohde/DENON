@@ -2,6 +2,7 @@ using System.Text.Json;
 using Denon.App.Core.Models;
 using Denon.App.Core.Plugins;
 using Denon.App.Core.Services;
+using Denon.App.PluginSdk;
 using Xunit;
 
 namespace Denon.App.Core.Tests;
@@ -99,6 +100,148 @@ public sealed class VolumeMemoryTests : IDisposable
     }
 
     // ---- what counts as a source ---------------------------------------------------------------------------------
+
+    private static PluginRecordSnapshot SmartTv(string status, PluginHealthState health = PluginHealthState.Connected) => new()
+    {
+        Id = "smart-tv",
+        Name = "Smart TV",
+        Version = "1.0.0",
+        Author = "test",
+        Description = "",
+        Category = "",
+        AccentHex = "#000000",
+        IconGlyph = "X",
+        Capabilities = PluginCapabilities.Actions,
+        Origin = PluginOrigin.BuiltIn,
+        AssemblyPath = null,
+        IsEnabled = true,
+        IsStarted = true,
+        HasDashboardView = false,
+        Health = health,
+        StatusText = status,
+        LastError = null,
+        Actions = [],
+    };
+
+    [Fact]
+    public void The_seed_gives_an_input_only_the_time_no_channel_covered()
+    {
+        // The receiver logs the TV input for the whole evening; the channel sessions cover most of it. Before, all of it
+        // counted for "TV Audio" too (16 h of live TV in the user's file).
+        var store = new VolumeMemoryStore(new AppLogStore(Path.Combine(_tempDir, "a.log")), Path.Combine(_tempDir, "vm.json"));
+        store.Load();
+        JsonElement Ended(string kind, int duration, int exclusive, double volume, string key, string value) =>
+            JsonSerializer.SerializeToElement(new
+            {
+                @event = "session.ended",
+                data = new Dictionary<string, object> { ["kind"] = kind, ["title"] = value, ["durationSec"] = duration, ["exclusiveSec"] = exclusive, ["avgVolume"] = volume, [key] = value },
+            });
+
+        store.Seed(
+        [
+            Ended("tv_channel", 6600, 6600, 45, "channelName", "DR1"),
+            Ended("avr_input", 7200, 300, 48, "input", "TV"),     // 5 min of its own: too little to learn from
+            Ended("avr_input", 1800, 1800, 41, "input", "MPLAY"), // nothing covered it
+        ], TimeSpan.FromMinutes(10), T0);
+
+        Assert.Equal(45, store.Find("tv_channel:dr1")!.Level);
+        Assert.Null(store.Find("input:tv audio"));
+        Assert.Equal(1800, store.Find("input:media player")!.Seconds);
+    }
+
+    [Fact]
+    public void On_the_TV_input_the_TV_says_the_source_or_it_is_not_known()
+    {
+        var tv = Status("TV", 45);
+        Assert.Equal("tv_channel:dr1", ListeningSource.From(tv, [SmartTv("LIVE • 55UR73006LA • Live TV (Ch 1 • DR1)")])!.Key);
+
+        // A channel change or the TV starting: the TV says nothing yet. That is not "TV Audio" and not standby.
+        foreach (var unknown in new[] { SmartTv("LIVE • 55UR73006LA • TV Standby / Offline"), SmartTv("", PluginHealthState.Warning) })
+        {
+            Assert.Null(ListeningSource.From(tv, [unknown]));
+            Assert.True(ListeningSource.IsWaitingForTv(tv, [unknown]));
+        }
+
+        // Without the Smart TV plugin the input is all the app knows (other setups).
+        Assert.Equal("input:tv audio", ListeningSource.From(tv, null)!.Key);
+        Assert.False(ListeningSource.IsWaitingForTv(tv, null));
+        Assert.False(ListeningSource.IsWaitingForTv(Status("TV", 45, on: false), [SmartTv("")]));
+    }
+
+    [Fact]
+    public async Task A_channel_change_through_a_moment_of_nothing_is_one_switch()
+    {
+        var rig = await CreateRigAsync();
+        using var _ = rig.Cleanup;
+        rig.Store.Learn(ListeningSource.Create("tv_channel", "DR1"), 45, 60, T0);
+        rig.Store.Learn(ListeningSource.Create("tv_channel", "TV 2"), 41, 60, T0);
+        rig.Store.Learn(ListeningSource.Create("input", "TV Audio"), 30, 60, T0); // an old entry: never used with the TV plugin
+        PluginRecordSnapshot[] dr1 = [SmartTv("LIVE • 55UR73006LA • Live TV (Ch 1 • DR1)")];
+        PluginRecordSnapshot[] nothing = [SmartTv("LIVE • 55UR73006LA • TV Standby / Offline")];
+        PluginRecordSnapshot[] tv2 = [SmartTv("LIVE • 55UR73006LA • Live TV (Ch 2 • TV 2)")];
+        Task At(int s, PluginRecordSnapshot[] tv) => rig.Service.TickAsync(T0.AddSeconds(s), Status("TV", 45), tv, CancellationToken.None);
+
+        await At(0, nothing);   // the app starts before the TV has said anything
+        await At(6, nothing);
+        await At(8, dr1);
+        await At(14, dr1);      // DR1 is the start: left as it is
+        Assert.Empty(rig.Set);
+        Assert.Equal("DR1", rig.Service.CurrentSource?.Label);
+
+        await At(20, nothing);  // the channel changes: 10 s of nothing, still DR1
+        await At(30, nothing);
+        Assert.Empty(rig.Set);
+        Assert.Equal("DR1", rig.Service.CurrentSource?.Label);
+        await At(31, dr1);      // back on DR1: no switch
+        await At(37, dr1);
+        Assert.Empty(rig.Set);
+
+        await At(40, nothing);
+        await At(46, tv2);
+        await At(52, tv2);      // DR1 → TV 2: down to 41 at once
+        Assert.Equal([(41, true)], rig.Set);
+        Assert.Equal("TV 2", rig.Service.CurrentSource?.Label);
+    }
+
+    [Fact]
+    public async Task A_channel_seen_for_a_moment_before_nothing_waits_its_full_dwell_again()
+    {
+        // Channel surfing: TV 2 for a second, nothing for 10 s, TV 2 again. It has not held for 5 known seconds yet.
+        var rig = await CreateRigAsync();
+        using var _ = rig.Cleanup;
+        rig.Store.Learn(ListeningSource.Create("tv_channel", "DR1"), 45, 60, T0);
+        rig.Store.Learn(ListeningSource.Create("tv_channel", "TV 2"), 41, 60, T0);
+        PluginRecordSnapshot[] dr1 = [SmartTv("LIVE • 55UR73006LA • Live TV (Ch 1 • DR1)")];
+        PluginRecordSnapshot[] nothing = [SmartTv("LIVE • 55UR73006LA • TV Standby / Offline")];
+        PluginRecordSnapshot[] tv2 = [SmartTv("LIVE • 55UR73006LA • Live TV (Ch 2 • TV 2)")];
+        Task At(int s, PluginRecordSnapshot[] tv) => rig.Service.TickAsync(T0.AddSeconds(s), Status("TV", 45), tv, CancellationToken.None);
+
+        await At(0, dr1);
+        await At(6, dr1);       // DR1 at the start
+        await At(10, tv2);      // TV 2 for a moment
+        await At(11, nothing);
+        await At(21, nothing);
+        await At(22, tv2);      // TV 2 again: the dwell starts here, not at 10 s
+        Assert.Empty(rig.Set);
+        Assert.Equal("DR1", rig.Service.CurrentSource?.Label);
+        await At(27, tv2);
+        Assert.Equal([(41, true)], rig.Set);
+    }
+
+    [Fact]
+    public void A_fade_ends_on_a_switch_to_the_TV_input_but_not_on_a_moment_the_TV_says_nothing()
+    {
+        PluginRecordSnapshot[] nothing = [SmartTv("LIVE • 55UR73006LA • TV Standby / Offline")];
+        var onTvWaiting = Status("TV", 45);
+
+        // A channel the TV named: a moment of nothing does not end it.
+        Assert.True(VolumeMemoryService.StillPlays(onTvWaiting, nothing, ListeningSource.Create("tv_channel", "DR1")));
+        Assert.True(VolumeMemoryService.StillPlays(onTvWaiting, nothing, ListeningSource.Create("tv_app", "Netflix")));
+
+        // Media Player, then the receiver switches to the TV input while the TV says nothing yet: that is a switch.
+        Assert.False(VolumeMemoryService.StillPlays(onTvWaiting, nothing, ListeningSource.Create("input", "Media Player")));
+        Assert.True(VolumeMemoryService.StillPlays(Status("MPLAY", 45), nothing, ListeningSource.Create("input", "Media Player")));
+    }
 
     [Fact]
     public void A_source_is_the_input_when_no_plugin_says_more()

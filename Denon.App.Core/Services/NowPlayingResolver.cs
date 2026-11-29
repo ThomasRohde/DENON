@@ -347,6 +347,13 @@ public static class NowPlayingResolver
         return normalized is "TV" or "TV AUDIO" or "ARC" or "EARC";
     }
 
+    /// <summary>
+    /// True when the Smart TV plugin runs (enabled and started), connected to the TV or not: the TV, not the receiver
+    /// input, then says what plays on the TV input.
+    /// </summary>
+    public static bool HasSmartTvPlugin(IReadOnlyList<PluginRecordSnapshot>? plugins) =>
+        plugins?.Any(static p => p.Id.Equals("smart-tv", StringComparison.OrdinalIgnoreCase) && p.IsEnabled && p.IsStarted) == true;
+
     public static SmartTvNowShowing? TryExtractSmartTvNowShowing(IReadOnlyList<PluginRecordSnapshot>? plugins)
     {
         if (plugins is null || plugins.Count == 0)

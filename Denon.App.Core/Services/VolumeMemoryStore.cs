@@ -20,7 +20,10 @@ public sealed record ListeningSource(string Key, string Kind, string Label)
 
     /// <summary>
     /// The source that plays now, from the receiver and the plugins (the same reading as the now-playing hero).
-    /// Null while the receiver sleeps or its state is not known.
+    /// Null while the receiver sleeps or its state is not known. On the TV input with the Smart TV plugin running, the
+    /// TV says what plays (a channel or an app); while it does not (a channel change, the TV off or reconnecting) the
+    /// source is not known either, so nothing is learned or set. Only without that plugin is the TV input a source of
+    /// its own: then it is all the app knows.
     /// </summary>
     public static ListeningSource? From(ReceiverStatus? status, IReadOnlyList<PluginRecordSnapshot>? plugins)
     {
@@ -49,8 +52,24 @@ public sealed record ListeningSource(string Key, string Kind, string Label)
                 : Create("tv_app", tv.Showing.Trim());
         }
 
+        if (NowPlayingResolver.IsTvAudioInput(status.InputSource) && NowPlayingResolver.HasSmartTvPlugin(plugins))
+        {
+            return null;
+        }
+
         return Create("input", DenonCatalog.GetFriendlyInputName(status.InputSource));
     }
+
+    /// <summary>
+    /// True when the receiver plays the TV input and the Smart TV plugin runs, but the TV has not said what plays yet
+    /// (a channel change, the TV starting or reconnecting): the source is not known, which is not standby.
+    /// </summary>
+    public static bool IsWaitingForTv(ReceiverStatus? status, IReadOnlyList<PluginRecordSnapshot>? plugins) =>
+        status is { IsPoweredOn: true, IsMainZoneOn: true } &&
+        !string.IsNullOrWhiteSpace(status.InputSource) &&
+        NowPlayingResolver.IsTvAudioInput(status.InputSource) &&
+        NowPlayingResolver.HasSmartTvPlugin(plugins) &&
+        From(status, plugins) is null;
 
     /// <summary>
     /// True when the source plays: a streamer that reports pause counts only while it plays, HEOS only in "play".
@@ -290,11 +309,9 @@ public sealed class VolumeMemoryStore
                 continue;
             }
 
+            // An input session runs under the TV channel and cast sessions of the same time: only the time none of them
+            // covered is the input's own (else all live TV counted as "TV Audio" too).
             var seconds = Number(data, "exclusiveSec") ?? Number(data, "durationSec") ?? 0;
-            if (kind == "avr_input")
-            {
-                seconds = Number(data, "durationSec") ?? 0; // under a TV or cast session it has no time of its own
-            }
 
             if (seconds <= 0)
             {
