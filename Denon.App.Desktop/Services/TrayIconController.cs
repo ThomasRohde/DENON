@@ -51,7 +51,15 @@ public sealed class TrayIconController : IDisposable
         });
         _stateStore.StateChanged += _stateChangedHandler;
         _settingsStore.SettingsChanged += _settingsChangedHandler;
+        DenonCatalog.InputsChanged += OnInputsChanged;
     }
+
+    /// <summary>The receiver's own input names came in (or changed): the Switch Input menu shows them.</summary>
+    private void OnInputsChanged() => _dispatcher.InvokeAsync(() =>
+    {
+        RebuildMenu();
+        UpdateFromSnapshot(_stateStore.Snapshot);
+    });
 
     /// <summary>One font for every menu rebuild (a new one each time was never disposed).</summary>
     private static readonly Font MenuFont = new("Segoe UI", 9.5f);
@@ -150,6 +158,7 @@ public sealed class TrayIconController : IDisposable
         ThemeManager.ThemeChanged -= OnThemeChanged;
         _stateStore.StateChanged -= _stateChangedHandler;
         _settingsStore.SettingsChanged -= _settingsChangedHandler;
+        DenonCatalog.InputsChanged -= OnInputsChanged;
 
         if (_notifyIcon is not null)
         {

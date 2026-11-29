@@ -198,9 +198,8 @@ public sealed partial class MainViewModel : ObservableObject
             new DiagnosticCheckItem("Internet Radio Stream", "Tests whether your radio station URL is live and reachable."),
         ];
 
-        InputSources = new ObservableCollection<InputSourceItem>(
-            DenonCatalog.InputSources.Select(static opt => new InputSourceItem(opt.Code, opt.DisplayName, opt.ShortLabel)));
-        QuickInputSources = SelectQuickInputs(InputSources);
+        InputSources = new ObservableCollection<InputSourceItem>(ToInputItems(DenonCatalog.InputSources));
+        _quickInputSources = SelectQuickInputs(InputSources);
 
         SoundModes = new ObservableCollection<SoundModeItem>(
             DenonCatalog.SoundModes.Select(static opt => new SoundModeItem(opt.Code, opt.DisplayName, opt.ReceiverChooses)));
@@ -347,6 +346,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         _stateStore.StateChanged += snapshot => _ = _dispatcher.InvokeAsync(() => ApplyStateSnapshot(snapshot));
+        DenonCatalog.InputsChanged += () => _ = _dispatcher.InvokeAsync(ApplyInputCatalog);
         _settingsStore.SettingsChanged += OnStoreSettingsChanged;
         _telemetryLog.StatsChanged += () => _ = _dispatcher.InvokeAsync(RefreshTelemetryStats);
         RefreshTelemetryStats();
@@ -371,7 +371,11 @@ public sealed partial class MainViewModel : ObservableObject
     /// The tray flyout's QUICK INPUTS: the same items as <see cref="InputSources"/>, so the current input lights up
     /// there too.
     /// </summary>
-    public IReadOnlyList<InputSourceItem> QuickInputSources { get; }
+    public IReadOnlyList<InputSourceItem> QuickInputSources
+    {
+        get => _quickInputSources;
+        private set => SetProperty(ref _quickInputSources, value);
+    }
 
     private static readonly string[] QuickInputCodes = ["NET", "TV", "GAME", "BD", "BT"];
 

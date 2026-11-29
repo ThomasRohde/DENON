@@ -115,7 +115,54 @@ public sealed record AvrSoundModeOption(string Code, string DisplayName, bool Re
 
 public static class DenonCatalog
 {
-    public static IReadOnlyList<AvrInputOption> InputSources { get; } =
+    /// <summary>Null until the first change: <see cref="ReceiverInputCatalog.Default"/> reads this class's statics.</summary>
+    private static ReceiverInputCatalog? s_inputs;
+
+    /// <summary>
+    /// The inputs and names for the receiver in use: the fixed table below with the receiver's own names on top
+    /// (see <see cref="ReceiverInputCatalog"/>). The host sets it with <see cref="UseReceiverInputNames"/>.
+    /// </summary>
+    public static ReceiverInputCatalog Inputs => Volatile.Read(ref s_inputs) ?? ReceiverInputCatalog.Default;
+
+    /// <summary>Raised (on any thread) after <see cref="UseReceiverInputNames"/> changed the names or the hidden inputs.</summary>
+    public static event Action? InputsChanged;
+
+    /// <summary>
+    /// Uses the receiver's names and hidden inputs from now on; <see cref="ReceiverInputNames.Empty"/> goes back to
+    /// the fixed table. Returns false (and raises nothing) when nothing changed.
+    /// </summary>
+    public static bool UseReceiverInputNames(ReceiverInputNames names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        var next = names.HasAny ? new ReceiverInputCatalog(names) : ReceiverInputCatalog.Default;
+        while (true)
+        {
+            var current = Volatile.Read(ref s_inputs);
+            if ((current ?? ReceiverInputCatalog.Default).Names.Equals(next.Names))
+            {
+                return false;
+            }
+
+            if (ReferenceEquals(Interlocked.CompareExchange(ref s_inputs, next, current), current))
+            {
+                break;
+            }
+        }
+
+        InputsChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>The main zone's inputs (see <see cref="Inputs"/>).</summary>
+    public static IReadOnlyList<AvrInputOption> InputSources => Inputs.InputSources;
+
+    internal const string MainZoneSourceName = "Main zone source";
+
+    /// <summary>
+    /// The inputs and names for a receiver that does not report its own (SSFUN and SSSOD), in the order the Control
+    /// deck shows them.
+    /// </summary>
+    public static IReadOnlyList<AvrInputOption> FixedInputSources { get; } =
     [
         new("NET", "HEOS Music", "HEOS"),
         new("TV", "TV Audio", "TV"),
@@ -165,19 +212,19 @@ public static class DenonCatalog
             : $"{shortcutName}: the receiver chose {DescribeSoundMode(reportedMode)} for this source.";
 
     /// <summary>
-    /// The sources Zone 2 can play, for the pickers. SOURCE follows the main zone's input. The receiver takes the
-    /// same codes as for the main zone, with "Z2" in front (Z2TV).
+    /// The sources Zone 2 can play, for the pickers (see <see cref="Inputs"/>). SOURCE follows the main zone's input.
+    /// The receiver takes the same codes as for the main zone, with "Z2" in front (Z2TV).
     /// </summary>
-    public static IReadOnlyList<AvrInputOption> Zone2Sources { get; } =
-        [new("SOURCE", "Main zone source", "MAIN"), .. InputSources];
+    public static IReadOnlyList<AvrInputOption> Zone2Sources => Inputs.Zone2Sources;
 
     /// <summary>
-    /// Every source code a "Z2" line can carry: the picker's codes and the other inputs Denon models report. A Z2
-    /// line with any other text (Z2MUON, Z2CS ST, Z2PSBAS 50, Z245) is not a source.
+    /// Every source code a "Z2" line can carry: SOURCE, the fixed table's codes and the other inputs Denon models
+    /// report. A Z2 line with any other text (Z2MUON, Z2CS ST, Z2PSBAS 50, Z245) is not a source.
     /// </summary>
     private static readonly HashSet<string> Zone2SourceCodes = new(
-        Zone2Sources.Select(static s => s.Code).Concat(
+        FixedInputSources.Select(static s => s.Code).Concat(
         [
+            "SOURCE",
             "DVD", "AUX2", "AUX3", "AUX4", "AUX5", "AUX6", "AUX7", "USB", "USB/IPOD", "IPD", "IPOD", "SERVER", "IRADIO",
             "FAVORITES", "PANDORA", "SIRIUSXM", "SPOTIFY", "LASTFM", "FLICKR", "HDRADIO", "SAT", "CBL/SAT", "DVR",
             "V.AUX", "8K", "HEOS", "NETHOME", "IRP", "FVP", "NAPSTER", "TIDAL", "DEEZER", "AMAZON", "TUNEIN",
@@ -188,35 +235,11 @@ public static class DenonCatalog
     public static bool IsZone2SourceCode(string? code) =>
         !string.IsNullOrWhiteSpace(code) && Zone2SourceCodes.Contains(code.Trim());
 
-    /// <summary>The name for a Zone 2 source code; SOURCE is the main zone's source.</summary>
-    public static string GetFriendlyZone2SourceName(string? code) =>
-        string.Equals(code?.Trim(), "SOURCE", StringComparison.OrdinalIgnoreCase)
-            ? "Main zone source"
-            : GetFriendlyInputName(code);
+    /// <summary>The name for a Zone 2 source code; SOURCE is the main zone's source (see <see cref="Inputs"/>).</summary>
+    public static string GetFriendlyZone2SourceName(string? code) => Inputs.GetFriendlyZone2SourceName(code);
 
-    public static string GetFriendlyInputName(string? code)
-    {
-        if (string.IsNullOrWhiteSpace(code))
-        {
-            return "Unknown";
-        }
-
-        var normalized = code.Trim().ToUpperInvariant();
-        if (normalized is "IRADIO" or "HEOS" or "ONLINE MUSIC")
-        {
-            return "HEOS Music";
-        }
-
-        foreach (var option in InputSources)
-        {
-            if (string.Equals(option.Code, normalized, StringComparison.OrdinalIgnoreCase))
-            {
-                return option.DisplayName;
-            }
-        }
-
-        return code.Trim();
-    }
+    /// <summary>The name for an input code: the receiver's own name when it reported one (see <see cref="Inputs"/>).</summary>
+    public static string GetFriendlyInputName(string? code) => Inputs.GetFriendlyInputName(code);
 
     public static bool InputMatches(string? currentInput, string optionCode)
     {

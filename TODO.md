@@ -8,6 +8,11 @@ and add a CHANGELOG entry (the CHANGELOGs and git history keep what was done). K
 Each one needs the real devices, and most change them or play media, so they wait for you.
 
 **Receiver and HEOS**
+- [ ] Input names from the receiver: after the update, the Control deck gets DVD and AUX2 buttons (the X2400H reports
+      them; nothing is renamed or hidden there now), "CBL/SAT" and "AUX1" in the receiver's spelling. Rename one input
+      on the receiver (Setup → Inputs → Rename) and hide one (Source Delete): check the Deck, the Zone 2 picker and
+      Ctrl+K follow without a restart, or after Reset Links if the receiver does not send the change by itself. Put
+      both back after.
 - [ ] Volume Memory: switch between the Apple TV, DR1 and TV 2 Charlie and check the volume follows; Morning Jazz
       keeps its own volume. During a Volume Memory fade, Reset Connections must not freeze the app.
 - [ ] An input change on the remote gives one `input.changed`, not an extra one (seen once: TV → NET → TV, then
@@ -145,8 +150,8 @@ Each one needs the real devices, and most change them or play media, so they wai
 ## Known gaps and ideas
 
 **Receiver**
-- [ ] Input names from the receiver: read its own source names and hidden inputs (renamed inputs) and use them on the
-      Control deck, in the Zone 2 pickers and in Ctrl+K. The lists come from `DenonCatalog` now.
+- [ ] Volume Memory keys an input by its name ("input:media player"), so renaming an input on the receiver starts a
+      new entry. Idea: key inputs by code (the learned input levels start again once).
 - [ ] HEOS radio is one Volume Memory source ("HEOS Music"); stations differ in loudness. Idea: a key per station.
 - [ ] Receiver setup check: profiles for other families (2018+ X-series, Marantz) from their protocol files; the
       bundled profile is checked against the X2400H manual and the protocol file only. Its per-model overrides are

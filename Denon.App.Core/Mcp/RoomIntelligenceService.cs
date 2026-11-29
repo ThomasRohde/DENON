@@ -700,6 +700,8 @@ public sealed class RoomIntelligenceService
                 volume = st?.Volume ?? 0,
                 muted = st?.IsMuted ?? false,
                 inputSource = st?.InputSource ?? string.Empty,
+                // The receiver's own name for the input when it reports one ("Apple TV" for MPLAY).
+                inputName = st is null || string.IsNullOrWhiteSpace(st.InputSource) ? string.Empty : DenonCatalog.GetFriendlyInputName(st.InputSource),
                 soundMode = st?.SoundMode ?? string.Empty,
                 ecoMode = st?.EcoMode ?? string.Empty,
                 sleepTimerMinutes = st?.SleepTimerMinutes,

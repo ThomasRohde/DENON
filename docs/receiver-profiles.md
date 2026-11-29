@@ -32,7 +32,8 @@ Only what a profile describes, with a value from the setting's own list:
   read ends with `?` while a write never contains one.
 - The client's setup methods take an `AvrSetupCommand`, which only `AvrCommandGate` can make. The usual 50 ms spacing
   between commands applies.
-- The app never sends `SS...` (speaker setup) queries: the Denon protocol file for these receivers has none. Speaker
+- The setup check never sends `SS...` (speaker setup) queries: the Denon protocol file for these receivers has none.
+  (Outside the setup check, the app reads the input names and hidden inputs with `SSFUN ?` and `SSSOD ?`.) Speaker
   size, crossover, LPF for LFE, subwoofer mode, distances, HDMI Control and ARC, the 4K signal format and the volume
   limit are `advice` rows: text only.
 

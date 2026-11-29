@@ -605,6 +605,25 @@ public sealed class DenonAvrClient : IDisposable
     }
 
     /// <summary>
+    /// The receiver's own input names (SSFUN ?) and hidden inputs (SSSOD ?). Two reads; each ends at its END line.
+    /// Null when the receiver answered neither (a model from before 2016, a HEOS-only speaker, or standby on some
+    /// models): then the app keeps the names from <see cref="DenonCatalog"/>.
+    /// </summary>
+    public async Task<ReceiverInputNames?> TryGetInputNamesAsync(ReceiverSettings settings, CancellationToken cancellationToken)
+    {
+        var names = await TryQueryOptionalLinesAsync(settings, "SSFUN ?", "SSFUN", HasEndLine("SSFUN"), cancellationToken);
+        var deleted = await TryQueryOptionalLinesAsync(settings, "SSSOD ?", "SSSOD", HasEndLine("SSSOD"), cancellationToken);
+        var parsed = ReceiverInputNames.Parse(names.Concat(deleted));
+        return parsed.HasAny ? parsed : null;
+    }
+
+    /// <summary>The END line that closes a list answer ("SSFUN END").</summary>
+    private static Func<IReadOnlyList<string>, bool> HasEndLine(string prefix) =>
+        lines => lines.Any(line =>
+            line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(line[prefix.Length..].Trim(), "END", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
     /// Sends a read from a receiver profile and returns the lines that came back. The command is a
     /// <see cref="AvrSetupCommand"/>, which only <see cref="AvrCommandGate"/> makes, so this cannot send anything a
     /// profile does not describe. Ends as soon as a line satisfies <paramref name="answerLine"/>.
