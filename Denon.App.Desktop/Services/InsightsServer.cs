@@ -349,22 +349,15 @@ public sealed class InsightsServer : IAsyncDisposable
 
     private static async Task WriteLogoAsync(HttpListenerResponse response, string name)
     {
-        var file = InsightsReport.LogoName(Uri.UnescapeDataString(name));
-        var path = file is null ? null : Path.Combine(AppDataPaths.GetPluginDataDirectory("smart-tv"), "channel-logos", file);
-        if (path is null || !File.Exists(path))
+        var path = ChannelLogoFiles.PathOf(ChannelLogoFiles.DefaultFolder, Uri.UnescapeDataString(name));
+        if (path is null)
         {
             await WriteAsync(response, 404, "text/plain; charset=utf-8", "Not found");
             return;
         }
 
-        var type = Path.GetExtension(path) switch
-        {
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".webp" => "image/webp",
-            _ => "image/png",
-        };
         response.Headers["Cache-Control"] = "private, max-age=86400";
-        await WriteAsync(response, 200, type, await File.ReadAllBytesAsync(path));
+        await WriteAsync(response, 200, ChannelLogoFiles.ContentType(path), await File.ReadAllBytesAsync(path));
     }
 
     private InsightsReport.Report BuildReport(int days)

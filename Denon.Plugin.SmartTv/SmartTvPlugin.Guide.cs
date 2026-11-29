@@ -289,6 +289,9 @@ public sealed partial class SmartTvPlugin
             return PluginActionResult.Fail($"No TV schedule yet. {GuideStatusText()}");
         }
 
+        // The cached logo's file name ("dr1-dk.png"), when logos are on: pages ask for it by that name only.
+        string? Logo(string name) => ChannelLogoPath(name) is { } path ? Path.GetFileName(path) : null;
+
         static object Program(TvScheduleProgram p) => new
         {
             title = p.Title,
@@ -309,15 +312,15 @@ public sealed partial class SmartTvPlugin
             var programs = ProgramsFor(match.Name, TvScheduleTime.StartOfDay(day, zone), TvScheduleTime.StartOfDay(day.AddDays(1), zone));
             return PluginActionResult.OkWithData(
                 $"{match.Name} on {day:yyyy-MM-dd}: {programs.Count} programs.",
-                JsonSerializer.Serialize(new { channel = match.Name, number = match.Number, day = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), programs = programs.Select(Program) }, ComputerJsonOptions));
+                JsonSerializer.Serialize(new { channel = match.Name, number = match.Number, logo = Logo(match.Name), day = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), programs = programs.Select(Program) }, ComputerJsonOptions));
         }
 
         var data = new
         {
             day = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            onNow = guide.OnNow.Select(n => new { channel = n.Channel.Channel.Name, number = n.Channel.Channel.Number, program = Program(n.Program), next = n.Next is { } x ? Program(x) : null }),
-            tonight = guide.Tonight.Select(t => new { channel = t.Channel.Channel.Name, number = t.Channel.Channel.Number, programs = t.Programs.Select(Program) }),
-            forYou = guide.Highlights.Select(h => new { channel = h.Channel.Channel.Name, number = h.Channel.Channel.Number, program = Program(h.Program) }),
+            onNow = guide.OnNow.Select(n => new { channel = n.Channel.Channel.Name, number = n.Channel.Channel.Number, logo = Logo(n.Channel.Channel.Name), program = Program(n.Program), next = n.Next is { } x ? Program(x) : null }),
+            tonight = guide.Tonight.Select(t => new { channel = t.Channel.Channel.Name, number = t.Channel.Channel.Number, logo = Logo(t.Channel.Channel.Name), programs = t.Programs.Select(Program) }),
+            forYou = guide.Highlights.Select(h => new { channel = h.Channel.Channel.Name, number = h.Channel.Channel.Number, logo = Logo(h.Channel.Channel.Name), program = Program(h.Program) }),
             source = GuideStatusText(),
         };
         var summary = guide.OnNow.Count > 0

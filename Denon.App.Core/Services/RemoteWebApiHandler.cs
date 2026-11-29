@@ -166,6 +166,19 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
                     : JsonError(403, "Owner access required for the TV guide.");
             }
 
+            // A Live TV channel's logo from the Smart TV plugin's cache, by its plain file name (from the status or the
+            // guide). Only files in that one folder; a guest may see them too.
+            if (isGet && path.Equals("/api/channel-logo", StringComparison.OrdinalIgnoreCase))
+            {
+                return ChannelLogoFiles.PathOf(ChannelLogoFolder, ExtractQueryParam(query, "name")) is { } logoPath
+                    ? new RemoteWebResponse(200, ChannelLogoFiles.ContentType(logoPath), string.Empty)
+                    {
+                        BinaryBody = await File.ReadAllBytesAsync(logoPath, cancellationToken),
+                        CacheControl = "private, max-age=86400",
+                    }
+                    : JsonError(404, "No such channel logo.");
+            }
+
             // The logo of the playing station as a data: address (its own logo file on this PC, which the phone cannot
             // load by address). Only the playing station's logo: the phone cannot name a file.
             if (method.Equals("GET", StringComparison.OrdinalIgnoreCase) && path.Equals("/api/station-logo", StringComparison.OrdinalIgnoreCase))
@@ -617,6 +630,7 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
         string detail;
         string artwork = string.Empty;
         string? stationLogoKey = null;
+        string? channelLogo = null;
 
         if (!snapshot.IsConnected && status is null)
         {
@@ -665,6 +679,12 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
             {
                 stationLogoKey = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(stationLogo)))[..12];
             }
+
+            // Live TV: the channel's logo file on this PC, which the phone loads by name from GET /api/channel-logo.
+            if (artwork.Length == 0 && resolved.LiveTv?.LogoFileName is { } logoFile && ChannelLogoFiles.PathOf(ChannelLogoFolder, logoFile) is not null)
+            {
+                channelLogo = logoFile;
+            }
         }
         else
         {
@@ -696,6 +716,7 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
             nowPlayingDetail = detail,
             artworkUrl = artwork,
             stationLogoKey,
+            channelLogo,
             hasTvGuide = role == "owner" && FindGuidePlugin() is not null,
             scenes = settings.Scenes.Select(static s => new { id = s.Id, name = s.Name, badge = s.Badge, accentHex = s.AccentHex }),
             inputs = DenonCatalog.InputSources.Select(opt => new
@@ -763,6 +784,9 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
     internal static TimeSpan EventStreamLifetime { get; set; } = TimeSpan.FromMinutes(5);
 
     private int _openEventStreams;
+
+    /// <summary>Where GET /api/channel-logo reads logos: the Smart TV plugin's cache (a test folder in tests).</summary>
+    internal string ChannelLogoFolder { get; set; } = ChannelLogoFiles.DefaultFolder;
 
     internal int OpenEventStreams => Volatile.Read(ref _openEventStreams);
 

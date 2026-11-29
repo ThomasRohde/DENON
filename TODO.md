@@ -122,6 +122,8 @@ Each one needs the real devices, and most change them or play media, so they wai
       iOS 18: a tap gives a light haptic tick. Ask the user before any of these touch the receiver.
 - [ ] iPhone phone remote TV tab, with the TV on (ask the user first): On now lists the top channels, a channel opens
       its day, and Watch switches the TV to it. With the TV off, Watch says to turn it on.
+- [ ] iPhone phone remote during Live TV (v2.10.58): the Now card shows the channel's logo on a light plate, also
+      as a guest, and the TV tab's rows show the logos.
 - [ ] The phone remote over plain HTTP has no offline page (iOS allows a service worker only over HTTPS): when the PC
       is off, the home-screen app shows Safari's own error. Needs HTTPS on the LAN (a local certificate) first.
 - [ ] MCP in Claude Desktop: the now-playing card's play/pause button, the other cards, and which protocol version it

@@ -207,6 +207,68 @@ public sealed class PhoneRemotePwaTests : IAsyncLifetime
         Assert.Equal(403, guest.StatusCode);
     }
 
+    // ---------- Channel logos ----------
+
+    [Fact]
+    public async Task A_channel_logo_is_served_by_file_name_from_the_logo_folder_only()
+    {
+        var h = await CreateAsync();
+        var logos = Path.Combine(_dir, "channel-logos");
+        Directory.CreateDirectory(logos);
+        Assert.True(RemoteWebUi.TryGetAsset("/icons/icon-180.png", out _, out var png));
+        await File.WriteAllBytesAsync(Path.Combine(logos, "dr1-dk.png"), png);
+        await File.WriteAllTextAsync(Path.Combine(_dir, "secret.png"), "not for the phone");
+        await File.WriteAllTextAsync(Path.Combine(logos, "index.json"), "{}");
+        h.Handler.ChannelLogoFolder = logos;
+
+        var owner = await h.Handler.HandleAsync("GET", "/api/channel-logo", "name=dr1-dk.png", string.Empty, h.Owner, CancellationToken.None);
+        Assert.Equal(200, owner.StatusCode);
+        Assert.Equal("image/png", owner.ContentType);
+        Assert.Equal(png, owner.BinaryBody);
+        Assert.Equal("private, max-age=86400", owner.CacheControl);
+
+        // A guest sees the logo too; an <img> sends the code in its address.
+        var guest = await h.Handler.HandleAsync("GET", "/api/channel-logo", "name=dr1-dk.png&pair=" + Uri.EscapeDataString(h.Guest), string.Empty, null, CancellationToken.None);
+        Assert.Equal(200, guest.StatusCode);
+
+        Assert.Equal(401, (await h.Handler.HandleAsync("GET", "/api/channel-logo", "name=dr1-dk.png", string.Empty, null, CancellationToken.None)).StatusCode);
+        Assert.Equal(403, (await h.Handler.HandleAsync("GET", "/api/channel-logo", "name=dr1-dk.png", string.Empty, h.Webhook, CancellationToken.None)).StatusCode);
+
+        foreach (var name in new[] { "..%2Fsecret.png", "..%5Csecret.png", Uri.EscapeDataString(Path.Combine(_dir, "secret.png")), "index.json", "DR1-DK.png", "missing.png", "" })
+        {
+            var refused = await h.Handler.HandleAsync("GET", "/api/channel-logo", "name=" + name, string.Empty, h.Owner, CancellationToken.None);
+            Assert.True(refused.StatusCode == 404, name);
+            Assert.Null(refused.BinaryBody);
+        }
+    }
+
+    [Fact]
+    public void The_page_shows_channel_logos_on_a_light_plate()
+    {
+        var html = RemoteWebUi.PageHtml;
+        Assert.Contains("if (s.channelLogo) {", html);
+        Assert.Contains("setArt(url, true)", html);
+        Assert.Contains(".art-wrap.plate { background: #eef1f5;", html);
+        Assert.Contains("chBadge(n.number, n.channel, n.logo)", html);
+        Assert.Contains("'/api/channel-logo?name=' + encodeURIComponent(file)", html);
+    }
+
+    [Fact]
+    public void Channel_logo_names_are_plain_file_names()
+    {
+        var dir = Path.Combine(_dir, "logos");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "tv2-dk.png"), "x");
+
+        Assert.Equal(Path.Combine(dir, "tv2-dk.png"), ChannelLogoFiles.PathOf(dir, "tv2-dk.png"));
+        Assert.Null(ChannelLogoFiles.PathOf(dir, "../tv2-dk.png"));
+        Assert.Null(ChannelLogoFiles.PathOf(dir, "sub/tv2-dk.png"));
+        Assert.Null(ChannelLogoFiles.PathOf(dir, "tv2-dk.exe"));
+        Assert.Null(ChannelLogoFiles.PathOf(dir, null));
+        Assert.Equal("image/jpeg", ChannelLogoFiles.ContentType("a.JPG"));
+        Assert.Equal("image/png", ChannelLogoFiles.ContentType("a.png"));
+    }
+
     // ---------- Live status stream ----------
 
     [Fact]
