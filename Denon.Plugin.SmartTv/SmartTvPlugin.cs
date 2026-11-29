@@ -122,7 +122,8 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         new("tv.hdmi2", "TV → HDMI 2 (eARC)", "Switch TV input to HDMI 2.", "Inputs") { Parameters = [], IsDestructive = false },
         new("tv.hdmi3", "TV → HDMI 3", "Switch TV input to HDMI 3.", "Inputs") { Parameters = [], IsDestructive = false },
         new("tv.hdmi4", "TV → HDMI 4", "Switch TV input to HDMI 4.", "Inputs") { Parameters = [], IsDestructive = false },
-        new("tv.livetv", "TV → Live TV", "Switch back to Live TV tuner.", "Inputs") { Parameters = [], IsDestructive = false },
+        new("tv.livetv", "TV → Live TV", "Switch to the Live TV tuner. Does not turn the TV on; waits up to 15 s for a TV that is still starting.", "Inputs") { Parameters = [], IsDestructive = false },
+        new("tv.watch_livetv", "Watch Live TV", "Turns the TV on if it is off (as TV Power On), then switches to Live TV.", "Inputs") { Parameters = [], IsDestructive = false },
         new("tv.youtube", "TV → Launch YouTube", "Open YouTube app on the Smart TV (or cast a video via 'contentId').", "Apps")
         {
             Parameters = [new("contentId", "string", "Optional YouTube video URL or id to play. Without it, YouTube opens.")],
@@ -222,11 +223,37 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                     return ReportAction("Switched TV to HDMI 4.");
 
                 case "tv.livetv":
-                    if (!_config.DemoMode && _client.IsConnected && !IsTvOn(_client.CurrentState))
+                    // No wake here: automations run this action after a power-on, and only Power On (or Watch Live
+                    // TV) may turn the TV on. A TV that is still starting ("Suspend" right after a wake) gets time.
+                    if (!_config.DemoMode)
                     {
-                        // A TV in standby takes the launch and stays dark. No wake here: automations run this action,
-                        // and only Power On may turn the TV on.
-                        return PluginActionResult.Fail("The TV is in standby. Press Power On first.");
+                        if (!await TryConnectAsync(cancellationToken))
+                        {
+                            return PluginActionResult.Fail("The TV is off. Press Power On or Watch Live TV.");
+                        }
+
+                        if (!await WaitForTvOnAsync(TvStartWait, cancellationToken))
+                        {
+                            return PluginActionResult.Fail("The TV is in standby. Press Power On or Watch Live TV.");
+                        }
+                    }
+
+                    await _client.LaunchAppAsync("com.webos.app.livetv", null, cancellationToken);
+                    return ReportAction("Switched TV to Live TV.");
+
+                case "tv.watch_livetv":
+                    if (!_config.DemoMode)
+                    {
+                        var power = await PowerOnAsync(cancellationToken);
+                        if (!power.Success)
+                        {
+                            return power;
+                        }
+
+                        if (!await WaitForTvOnAsync(TvStartWait, cancellationToken))
+                        {
+                            return PluginActionResult.Fail("The TV woke but did not finish starting. Try Live TV again.");
+                        }
                     }
 
                     await _client.LaunchAppAsync("com.webos.app.livetv", null, cancellationToken);
@@ -693,6 +720,7 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     private string? _appBeforeDisconnect;
     private DateTimeOffset _disconnectedAt;
     private bool _standbyBeforeDisconnect;
+    private readonly TvPowerTracker _power = new();
 
     /// <summary>webOS power states of a TV going to standby ("Suspend", "Active Standby", "Power Off").</summary>
     internal static bool IsStandbyPowerState(string? powerState) =>
@@ -742,26 +770,22 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             }
         }
 
-        // A wake from a standby seen on this same connection is a power-on (the socket never dropped). A connect
-        // starts with the power state unknown, so a reconnect's first app is not counted twice.
-        var wokeOnSameConnection = prev.IsConnected && state.IsConnected && IsStandbyPowerState(prev.PowerState) && IsTvOn(state);
+        // On and standby follow the power state (TvPowerTracker): with Quick Start+ the TV stays connected in
+        // "Active Standby", and the remote's power button then changes only the power state.
+        var (powerChangedTo, wokeOnSameConnection) = _power.Step(prev, state);
 
         if (now < _baselineUntil)
         {
             return;
         }
 
-        // On and standby follow the power state too: with Quick Start+ the TV stays connected in "Active Standby",
-        // and the remote's power button then changes only the power state.
-        var wasOn = IsTvOn(prev);
-        var isOn = IsTvOn(state);
-        if (wasOn != isOn)
+        if (powerChangedTo is { } isOn)
         {
             _context.Events.RecordEvent(
                 "power.changed",
                 new Dictionary<string, object?>
                 {
-                    ["from"] = wasOn ? "on" : "standby",
+                    ["from"] = isOn ? "standby" : "on",
                     ["to"] = isOn ? "on" : "standby",
                     ["powerState"] = state.PowerState,
                     ["model"] = state.ModelName,
@@ -805,6 +829,11 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         if (!string.Equals(fromAppId, state.ForegroundAppId, StringComparison.OrdinalIgnoreCase) &&
             !string.IsNullOrWhiteSpace(state.ForegroundAppId))
         {
+            if (fromAppId.Length == 0)
+            {
+                _power.MarkPowerOnReported();
+            }
+
             _context.Events.RecordEvent(
                 "app.changed",
                 new Dictionary<string, object?>
@@ -1617,6 +1646,37 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         }
 
         return false;
+    }
+
+    /// <summary>How long Live TV waits for a TV that is still starting (it reports "Suspend" for a few seconds).</summary>
+    internal static readonly TimeSpan TvStartWait = TimeSpan.FromSeconds(15);
+
+    /// <summary>Waits until the TV is on (connected and out of standby), asking its power state every 2 s.</summary>
+    private async Task<bool> WaitForTvOnAsync(TimeSpan timeout, CancellationToken ct)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var asked = TimeSpan.MinValue;
+        while (true)
+        {
+            if (IsTvOn(_client.CurrentState))
+            {
+                return true;
+            }
+
+            if (clock.Elapsed >= timeout || !_client.IsConnected)
+            {
+                return false;
+            }
+
+            if (asked == TimeSpan.MinValue || clock.Elapsed - asked >= TimeSpan.FromSeconds(2))
+            {
+                asked = clock.Elapsed;
+                await _client.QueryPowerStateAsync(ct);
+                continue;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+        }
     }
 
     /// <summary>One try: true when the TV answers and is out of standby (it can answer in "Active Standby").</summary>
