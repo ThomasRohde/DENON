@@ -118,7 +118,7 @@ public sealed class GuestInputSecurityTests : IDisposable
     [Fact]
     public void The_phone_page_keeps_values_out_of_inline_javascript()
     {
-        var html = RemoteWebUiHtml.PageHtml;
+        var html = RemoteWebUi.PageHtml;
 
         // No rendered chip builds an onclick from a value.
         Assert.DoesNotContain("onclick=\"post('/api/scene'", html);

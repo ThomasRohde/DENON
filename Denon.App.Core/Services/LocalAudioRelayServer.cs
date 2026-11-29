@@ -493,10 +493,8 @@ public sealed class LocalAudioRelayServer : IDisposable
                     return;
                 }
 
-                // Couch Phone Remote Web UI & Party Jukebox JSON API
-                if (request.Path == "/" ||
-                    request.Path.Equals("/index.html", StringComparison.OrdinalIgnoreCase) ||
-                    request.Path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+                // Phone Remote: the page, its manifest and icons, and the JSON API.
+                if (RemoteWebUi.IsRemotePath(request.Path))
                 {
                     if (_webApiHandler is null)
                     {
@@ -518,7 +516,20 @@ public sealed class LocalAudioRelayServer : IDisposable
                     }
 
                     var resp = await _webApiHandler.HandleAsync(request.Method, request.Path, request.Query, request.Body, request.AuthToken, serverToken);
-                    await WriteSimpleResponseAsync(networkStream, StatusLine(resp.StatusCode), resp.ContentType, resp.Body, serverToken);
+                    if (resp.EventStream is { } events)
+                    {
+                        await WriteEventStreamAsync(networkStream, events, serverToken);
+                        return;
+                    }
+
+                    await WriteSimpleResponseAsync(
+                        networkStream,
+                        StatusLine(resp.StatusCode),
+                        resp.ContentType,
+                        resp.BinaryBody ?? Encoding.UTF8.GetBytes(resp.Body),
+                        serverToken,
+                        resp.CacheControl,
+                        headOnly: request.Method.Equals("HEAD", StringComparison.OrdinalIgnoreCase));
                     return;
                 }
 
@@ -957,19 +968,55 @@ public sealed class LocalAudioRelayServer : IDisposable
         return sb.ToString();
     }
 
-    private static async Task WriteSimpleResponseAsync(
+    private static Task WriteSimpleResponseAsync(
         NetworkStream stream,
         string status,
         string contentType,
         string body,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        WriteSimpleResponseAsync(stream, status, contentType, Encoding.UTF8.GetBytes(body), cancellationToken, "no-store");
+
+    private static async Task WriteSimpleResponseAsync(
+        NetworkStream stream,
+        string status,
+        string contentType,
+        byte[] bodyBytes,
+        CancellationToken cancellationToken,
+        string cacheControl,
+        bool headOnly = false)
     {
-        var bodyBytes = Encoding.UTF8.GetBytes(body);
         // nosniff: no type guessing; DENY: no other site may frame the Owner page (clickjacking).
-        var header = $"HTTP/1.1 {status}\r\nContent-Type: {contentType}\r\nContent-Length: {bodyBytes.Length}\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n";
+        var header = $"HTTP/1.1 {status}\r\nContent-Type: {contentType}\r\nContent-Length: {bodyBytes.Length}\r\nCache-Control: {cacheControl}\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n";
         await stream.WriteAsync(Encoding.ASCII.GetBytes(header), cancellationToken);
-        await stream.WriteAsync(bodyBytes, cancellationToken);
+        if (!headOnly)
+        {
+            await stream.WriteAsync(bodyBytes, cancellationToken);
+        }
+
         await stream.FlushAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// A live stream (Server-Sent Events) of the phone remote: no length, so it ends when the connection closes. Each
+    /// block is sent at once. A phone that went away fails the next write, which ends the stream.
+    /// </summary>
+    internal static async Task WriteEventStreamAsync(Stream stream, RemoteEventStream events, CancellationToken cancellationToken)
+    {
+        const string header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n";
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(header), cancellationToken);
+        await stream.FlushAsync(cancellationToken);
+        try
+        {
+            await events(async (text, ct) =>
+            {
+                await stream.WriteAsync(Encoding.UTF8.GetBytes(text), ct);
+                await stream.FlushAsync(ct);
+            }, cancellationToken);
+        }
+        catch (IOException)
+        {
+            // The phone closed the connection (the app went to the background, the screen locked).
+        }
     }
 
     private static async Task WriteRangeNotSatisfiableAsync(

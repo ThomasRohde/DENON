@@ -138,6 +138,11 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             IsReadOnly = true,
             IsDestructive = false,
         },
+        new("tv.watch_channel", "Watch Channel", "Switches the TV to a channel (Live TV first when an app shows). Does not turn the TV on.", "Guide")
+        {
+            Parameters = [new("channel", "string", "The channel's number or name as the TV lists it (for example 1 or DR1).", Required: true)],
+            IsDestructive = false,
+        },
         new("tv.youtube", "TV → Launch YouTube", "Open YouTube app on the Smart TV (or cast a video via 'contentId').", "Apps")
         {
             Parameters = [new("contentId", "string", "Optional YouTube video URL or id to play. Without it, YouTube opens.")],
@@ -178,6 +183,22 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             {
                 case "tv.whats_on":
                     return WhatsOn(parameters);
+
+                case "tv.watch_channel":
+                    var wanted = parameters?.GetValueOrDefault("channel")?.Trim();
+                    if (string.IsNullOrEmpty(wanted))
+                    {
+                        return PluginActionResult.Fail("Name the channel: its number or its name as the TV lists it.");
+                    }
+
+                    if (FindChannel(Channels, wanted) is not { } channel)
+                    {
+                        return PluginActionResult.Fail(Channels.Count == 0
+                            ? "The TV has not sent its channel list yet. Turn the TV on first."
+                            : $"The TV has no channel \"{wanted}\".");
+                    }
+
+                    return await WatchChannelAsync(channel, cancellationToken);
 
                 case "tv.power_on":
                     if (_config.DemoMode)

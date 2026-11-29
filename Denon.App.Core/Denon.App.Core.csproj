@@ -13,6 +13,8 @@
   <ItemGroup>
     <!-- MCP App views, served as ui:// resources (DenonMcpServer.Apps.cs). -->
     <EmbeddedResource Include="Mcp\Apps\*.html;Mcp\Apps\*.css;Mcp\Apps\*.js" LogicalName="Denon.App.Core.Mcp.Apps.%(Filename)%(Extension)" />
+    <!-- The phone remote: its page, web app manifest and home-screen icons (Services\RemoteWebUi.cs). -->
+    <EmbeddedResource Include="Remote\Web\*" LogicalName="Denon.App.Core.Remote.Web.%(Filename)%(Extension)" />
     <!-- Receiver setup check: the profile schema and the bundled receiver profiles (Setup\ReceiverProfileLibrary.cs). -->
     <EmbeddedResource Include="Setup\receiver-profile.schema.json" LogicalName="Denon.App.Core.Setup.receiver-profile.schema.json" />
     <EmbeddedResource Include="Setup\Profiles\*.json" LogicalName="Denon.App.Core.Setup.Profiles.%(Filename)%(Extension)" />

@@ -115,7 +115,15 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] Skins and windows: the first start on a small screen (1366 × 768, or 1920 × 1080 at 150 %) picks Compact; a
       second monitor with another scale opens at the right size; the tray flyout and Cinema window in Light and in
       each skin; the plugin grid with six or more plugins in a narrow window.
-- [ ] iPhone: remove the old phone-remote icon, scan the QR code, add it to the Home Screen again, and open it.
+- [ ] iPhone phone remote (the web app): remove the old icon, scan the QR code, Add to Home Screen, and open it: it
+      opens full screen with the new icon, paired. In Dark and Light, and with a large Text Size. Lock the phone for a
+      minute and unlock it: the volume and now playing catch up at once (the dot says Live). Drag the volume number
+      sideways and hold + : the receiver follows. A press and hold on the power button puts the receiver in standby.
+      iOS 18: a tap gives a light haptic tick. Ask the user before any of these touch the receiver.
+- [ ] iPhone phone remote TV tab, with the TV on (ask the user first): On now lists the top channels, a channel opens
+      its day, and Watch switches the TV to it. With the TV off, Watch says to turn it on.
+- [ ] The phone remote over plain HTTP has no offline page (iOS allows a service worker only over HTTPS): when the PC
+      is off, the home-screen app shows Safari's own error. Needs HTTPS on the LAN (a local certificate) first.
 - [ ] MCP in Claude Desktop: the now-playing card's play/pause button, the other cards, and which protocol version it
       chooses. Claude Desktop has no Denon server set up yet (its config takes stdio only, so the local HTTP server needs
       a bridge such as `mcp-remote`, then a restart of Claude Desktop). Claude Code 2.1.332 chooses 2026-07-28: it

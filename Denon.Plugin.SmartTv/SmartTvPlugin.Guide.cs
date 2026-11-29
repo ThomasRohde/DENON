@@ -204,6 +204,24 @@ public sealed partial class SmartTvPlugin
     }
 
     /// <summary>
+    /// The TV channel that <paramref name="wanted"/> names: its number exactly (TV channels only, before radio), else
+    /// its name as the guide matches names ("DR1 HD" finds "DR1"). Null when none does.
+    /// </summary>
+    internal static LgTvChannel? FindChannel(IReadOnlyList<LgTvChannel> channels, string wanted)
+    {
+        wanted = wanted.Trim();
+        if (wanted.Length == 0)
+        {
+            return null;
+        }
+
+        var byNumber = channels.Where(c => string.Equals(c.Number, wanted, StringComparison.OrdinalIgnoreCase)).OrderBy(c => c.IsRadio).FirstOrDefault();
+        return byNumber
+            ?? channels.FirstOrDefault(c => !c.IsRadio && string.Equals(c.Name, wanted, StringComparison.OrdinalIgnoreCase))
+            ?? ChannelLogoMatcher.MatchName(wanted, channels.Where(c => !c.IsRadio).ToList(), c => c.Name);
+    }
+
+    /// <summary>
     /// Switches the TV to <paramref name="channel"/> (Live TV first when another app shows). Does not turn the TV on.
     /// </summary>
     internal async Task<PluginActionResult> WatchChannelAsync(LgTvChannel channel, CancellationToken ct = default)
@@ -298,8 +316,8 @@ public sealed partial class SmartTvPlugin
         {
             day = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             onNow = guide.OnNow.Select(n => new { channel = n.Channel.Channel.Name, number = n.Channel.Channel.Number, program = Program(n.Program), next = n.Next is { } x ? Program(x) : null }),
-            tonight = guide.Tonight.Select(t => new { channel = t.Channel.Channel.Name, programs = t.Programs.Select(Program) }),
-            forYou = guide.Highlights.Select(h => new { channel = h.Channel.Channel.Name, program = Program(h.Program) }),
+            tonight = guide.Tonight.Select(t => new { channel = t.Channel.Channel.Name, number = t.Channel.Channel.Number, programs = t.Programs.Select(Program) }),
+            forYou = guide.Highlights.Select(h => new { channel = h.Channel.Channel.Name, number = h.Channel.Channel.Number, program = Program(h.Program) }),
             source = GuideStatusText(),
         };
         var summary = guide.OnNow.Count > 0
