@@ -82,7 +82,7 @@ public partial class SmartTvDashboardView : UserControl
         _pendingDx = 0;
         _pendingDy = 0;
         TrackpadSurface.CaptureMouse();
-        HostTheme.Bind(TrackpadSurface, Border.BorderBrushProperty, "AccentCyanBright");
+        HostTheme.Bind(TrackpadSurface, Border.BorderBrushProperty, HostBrushes.AccentBright);
     }
 
     private void Trackpad_MouseMove(object sender, MouseEventArgs e)

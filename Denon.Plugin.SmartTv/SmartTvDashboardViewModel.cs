@@ -13,10 +13,10 @@ namespace Denon.Plugin.SmartTv;
 public sealed class SmartTvDashboardViewModel : INotifyPropertyChanged
 {
     // Tokens, not brushes: a theme switch rebuilds the brush from the token.
-    private const string LiveTone = "AccentEmerald";
-    private const string DemoTone = "AccentCyanBright";
-    private const string WarnTone = "AccentAmber";
-    private const string MutedTone = "TextFaint";
+    private const string LiveTone = HostBrushes.Success;
+    private const string DemoTone = HostBrushes.Info;
+    private const string WarnTone = HostBrushes.Warning;
+    private const string MutedTone = HostBrushes.TextFaint;
 
     private static readonly IReadOnlyList<LgTvInputInfo> DefaultOfflineInputs =
     [

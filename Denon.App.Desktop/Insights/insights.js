@@ -380,8 +380,8 @@ function renderNow() {
 
   const issues = (room.insights || []).filter((i) => i.severity !== "info");
   const check = issues.length === 0
-    ? h("p", { class: "room-check" }, icon("IconCheck", 16, "var(--accent-emerald)"), "Room check: all clear.")
-    : h("p", { class: "room-check" }, icon("IconNavHealth", 16, "var(--accent-amber)"),
+    ? h("p", { class: "room-check" }, icon("IconCheck", 16, "var(--success)"), "Room check: all clear.")
+    : h("p", { class: "room-check" }, icon("IconNavHealth", 16, "var(--warning)"),
       `Room check: ${issues.slice(0, 2).map((i) => i.title).join("; ")}${issues.length > 2 ? ` and ${issues.length - 2} more` : ""}.`);
 
   const habits = state.live.habits;

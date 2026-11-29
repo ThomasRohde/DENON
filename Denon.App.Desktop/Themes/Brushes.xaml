@@ -112,9 +112,11 @@
     <SolidColorBrush po:Freeze="True" x:Key="SuccessTextBrush" Color="{StaticResource SuccessTextColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="SuccessBgBrush" Color="{StaticResource SuccessBgColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="SuccessBgDeepBrush" Color="{StaticResource SuccessBgDeepColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="SuccessBgStrongBrush" Color="{StaticResource SuccessBgStrongColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="SuccessBorderBrush" Color="{StaticResource SuccessBorderColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="WarningBrightBrush" Color="{StaticResource WarningBrightColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="WarningDeepBrush" Color="{StaticResource WarningDeepColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="WarningTextBrush" Color="{StaticResource WarningTextColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="WarningBgBrush" Color="{StaticResource WarningBgColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="WarningBgDeepBrush" Color="{StaticResource WarningBgDeepColor}" />
@@ -130,6 +132,7 @@
     <SolidColorBrush po:Freeze="True" x:Key="DangerBorderBrush" Color="{StaticResource DangerBorderColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="InfoBrush" Color="{StaticResource InfoColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="InfoBgBrush" Color="{StaticResource InfoBgColor}" />
+    <SolidColorBrush po:Freeze="True" x:Key="InfoBgStrongBrush" Color="{StaticResource InfoBgStrongColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="InfoTextBrush" Color="{StaticResource InfoTextColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="InfoTextSoftBrush" Color="{StaticResource InfoTextSoftColor}" />
     <SolidColorBrush po:Freeze="True" x:Key="InfoBorderBrush" Color="{StaticResource InfoBorderColor}" />

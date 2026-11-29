@@ -25,6 +25,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   ask groups.
 
 ### Changed
+- **The Insights page, the automation editor and the Hue, Smart TV and Home Assistant pages color states with the
+  state aliases** (`--success`, `--warning-text`, `SuccessBrush`, `InfoBrush` …), as the app's own views do since
+  2.10.43, so a theme can recolor a state. Nothing looks different: the aliases point at the same hues. Three new
+  alias shades keep the pages as they were: `WarningDeep`, `SuccessBgStrong` and `InfoBgStrong` (in `HostBrushes`
+  too). Colors that are a look, not a state, stay on their hue: the Insights chart series, the editor's trigger and
+  action blocks, the Hue page's lamp-light amber and music sync colors, the Home Assistant page's emerald and the
+  Smart TV telemetry tiles. `ThemeAliasTests` now checks the browser pages and the built-in plugins too, with a
+  list of the hues they keep and why.
 - **The filter field in the editor accepts number compares** (`lightsOn>0`, `to>=50`) without a warning.
 
 ## [2.10.48] - 2026-11-29

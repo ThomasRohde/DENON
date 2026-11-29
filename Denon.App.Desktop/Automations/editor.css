@@ -26,25 +26,25 @@
   --t-secondary: var(--text-secondary, #b0bfce);
   --t-muted: var(--text-muted, #8e9fb3);
   --t-faint: var(--text-faint, #64748b);
-  --focus: var(--accent-cyan, #00d4ff);
+  --focus: var(--accent, #00d4ff);
 
   --g-trigger: var(--accent-amber, #f59e0b);
   --g-condition: var(--accent-violet, #a78bfa);
   --g-action: var(--accent-sky, #0ea5e9);
 
-  --ok: var(--accent-emerald, #10b981);
-  --ok-text: var(--accent-emerald-text, #6ee7b7);
-  --ok-bg: var(--accent-emerald-subtle-bg, #0b2e24);
-  --bad: var(--accent-crimson, #ef4444);
-  --bad-text: var(--accent-crimson-text, #fca5a5);
-  --bad-bg: var(--accent-crimson-bg, #351519);
-  --bad-border: var(--accent-crimson-border, #7f1d1d);
-  --info: var(--accent-blue-text, #93c5fd);
-  --info-bg: var(--accent-blue-subtle-bg, #27405e);
-  --warn: var(--accent-amber, #f59e0b);
-  --warn-text: var(--accent-amber-text, #fde68a);
-  --warn-bg: var(--accent-amber-subtle-bg, #261c0a);
-  --warn-border: var(--accent-amber-deep, #d97706);
+  --ok: var(--success, #10b981);
+  --ok-text: var(--success-text, #6ee7b7);
+  --ok-bg: var(--success-bg, #0b2e24);
+  --bad: var(--danger, #ef4444);
+  --bad-text: var(--danger-text, #fca5a5);
+  --bad-bg: var(--danger-bg, #351519);
+  --bad-border: var(--danger-border, #7f1d1d);
+  --info: var(--info-text, #93c5fd);
+  --info-bg: var(--info-bg-strong, #27405e);
+  --warn: var(--warning, #f59e0b);
+  --warn-text: var(--warning-text, #fde68a);
+  --warn-bg: var(--warning-bg, #261c0a);
+  --warn-border: var(--warning-deep, #d97706);
 
   --side-w: 236px;
   --palette-w: 196px;
@@ -138,14 +138,14 @@ textarea {
 }
 
 .btn.primary {
-  background: var(--accent-cyan-subtle-bg, #0c2e3d);
-  border-color: var(--accent-cyan-border, #0e4f6b);
-  color: var(--accent-cyan-text, #7dd3fc);
+  background: var(--accent-bg, #0c2e3d);
+  border-color: var(--accent-border, #0e4f6b);
+  color: var(--accent-text, #7dd3fc);
 }
 
 .btn.primary:hover:not(:disabled) {
-  border-color: var(--accent-cyan, #00d4ff);
-  background: var(--accent-cyan-subtle-bg, #0c2e3d);
+  border-color: var(--accent, #00d4ff);
+  background: var(--accent-bg, #0c2e3d);
 }
 
 .btn.warn {
@@ -155,7 +155,7 @@ textarea {
 }
 
 .btn.warn:hover:not(:disabled) {
-  background: var(--accent-amber-bg, var(--warn-bg));
+  background: var(--warning-bg-strong, var(--warn-bg));
 }
 
 .btn.danger {
@@ -223,7 +223,7 @@ textarea {
 }
 
 .brand-page {
-  color: var(--accent-cyan-text, #7dd3fc);
+  color: var(--accent-text, #7dd3fc);
   font-weight: 600;
   padding-left: 10px;
   border-left: 1px solid var(--line);
@@ -386,7 +386,7 @@ textarea {
 
 .graph-item[aria-current="true"] {
   background: var(--raised);
-  border-color: var(--accent-cyan-border, #0e4f6b);
+  border-color: var(--accent-border, #0e4f6b);
 }
 
 .graph-item .gi-open {
@@ -541,7 +541,7 @@ textarea {
 .palette-plus {
   font-size: 18px;
   line-height: 1;
-  color: var(--accent-cyan-text, #7dd3fc);
+  color: var(--accent-text, #7dd3fc);
 }
 
 .palette-body {
@@ -677,7 +677,7 @@ textarea {
 }
 
 .canvas.dropping {
-  box-shadow: inset 0 0 0 2px var(--accent-cyan-border, #0e4f6b);
+  box-shadow: inset 0 0 0 2px var(--accent-border, #0e4f6b);
 }
 
 .world {
@@ -796,7 +796,7 @@ textarea {
 
 .node.selected {
   border-color: var(--focus);
-  box-shadow: 0 0 0 1px var(--focus), 0 0 18px var(--accent-cyan-glow, rgb(56 189 248 / 0.27));
+  box-shadow: 0 0 0 1px var(--focus), 0 0 18px var(--accent-glow, rgb(56 189 248 / 0.27));
 }
 
 .node-head {
