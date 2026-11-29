@@ -1695,6 +1695,7 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
 
     private DateTimeOffset _arcGuardUntil = DateTimeOffset.MinValue;
     private int _arcGuardFixes;
+    private int _arcCheckPending;
 
     /// <summary>
     /// The LG drops HDMI ARC to its own speakers while the audio link to a waking Denon starts (seen: ARC → speakers →
@@ -1706,13 +1707,14 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
 
     /// <summary>
     /// After a power-on with "Wake Denon and use HDMI ARC": when the TV falls back to its speakers and stays there for
-    /// <see cref="ArcSettle"/> while the Denon is on, send the sound to HDMI ARC again (at most three times).
+    /// <see cref="ArcSettle"/> while the Denon is on, send the sound to HDMI ARC again. One check waits at a time, and
+    /// only corrections sent count toward the three allowed (a fallback the TV undoes by itself costs nothing).
     /// </summary>
     private async Task KeepArcAsync()
     {
-        if (Interlocked.Increment(ref _arcGuardFixes) > 3)
+        if (Interlocked.Exchange(ref _arcCheckPending, 1) == 1)
         {
-            return;
+            return; // A check already waits; it reads the state after the settle.
         }
 
         try
@@ -1721,7 +1723,8 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             var receiver = _context?.Receiver.CurrentSnapshot;
             var live = _client.CurrentState;
             if (receiver is not { IsConnected: true, IsPoweredOn: true } || !IsTvOn(live) ||
-                !string.Equals(live.SoundOutput, "tv_speaker", StringComparison.OrdinalIgnoreCase))
+                !string.Equals(live.SoundOutput, "tv_speaker", StringComparison.OrdinalIgnoreCase) ||
+                Interlocked.Increment(ref _arcGuardFixes) > 3)
             {
                 return;
             }
@@ -1732,6 +1735,10 @@ public sealed class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _context?.Logger.Warning($"Could not send the TV's sound back to HDMI ARC: {ex.Message}");
+        }
+        finally
+        {
+            Volatile.Write(ref _arcCheckPending, 0);
         }
     }
 
