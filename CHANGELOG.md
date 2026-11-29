@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **Volume memory no longer learns "TV Audio" for live TV.** The first start learned from 30 days of logs and gave
+  the receiver's TV input all its time, also the hours the TV channel sessions (DR1, TV 2, …) covered, so "TV Audio"
+  got a level of its own (16 h in one log). An input now counts only for the time no TV or cast session covered it.
+- **On the TV input the TV says what plays.** With the Smart TV plugin running, a moment in which the TV does not say
+  what plays (a channel change, the TV starting or reconnecting) no longer falls back to "TV Audio" and sets its
+  level after 5 s. The source stays as it was, nothing is learned or set, and a channel change is one switch (DR1 →
+  TV 2). A fade does not stop for such a moment either. Without the Smart TV plugin the TV input is still a source of
+  its own. An old "TV Audio" entry stays in the list until you press Forget; with the plugin it is never used.
+
 ## [2.10.45] - 2026-11-29
 
 ### Changed

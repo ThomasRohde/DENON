@@ -146,6 +146,14 @@ public sealed class VolumeMemoryService : BackgroundService
             return; // Not connected: nothing is known, nothing changes.
         }
 
+        if (ListeningSource.IsWaitingForTv(status, plugins))
+        {
+            // The TV has not said what plays yet: keep the source as it was, set nothing and learn nothing. A channel
+            // change (DR1, a moment of nothing, TV 2) is one switch from DR1 to TV 2.
+            _lastLearnAt = now;
+            return;
+        }
+
         var source = ListeningSource.From(status, plugins);
         var volume = Volume(status);
         if (source is null)
@@ -318,7 +326,7 @@ public sealed class VolumeMemoryService : BackgroundService
             var snapshot = _state.Snapshot;
             if (snapshot.IsConnected && snapshot.Status is { } now)
             {
-                if (!SameSource(ListeningSource.From(now, _plugins.GetPlugins()), source))
+                if (!StillPlays(now, source))
                 {
                     return false;
                 }
@@ -371,8 +379,14 @@ public sealed class VolumeMemoryService : BackgroundService
         }
 
         var volume = Volume(status);
-        return volume < sent - 2.5 || volume > sent + 2.5 ||
-               !SameSource(ListeningSource.From(status, _plugins.GetPlugins()), source);
+        return volume < sent - 2.5 || volume > sent + 2.5 || !StillPlays(status, source);
+    }
+
+    /// <summary>The source still plays; a moment in which the TV does not say what plays does not end it.</summary>
+    private bool StillPlays(ReceiverStatus status, ListeningSource source)
+    {
+        var plugins = _plugins.GetPlugins();
+        return ListeningSource.IsWaitingForTv(status, plugins) || SameSource(ListeningSource.From(status, plugins), source);
     }
 
     private Task SetVolumeAsync(int level, bool log, CancellationToken ct) =>
@@ -388,8 +402,11 @@ public sealed class VolumeMemoryService : BackgroundService
     {
         var snapshot = _state.Snapshot;
         var status = snapshot.IsConnected ? snapshot.Status : null;
-        var source = ListeningSource.From(status, _plugins.GetPlugins())
-                     ?? throw new InvalidOperationException("The receiver is in standby: no source to set a volume for.");
+        var plugins = _plugins.GetPlugins();
+        var source = ListeningSource.From(status, plugins)
+                     ?? throw new InvalidOperationException(ListeningSource.IsWaitingForTv(status, plugins)
+                         ? "The TV has not said what plays yet: no source to set a volume for."
+                         : "The receiver is in standby: no source to set a volume for.");
         if (_store.Find(source.Key) is not { } learned)
         {
             return $"No learned volume for {source.Label} yet";
