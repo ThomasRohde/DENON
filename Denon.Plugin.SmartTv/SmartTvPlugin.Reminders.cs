@@ -107,7 +107,10 @@ public sealed partial class SmartTvPlugin
         }
     }
 
-    /// <summary>Sets or clears the reminder for an airing (<paramref name="series"/>: every episode on the channel).</summary>
+    /// <summary>
+    /// Sets or clears the reminder for an airing (<paramref name="series"/>: every episode on the channel). A bell that
+    /// shows a reminder clears the one it shows: an episode's bell filled by a series reminder clears that series one.
+    /// </summary>
     internal bool ToggleReminder(string channelName, TvScheduleProgram program, bool series)
     {
         if (_reminders is not { } store)
@@ -116,7 +119,10 @@ public sealed partial class SmartTvPlugin
         }
 
         var key = series ? TvGuideBuilder.SeriesKey(program.Title) : null;
-        if (store.Find(channelName, program.Start, key is { Length: > 0 } ? key : null) is { } existing)
+        var existing = series
+            ? store.Find(channelName, program.Start, key is { Length: > 0 } ? key : null)
+            : store.CoveringReminder(channelName, program);
+        if (existing is not null)
         {
             store.Remove(existing.Id);
             return false;

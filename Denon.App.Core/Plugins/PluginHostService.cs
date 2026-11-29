@@ -111,8 +111,40 @@ public sealed class PluginHostService : IAsyncDisposable
 
     public event Action? PluginsChanged;
 
-    /// <summary>A plugin asked to notify the user (plugin id, title, message); the desktop shows the tray balloon.</summary>
-    public event Action<string, string, string>? PluginNotified;
+    private readonly object _notifySync = new();
+    private readonly List<(string PluginId, string Title, string Message)> _pendingNotifications = [];
+    private Action<string, string, string>? _pluginNotified;
+
+    /// <summary>
+    /// A plugin asked to notify the user (plugin id, title, message); the desktop shows the tray balloon. Notifications
+    /// raised before anyone listens (a reminder due while the app starts) are kept, up to 10, and given to the first
+    /// listener.
+    /// </summary>
+    public event Action<string, string, string>? PluginNotified
+    {
+        add
+        {
+            List<(string PluginId, string Title, string Message)> pending;
+            lock (_notifySync)
+            {
+                _pluginNotified += value;
+                pending = [.. _pendingNotifications];
+                _pendingNotifications.Clear();
+            }
+
+            foreach (var (pluginId, title, message) in pending)
+            {
+                value?.Invoke(pluginId, title, message);
+            }
+        }
+        remove
+        {
+            lock (_notifySync)
+            {
+                _pluginNotified -= value;
+            }
+        }
+    }
 
     public string ExternalPluginsDirectory => AppDataPaths.ExternalPluginsDirectory;
 
@@ -1451,7 +1483,7 @@ public sealed class PluginHostService : IAsyncDisposable
     }
 
     /// <summary>Logs a plugin's notification and passes it on (trimmed: a title of 64 and a message of 256 characters at most).</summary>
-    private void RaiseNotification(string pluginId, IPluginLogger logger, string? title, string? message)
+    internal void RaiseNotification(string pluginId, IPluginLogger logger, string? title, string? message)
     {
         var cleanTitle = Trim(title, 64);
         var cleanMessage = Trim(message, 256);
@@ -1461,9 +1493,24 @@ public sealed class PluginHostService : IAsyncDisposable
         }
 
         logger.Info($"Notification: {cleanTitle}: {cleanMessage}");
+        Action<string, string, string>? handlers;
+        lock (_notifySync)
+        {
+            handlers = _pluginNotified;
+            if (handlers is null)
+            {
+                if (_pendingNotifications.Count < 10)
+                {
+                    _pendingNotifications.Add((pluginId, cleanTitle, cleanMessage));
+                }
+
+                return;
+            }
+        }
+
         try
         {
-            PluginNotified?.Invoke(pluginId, cleanTitle, cleanMessage);
+            handlers(pluginId, cleanTitle, cleanMessage);
         }
         catch (Exception ex)
         {

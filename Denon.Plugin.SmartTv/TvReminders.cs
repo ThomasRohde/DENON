@@ -67,14 +67,17 @@ public sealed class TvReminderStore
     }
 
     /// <summary>True when a reminder (one-time or series) covers this airing.</summary>
-    public bool Covers(string channelName, TvScheduleProgram program)
+    public bool Covers(string channelName, TvScheduleProgram program) => CoveringReminder(channelName, program) is not null;
+
+    /// <summary>The reminder that covers this airing: its one-time reminder first, else a series reminder.</summary>
+    public TvReminder? CoveringReminder(string channelName, TvScheduleProgram program)
     {
         var key = TvGuideBuilder.SeriesKey(program.Title);
         lock (_sync)
         {
-            return _file.Reminders.Any(r =>
-                string.Equals(r.ChannelName, channelName, StringComparison.OrdinalIgnoreCase) &&
-                (r.Series is null ? r.Start == program.Start : r.Series == key && key.Length > 0));
+            var onChannel = _file.Reminders.Where(r => string.Equals(r.ChannelName, channelName, StringComparison.OrdinalIgnoreCase)).ToList();
+            return onChannel.FirstOrDefault(r => r.Series is null && r.Start == program.Start) ??
+                   onChannel.FirstOrDefault(r => r.Series is not null && key.Length > 0 && r.Series == key);
         }
     }
 

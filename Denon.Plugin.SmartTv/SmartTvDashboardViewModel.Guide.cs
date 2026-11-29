@@ -338,6 +338,7 @@ public sealed partial class SmartTvDashboardViewModel
             IsReminded = series
                 ? _plugin.Reminders?.Find(channel.Name, p.Start, TvGuideBuilder.SeriesKey(p.Title)) is not null
                 : _plugin.Reminders?.Covers(channel.Name, p) == true,
+            BySeries = !series && _plugin.Reminders?.CoveringReminder(channel.Name, p) is { IsSeries: true },
         };
 
     /// <summary>"Kriminalkommissær Barnaby XVI (5)" as "Kriminalkommissær Barnaby XVI": the series, not the episode.</summary>
@@ -478,10 +479,13 @@ public sealed record GuideProgramRow(
 
     public bool IsReminded { get; init; }
 
+    /// <summary>The bell is filled by a reminder for every episode: a click stops that one.</summary>
+    public bool BySeries { get; init; }
+
     /// <summary>A reminder can be set before the program starts.</summary>
     public bool CanRemind => Program is not null && !IsOnAir && !IsPast;
 
-    public string ReminderTip => (SeriesReminder, IsReminded) switch
+    public string ReminderTip => (SeriesReminder || BySeries, IsReminded) switch
     {
         (true, true) => "Reminding you of every episode on this channel. Click to stop.",
         (true, false) => "Remind me of every episode on this channel, 5 minutes before",

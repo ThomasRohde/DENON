@@ -110,6 +110,22 @@ public sealed class TvReminderTests : IDisposable
     }
 
     [Fact]
+    public void An_episode_covered_by_a_series_reminder_points_at_it()
+    {
+        var store = Store();
+        var monday = At("Kriminalkommissær Barnaby XVI (5)", 30, 14, 55, 90);
+        var tuesday = new TvScheduleProgram("c1", "Kriminalkommissær Barnaby XVI (6)",
+            new DateTimeOffset(2026, 12, 1, 14, 55, 0, Cet), new DateTimeOffset(2026, 12, 1, 16, 25, 0, Cet));
+        var series = store.Add("DR1", monday, series: true);
+
+        // The episode's bell shows the series reminder, so a click there removes that one (not a new one-time reminder).
+        Assert.Same(series, store.CoveringReminder("DR1", tuesday));
+        var once = store.Add("DR1", tuesday, series: false);
+        Assert.Same(once, store.CoveringReminder("DR1", tuesday)); // Its own one-time reminder comes first.
+        Assert.Null(store.CoveringReminder("DR2", tuesday));
+    }
+
+    [Fact]
     public void The_same_reminder_is_not_added_twice_and_can_be_removed()
     {
         var store = Store();
