@@ -189,7 +189,15 @@ public partial class App : System.Windows.Application
             builder.Services.AddSingleton(sp => new VolumeMemoryStore(sp.GetRequiredService<AppLogStore>()));
             builder.Services.AddSingleton<VolumeMemoryService>();
             builder.Services.AddHostedService(sp => sp.GetRequiredService<VolumeMemoryService>());
-            builder.Services.AddSingleton<AutomationEngineService>();
+            builder.Services.AddSingleton(sp =>
+            {
+                // "Once a day" keeps its days in automation-state.json, so a restart does not reset them.
+                var engine = ActivatorUtilities.CreateInstance<AutomationEngineService>(sp);
+                engine.OncePerDay = new OncePerDayLedger(
+                    System.IO.Path.Combine(Denon.App.Core.Infrastructure.AppDataPaths.RootDirectory, "automation-state.json"),
+                    sp.GetRequiredService<AppLogStore>());
+                return engine;
+            });
             builder.Services.AddHostedService(sp => sp.GetRequiredService<AutomationEngineService>());
             builder.Services.AddSingleton<YouTubeCinemaWindow>();
             builder.Services.AddHostedService<ReceiverPollingService>();

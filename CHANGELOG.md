@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Volume memory keys a receiver input by its code** ("input:mplay"), not its name: renaming an input on the receiver
+  keeps its learned level. The levels learned for inputs before this start again once (TV channels, apps and cast
+  apps keep theirs); the old input entries stay in the list until you press Forget.
+- **A plugin-state check reads the plugin fresh**: before it, the app runs the plugin's read-only refresh action
+  (`hue.refresh`, `ha.refresh`), at most every 30 s, so a light switched in the Hue app is seen at once (was up to
+  a minute late).
+
+### Fixed
+- **"Once a day" survives a restart.** It kept its days in memory only, so after a restart it could say yes again the
+  same day. The days are now in `automation-state.json` next to the settings.
+
 ## [2.10.49] - 2026-11-29
 
 ### Added

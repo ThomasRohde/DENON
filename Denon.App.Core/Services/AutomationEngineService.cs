@@ -68,7 +68,23 @@ public sealed class AutomationEngineService : BackgroundService
     /// <summary>The held triggers (volume stays high, nothing plays, long session); only the tick uses it.</summary>
     private readonly AutomationHoldTracker _holds = new();
     /// <summary>Once a day: the last day each node said yes ("graphId/nodeId"), since the app started; under <see cref="_gate"/>.</summary>
-    private readonly Dictionary<string, DateOnly> _oncePerDay = new(StringComparer.Ordinal);
+    /// <summary>When each plugin's last refresh before a check finished (the 30 s spacing counts from there).</summary>
+    private readonly Dictionary<string, DateTimeOffset> _lastPluginRefresh = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A refresh that is still running: a second check of the same plugin waits for it instead of reading old state.</summary>
+    private readonly Dictionary<string, Task> _pluginRefreshInFlight = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The days the "Once a day" checks said yes. The app sets a ledger with a file (automation-state.json), so a
+    /// restart does not reset them; without one (tests) they live in memory.
+    /// </summary>
+    public OncePerDayLedger OncePerDay { get; set; } = new(null);
+
+    /// <summary>A plugin-state check refreshes the plugin's own state at most this often (its read-only refresh action).</summary>
+    public static readonly TimeSpan PluginRefreshEvery = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long a check waits for that refresh. A slower one goes on in the background; it is never cancelled.</summary>
+    public TimeSpan PluginRefreshWait { get; set; } = TimeSpan.FromSeconds(3);
     /// <summary>One ticket per event-started run in the loop window; under <see cref="_gate"/> (runs finish on other threads).</summary>
     private readonly List<LoopTicket> _recentEventRuns = [];
     private readonly Channel<RoomEvent> _pendingEvents = Channel.CreateBounded<RoomEvent>(new BoundedChannelOptions(256)
@@ -932,6 +948,9 @@ public sealed class AutomationEngineService : BackgroundService
 
         public bool TryUseOncePerDay(string key, DateOnly day, bool use) => inner.TryUseOncePerDay(key, day, use);
 
+
+        public Task RefreshPluginStateAsync(string pluginId, CancellationToken ct) => inner.RefreshPluginStateAsync(pluginId, ct);
+
         private void Stamp(params string[] domains)
         {
             foreach (var domain in domains)
@@ -971,21 +990,68 @@ public sealed class AutomationEngineService : BackgroundService
                     plugin.Health.ToString().ToLowerInvariant(), plugin.StatusText, plugin.StatusDetails);
         }
 
-        public bool TryUseOncePerDay(string key, DateOnly day, bool use)
+        public bool TryUseOncePerDay(string key, DateOnly day, bool use) => engine.OncePerDay.TryUse(key, day, use);
+
+        /// <summary>
+        /// Before a plugin-state check: runs the plugin's read-only refresh action (an action id ending in "refresh",
+        /// such as hue.refresh or ha.refresh), at most every 30 s, so a light switched in the Hue app is seen. Checks of
+        /// the same plugin at the same time share one refresh. A check waits for it at most 3 s; a slower refresh is not
+        /// cancelled (the plugin host would count a cancel as the plugin failing) but finishes in the background, and the
+        /// check reads the state as the plugin last reported it. A plugin without a refresh action is read as it is.
+        /// </summary>
+        public async Task RefreshPluginStateAsync(string pluginId, CancellationToken ct)
         {
+            var plugin = engine._pluginHost.GetPlugins().FirstOrDefault(p => string.Equals(p.Id, pluginId, StringComparison.OrdinalIgnoreCase));
+            var refresh = plugin is { IsEnabled: true, IsStarted: true }
+                ? plugin.Actions.FirstOrDefault(static a => a.IsReadOnly == true &&
+                    (a.ActionId.Equals("refresh", StringComparison.OrdinalIgnoreCase) || a.ActionId.EndsWith(".refresh", StringComparison.OrdinalIgnoreCase)))
+                : null;
+            if (plugin is null || refresh is null)
+            {
+                return;
+            }
+
+            Task running;
             lock (engine._gate)
             {
-                if (engine._oncePerDay.TryGetValue(key, out var last) && last >= day)
+                if (!engine._pluginRefreshInFlight.TryGetValue(plugin.Id, out running!))
                 {
-                    return false;
-                }
+                    if (engine._lastPluginRefresh.TryGetValue(plugin.Id, out var last) && DateTimeOffset.UtcNow - last < PluginRefreshEvery)
+                    {
+                        return;
+                    }
 
-                if (use)
+                    // Started on the pool: its end takes the gate, so it is listed before it can remove itself.
+                    running = Task.Run(() => RunRefreshAsync(plugin.Id, plugin.Name, refresh.ActionId));
+                    engine._pluginRefreshInFlight[plugin.Id] = running;
+                }
+            }
+
+            await Task.WhenAny(running, Task.Delay(engine.PluginRefreshWait, ct));
+            ct.ThrowIfCancellationRequested();
+        }
+
+        private async Task RunRefreshAsync(string pluginId, string pluginName, string actionId)
+        {
+            try
+            {
+                var result = await engine._pluginHost.ExecuteActionAsync(pluginId, actionId, null, engine._stopping);
+                if (!result.Success)
                 {
-                    engine._oncePerDay[key] = day;
+                    engine._logStore.Info($"[Automation] Could not refresh {pluginName} before a check: {result.Message}");
                 }
-
-                return true;
+            }
+            catch (Exception ex)
+            {
+                engine._logStore.Info($"[Automation] Could not refresh {pluginName} before a check: {ex.Message}");
+            }
+            finally
+            {
+                lock (engine._gate)
+                {
+                    engine._lastPluginRefresh[pluginId] = DateTimeOffset.UtcNow;
+                    engine._pluginRefreshInFlight.Remove(pluginId);
+                }
             }
         }
 

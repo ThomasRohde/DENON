@@ -145,8 +145,8 @@ public sealed class VolumeMemoryTests : IDisposable
         ], TimeSpan.FromMinutes(10), T0);
 
         Assert.Equal(45, store.Find("tv_channel:dr1")!.Level);
-        Assert.Null(store.Find("input:tv audio"));
-        Assert.Equal(1800, store.Find("input:media player")!.Seconds);
+        Assert.Null(store.Find("input:tv"));
+        Assert.Equal(1800, store.Find("input:mplay")!.Seconds);
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class VolumeMemoryTests : IDisposable
         }
 
         // Without the Smart TV plugin the input is all the app knows (other setups).
-        Assert.Equal("input:tv audio", ListeningSource.From(tv, null)!.Key);
+        Assert.Equal("input:tv", ListeningSource.From(tv, null)!.Key);
         Assert.False(ListeningSource.IsWaitingForTv(tv, null));
         Assert.False(ListeningSource.IsWaitingForTv(Status("TV", 45, on: false), [SmartTv("")]));
     }
@@ -175,7 +175,7 @@ public sealed class VolumeMemoryTests : IDisposable
         using var _ = rig.Cleanup;
         rig.Store.Learn(ListeningSource.Create("tv_channel", "DR1"), 45, 60, T0);
         rig.Store.Learn(ListeningSource.Create("tv_channel", "TV 2"), 41, 60, T0);
-        rig.Store.Learn(ListeningSource.Create("input", "TV Audio"), 30, 60, T0); // an old entry: never used with the TV plugin
+        rig.Store.Learn(ListeningSource.Input("TV"), 30, 60, T0); // an old entry: never used with the TV plugin
         PluginRecordSnapshot[] dr1 = [SmartTv("LIVE • 55UR73006LA • Live TV (Ch 1 • DR1)")];
         PluginRecordSnapshot[] nothing = [SmartTv("LIVE • 55UR73006LA • TV Standby / Offline")];
         PluginRecordSnapshot[] tv2 = [SmartTv("LIVE • 55UR73006LA • Live TV (Ch 2 • TV 2)")];
@@ -239,8 +239,8 @@ public sealed class VolumeMemoryTests : IDisposable
         Assert.True(VolumeMemoryService.StillPlays(onTvWaiting, nothing, ListeningSource.Create("tv_app", "Netflix")));
 
         // Media Player, then the receiver switches to the TV input while the TV says nothing yet: that is a switch.
-        Assert.False(VolumeMemoryService.StillPlays(onTvWaiting, nothing, ListeningSource.Create("input", "Media Player")));
-        Assert.True(VolumeMemoryService.StillPlays(Status("MPLAY", 45), nothing, ListeningSource.Create("input", "Media Player")));
+        Assert.False(VolumeMemoryService.StillPlays(onTvWaiting, nothing, ListeningSource.Input("MPLAY")));
+        Assert.True(VolumeMemoryService.StillPlays(Status("MPLAY", 45), nothing, ListeningSource.Input("MPLAY")));
     }
 
     [Fact]
@@ -250,7 +250,7 @@ public sealed class VolumeMemoryTests : IDisposable
         var source = ListeningSource.From(Status("MPLAY", 40), null)!;
         Assert.Equal("input", source.Kind);
         Assert.Equal("Media Player", source.Label);
-        Assert.Equal("input:media player", source.Key);
+        Assert.Equal("input:mplay", source.Key); // keyed by code: a rename on the receiver keeps the level
     }
 
     // ---- when to set it ------------------------------------------------------------------------------------------
@@ -346,8 +346,8 @@ public sealed class VolumeMemoryTests : IDisposable
     {
         var rig = await CreateRigAsync();
         using var _ = rig.Cleanup;
-        rig.Store.Learn(ListeningSource.Create("input", "Media Player"), 55, 60, T0);
-        rig.Store.Learn(ListeningSource.Create("input", "TV Audio"), 40, 60, T0);
+        rig.Store.Learn(ListeningSource.Input("MPLAY"), 55, 60, T0);
+        rig.Store.Learn(ListeningSource.Input("TV"), 40, 60, T0);
 
         await Tick(rig, T0, Status("MPLAY", 55, on: false));     // standby at start
         await Tick(rig, T0.AddSeconds(6), Status("MPLAY", 55, on: false));
@@ -373,7 +373,7 @@ public sealed class VolumeMemoryTests : IDisposable
     {
         var rig = await CreateRigAsync();
         using var _ = rig.Cleanup;
-        rig.Store.Learn(ListeningSource.Create("input", "Media Player"), 55, 60, T0);
+        rig.Store.Learn(ListeningSource.Input("MPLAY"), 55, 60, T0);
 
         await Tick(rig, T0, Status("MPLAY", 40, on: false));
         await Tick(rig, T0.AddSeconds(6), Status("MPLAY", 40, on: false));
@@ -391,7 +391,7 @@ public sealed class VolumeMemoryTests : IDisposable
     {
         var rig = await CreateRigAsync();
         using var _ = rig.Cleanup;
-        rig.Store.Learn(ListeningSource.Create("input", "Media Player"), 55, 60, T0);
+        rig.Store.Learn(ListeningSource.Input("MPLAY"), 55, 60, T0);
 
         // The switch already raised it to 55 (an automation on the same source change runs after it).
         rig.State.UpdateStatus(Status("MPLAY", 55));
@@ -411,18 +411,18 @@ public sealed class VolumeMemoryTests : IDisposable
         // the two never set different levels for one switch.
         var rig = await CreateRigAsync();
         using var _ = rig.Cleanup;
-        rig.Store.Learn(ListeningSource.Create("input", "Media Player"), 55, 60, T0);
+        rig.Store.Learn(ListeningSource.Input("MPLAY"), 55, 60, T0);
         rig.State.UpdateStatus(Status("MPLAY", 55));
 
         Assert.Equal("Volume 38 for Media Player (pinned)", await rig.Service.ApplyLearnedNowAsync("automation", CancellationToken.None, pinTo: 38));
         Assert.Equal((38, true), rig.Set[^1]);
-        var pinned = rig.Store.Find("input:media player")!;
+        var pinned = rig.Store.Find("input:mplay")!;
         Assert.True(pinned.Pinned);
         Assert.Equal(38, pinned.Level);
 
-        rig.Store.Learn(ListeningSource.Create("input", "Media Player"), 60, 3600, T0.AddHours(1)); // an hour at 60
-        Assert.Equal(38, rig.Store.Find("input:media player")!.Level);
-        Assert.Equal(3660, rig.Store.Find("input:media player")!.Seconds);
+        rig.Store.Learn(ListeningSource.Input("MPLAY"), 60, 3600, T0.AddHours(1)); // an hour at 60
+        Assert.Equal(38, rig.Store.Find("input:mplay")!.Level);
+        Assert.Equal(3660, rig.Store.Find("input:mplay")!.Seconds);
 
         // Never above the safe volume (65 by default), and a new source can be pinned before it is learned.
         rig.State.UpdateStatus(Status("TV", 40));
@@ -437,7 +437,7 @@ public sealed class VolumeMemoryTests : IDisposable
         // set 55 afterwards and leave the receiver above the pinned level.
         var rig = await CreateRigAsync();
         using var _ = rig.Cleanup;
-        var media = ListeningSource.Create("input", "Media Player");
+        var media = ListeningSource.Input("MPLAY");
         rig.Store.Learn(media, 55, 60, T0);
         rig.State.UpdateStatus(Status("MPLAY", 40));
 
@@ -470,8 +470,8 @@ public sealed class VolumeMemoryTests : IDisposable
     {
         var rig = await CreateRigAsync();
         using var _ = rig.Cleanup;
-        rig.Store.Learn(ListeningSource.Create("input", "TV Audio"), 40, 60, T0);
-        rig.Store.Learn(ListeningSource.Create("input", "Media Player"), 55, 60, T0);
+        rig.Store.Learn(ListeningSource.Input("TV"), 40, 60, T0);
+        rig.Store.Learn(ListeningSource.Input("MPLAY"), 55, 60, T0);
 
         // The app starts while TV Audio plays at 50: that is the user's volume, not a switch.
         await Tick(rig, T0, Status("TV", 50));
@@ -490,7 +490,7 @@ public sealed class VolumeMemoryTests : IDisposable
     {
         var rig = await CreateRigAsync();
         using var _ = rig.Cleanup;
-        rig.Store.Learn(ListeningSource.Create("input", "TV Audio"), 40, 60, T0);
+        rig.Store.Learn(ListeningSource.Input("TV"), 40, 60, T0);
 
         await Tick(rig, T0, Status("MPLAY", 55, on: false));
         await Tick(rig, T0.AddSeconds(6), Status("MPLAY", 55, on: false));
@@ -545,7 +545,7 @@ public sealed class VolumeMemoryTests : IDisposable
             await Tick(rig, T0.AddSeconds(s), Status("TV", 45));
         }
 
-        var learned = rig.Store.Find("input:tv audio");
+        var learned = rig.Store.Find("input:tv");
         Assert.NotNull(learned);
         Assert.Equal(45, learned!.Level, 1);
         Assert.InRange(learned.Seconds, 19 * 60, 20 * 60); // the first 20 s after the source started are not learned
@@ -564,6 +564,6 @@ public sealed class VolumeMemoryTests : IDisposable
             await Tick(rig, T0.AddSeconds(s), paused);
         }
 
-        Assert.Null(rig.Store.Find("input:heos music")); // an hour paused at 20 taught nothing
+        Assert.Null(rig.Store.Find("input:net")); // an hour paused at 20 taught nothing
     }
 }
