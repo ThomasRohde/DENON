@@ -25,7 +25,7 @@ public enum TriggerOutcomeKind
 }
 
 /// <summary>What one automation did with one trigger.</summary>
-public sealed record TriggerOutcome(AutomationGraph Graph, TriggerOutcomeKind Kind, DateTimeOffset? Until, Task<AutomationRun>? Run);
+public sealed record TriggerOutcome(AutomationGraph Graph, TriggerOutcomeKind Kind, DateTimeOffset? Until, Task<AutomationRun>? Run, AutomationNode? Trigger = null);
 
 public sealed record AutomationActivityEntry(DateTimeOffset Timestamp, string RuleName, string TriggerDetail, bool Success, bool Skipped = false);
 
@@ -243,14 +243,14 @@ public sealed class AutomationEngineService : BackgroundService
             if (!IsOutOfCooldown(graph, trigger, now, minimum))
             {
                 ReportCooldownSkip(graph, trigger, now, minimum, detail);
-                outcomes.Add(new TriggerOutcome(graph, TriggerOutcomeKind.Skipped, CooldownUntil(graph, trigger, minimum), null));
+                outcomes.Add(new TriggerOutcome(graph, TriggerOutcomeKind.Skipped, CooldownUntil(graph, trigger, minimum), null, trigger));
                 continue;
             }
 
             LoopTicket? ticket = null;
             if (!isWebhook && (ticket = AllowEventRun(now, graph.Name)) is null)
             {
-                outcomes.Add(new TriggerOutcome(graph, TriggerOutcomeKind.Paused, null, null));
+                outcomes.Add(new TriggerOutcome(graph, TriggerOutcomeKind.Paused, null, null, trigger));
                 continue;
             }
 
@@ -258,12 +258,12 @@ public sealed class AutomationEngineService : BackgroundService
             {
                 ReturnLoopTicket(ticket); // Another start of this trigger got there first: no run, no count.
                 ReportCooldownSkip(graph, trigger, now, minimum, detail);
-                outcomes.Add(new TriggerOutcome(graph, TriggerOutcomeKind.Skipped, CooldownUntil(graph, trigger, minimum), null));
+                outcomes.Add(new TriggerOutcome(graph, TriggerOutcomeKind.Skipped, CooldownUntil(graph, trigger, minimum), null, trigger));
                 continue;
             }
 
             outcomes.Add(new TriggerOutcome(graph, TriggerOutcomeKind.Started, null,
-                RunAsync(graph, trigger, roomEvent, detail, dryRun: false, ct, now, mark, ticket)));
+                RunAsync(graph, trigger, roomEvent, detail, dryRun: false, ct, now, mark, ticket), trigger));
         }
 
         return outcomes;

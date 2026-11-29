@@ -914,7 +914,7 @@ public sealed class AutomationEventTests : IDisposable
     }
 
     [Fact]
-    public void The_longest_wait_follows_the_longest_path()
+    public void The_longest_wait_adds_branches_that_run_in_turn_and_takes_the_longer_of_yes_and_no()
     {
         var graph = new AutomationGraph
         {
@@ -928,7 +928,48 @@ public sealed class AutomationEventTests : IDisposable
             ],
             Edges = [Edge("t", "w5"), Edge("w5", "w300"), Edge("t", "w60")],
         };
-        Assert.Equal(305, AutomationGraphRunner.LongestWaitSeconds(graph, "t"));
+        Assert.Equal(365, AutomationGraphRunner.LongestWaitSeconds(graph, "t")); // both branches of "out" run: 5 + 300 + 60
+
+        // A condition: yes waits 120, no waits 30 + 30 (two branches in turn): the longer, 120.
+        graph.Nodes.Add(Node("c", AutomationNodeTypes.ConditionTime, ("from", "22:00"), ("to", "07:00")));
+        graph.Nodes.Add(Node("y", AutomationNodeTypes.ActionDelay, ("seconds", "120")));
+        graph.Nodes.Add(Node("n1", AutomationNodeTypes.ActionDelay, ("seconds", "30")));
+        graph.Nodes.Add(Node("n2", AutomationNodeTypes.ActionDelay, ("seconds", "30")));
+        graph.Edges.AddRange([Edge("w60", "c"), Edge("c", "y", AutomationNodeTypes.PortYes), Edge("c", "n1", AutomationNodeTypes.PortNo), Edge("c", "n2", AutomationNodeTypes.PortNo)]);
+        Assert.Equal(485, AutomationGraphRunner.LongestWaitSeconds(graph, "t"));
+    }
+
+    [Fact]
+    public async Task Webhook_Reply_TakesTheWaitOfTheHookThatMatched()
+    {
+        var graph = new AutomationGraph
+        {
+            Id = "two", Name = "two", Enabled = true, CooldownSeconds = 0,
+            Nodes =
+            [
+                Node("short", AutomationNodeTypes.TriggerWebhook, ("hook", "short")),
+                Node("long", AutomationNodeTypes.TriggerWebhook, ("hook", "long")),
+                Node("w10", AutomationNodeTypes.ActionDelay, ("seconds", "10")),
+                Node("w300", AutomationNodeTypes.ActionDelay, ("seconds", "300")),
+            ],
+            Edges = [Edge("short", "w10"), Edge("long", "w300")],
+        };
+        var rig = await CreateRigAsync(graph);
+        using var _ = rig.Cleanup;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Effects.DelayGate = gate;
+        var wait = RemoteWebApiHandler.WebhookReplyWait;
+        RemoteWebApiHandler.WebhookReplyWait = TimeSpan.FromMilliseconds(200);
+        try
+        {
+            var reply = await rig.Handler.HandleAsync("POST", "/api/hooks/long", null, "", rig.Store.Current.Remote.OwnerToken, CancellationToken.None);
+            Assert.Contains("two: running; it waits up to 5 min in all", reply.Body);
+        }
+        finally
+        {
+            RemoteWebApiHandler.WebhookReplyWait = wait;
+            gate.TrySetResult();
+        }
     }
 
     [Fact]

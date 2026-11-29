@@ -333,8 +333,9 @@ public static class AutomationGraphRunner
     }
 
     /// <summary>
-    /// The longest a run from <paramref name="startId"/> waits in all: the Wait steps on its longest path, in seconds.
-    /// A webhook that answers before the run is done says this ("it waits up to 5 min").
+    /// The longest a run from <paramref name="startId"/> waits in all, in seconds. Branches that leave one port run one
+    /// after the other, so their waits add up; only a condition's yes and no exclude each other, so the longer of the
+    /// two counts. A webhook that answers before the run is done says this ("it waits up to 5 min").
     /// </summary>
     public static int LongestWaitSeconds(AutomationGraph graph, string startId)
     {
@@ -356,7 +357,12 @@ public static class AutomationGraphRunner
                       int.TryParse(node.Get("seconds"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var s)
                 ? Math.Clamp(s, 1, 600)
                 : 0;
-            var next = graph.Edges.Where(e => e.From == id).Select(e => From(e.To, depth + 1)).DefaultIfEmpty(0).Max();
+            var next = graph.Edges
+                .Where(e => e.From == id)
+                .GroupBy(static e => e.Port)
+                .Select(port => port.Sum(e => From(e.To, depth + 1)))
+                .DefaultIfEmpty(0)
+                .Max();
             return memo[id] = own + next;
         }
 

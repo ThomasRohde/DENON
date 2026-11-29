@@ -447,8 +447,8 @@ public sealed class RemoteWebApiHandler : IRemoteWebApiHandler
         if (!run.IsCompleted)
         {
             // Say how long it can take, so a Shortcut that shows "running" for a 5-minute goodnight is not a puzzle.
-            var trigger = outcome.Graph.Nodes.FirstOrDefault(static n => n.Type == AutomationNodeTypes.TriggerWebhook);
-            var wait = trigger is null ? 0 : AutomationGraphRunner.LongestWaitSeconds(outcome.Graph, trigger.Id);
+            // From the trigger that matched this hook: an automation may listen to several.
+            var wait = outcome.Trigger is { } trigger ? AutomationGraphRunner.LongestWaitSeconds(outcome.Graph, trigger.Id) : 0;
             return new(name, "running", wait > 0
                 ? $"{name}: running; it waits up to {WaitText(wait)} in all, so it finishes within about {WaitText(wait + 5)}. The activity log shows what it did."
                 : $"{name}: still running. The activity log shows what it did.");
