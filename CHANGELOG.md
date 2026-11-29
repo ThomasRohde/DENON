@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.49] - 2026-11-29
+
 ### Added
 - **Input names from the receiver.** The Control deck, the tray, the Zone 2 pickers (Deck and scene editor), Ctrl+K,
   the automation editor, the phone remote and MCP show the names you gave the inputs on the receiver (Setup → Inputs →
