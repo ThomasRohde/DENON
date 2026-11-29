@@ -149,7 +149,13 @@ public sealed class VolumeMemoryService : BackgroundService
         if (ListeningSource.IsWaitingForTv(status, plugins))
         {
             // The TV has not said what plays yet: keep the source as it was, set nothing and learn nothing. A channel
-            // change (DR1, a moment of nothing, TV 2) is one switch from DR1 to TV 2.
+            // change (DR1, a moment of nothing, TV 2) is one switch from DR1 to TV 2. A source seen only for a moment
+            // before is no longer pending: its dwell starts again once the TV says it again (channel surfing).
+            if (_hasCandidate && !SameSource(_candidate, _current))
+            {
+                _hasCandidate = false;
+            }
+
             _lastLearnAt = now;
             return;
         }
@@ -382,12 +388,15 @@ public sealed class VolumeMemoryService : BackgroundService
         return volume < sent - 2.5 || volume > sent + 2.5 || !StillPlays(status, source);
     }
 
-    /// <summary>The source still plays; a moment in which the TV does not say what plays does not end it.</summary>
-    private bool StillPlays(ReceiverStatus status, ListeningSource source)
-    {
-        var plugins = _plugins.GetPlugins();
-        return ListeningSource.IsWaitingForTv(status, plugins) || SameSource(ListeningSource.From(status, plugins), source);
-    }
+    private bool StillPlays(ReceiverStatus status, ListeningSource source) => StillPlays(status, _plugins.GetPlugins(), source);
+
+    /// <summary>
+    /// The source still plays. For a source the TV named (a channel or a TV app), a moment in which the TV does not say
+    /// what plays does not end it; a switch from another input to the TV input does.
+    /// </summary>
+    internal static bool StillPlays(ReceiverStatus status, IReadOnlyList<PluginRecordSnapshot>? plugins, ListeningSource source) =>
+        (source.Kind is "tv_channel" or "tv_app" && ListeningSource.IsWaitingForTv(status, plugins)) ||
+        SameSource(ListeningSource.From(status, plugins), source);
 
     private Task SetVolumeAsync(int level, bool log, CancellationToken ct) =>
         // A step of a fade (log false) skips the full status read; the last step reads it.

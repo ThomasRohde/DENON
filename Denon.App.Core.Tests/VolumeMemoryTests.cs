@@ -204,6 +204,46 @@ public sealed class VolumeMemoryTests : IDisposable
     }
 
     [Fact]
+    public async Task A_channel_seen_for_a_moment_before_nothing_waits_its_full_dwell_again()
+    {
+        // Channel surfing: TV 2 for a second, nothing for 10 s, TV 2 again. It has not held for 5 known seconds yet.
+        var rig = await CreateRigAsync();
+        using var _ = rig.Cleanup;
+        rig.Store.Learn(ListeningSource.Create("tv_channel", "DR1"), 45, 60, T0);
+        rig.Store.Learn(ListeningSource.Create("tv_channel", "TV 2"), 41, 60, T0);
+        PluginRecordSnapshot[] dr1 = [SmartTv("LIVE • 55UR73006LA • Live TV (Ch 1 • DR1)")];
+        PluginRecordSnapshot[] nothing = [SmartTv("LIVE • 55UR73006LA • TV Standby / Offline")];
+        PluginRecordSnapshot[] tv2 = [SmartTv("LIVE • 55UR73006LA • Live TV (Ch 2 • TV 2)")];
+        Task At(int s, PluginRecordSnapshot[] tv) => rig.Service.TickAsync(T0.AddSeconds(s), Status("TV", 45), tv, CancellationToken.None);
+
+        await At(0, dr1);
+        await At(6, dr1);       // DR1 at the start
+        await At(10, tv2);      // TV 2 for a moment
+        await At(11, nothing);
+        await At(21, nothing);
+        await At(22, tv2);      // TV 2 again: the dwell starts here, not at 10 s
+        Assert.Empty(rig.Set);
+        Assert.Equal("DR1", rig.Service.CurrentSource?.Label);
+        await At(27, tv2);
+        Assert.Equal([(41, true)], rig.Set);
+    }
+
+    [Fact]
+    public void A_fade_ends_on_a_switch_to_the_TV_input_but_not_on_a_moment_the_TV_says_nothing()
+    {
+        PluginRecordSnapshot[] nothing = [SmartTv("LIVE • 55UR73006LA • TV Standby / Offline")];
+        var onTvWaiting = Status("TV", 45);
+
+        // A channel the TV named: a moment of nothing does not end it.
+        Assert.True(VolumeMemoryService.StillPlays(onTvWaiting, nothing, ListeningSource.Create("tv_channel", "DR1")));
+        Assert.True(VolumeMemoryService.StillPlays(onTvWaiting, nothing, ListeningSource.Create("tv_app", "Netflix")));
+
+        // Media Player, then the receiver switches to the TV input while the TV says nothing yet: that is a switch.
+        Assert.False(VolumeMemoryService.StillPlays(onTvWaiting, nothing, ListeningSource.Create("input", "Media Player")));
+        Assert.True(VolumeMemoryService.StillPlays(Status("MPLAY", 45), nothing, ListeningSource.Create("input", "Media Player")));
+    }
+
+    [Fact]
     public void A_source_is_the_input_when_no_plugin_says_more()
     {
         Assert.Null(ListeningSource.From(Status("MPLAY", 40, on: false), null));
