@@ -150,8 +150,6 @@ Each one needs the real devices, and most change them or play media, so they wai
 ## Known gaps and ideas
 
 **Receiver**
-- [ ] Volume Memory keys an input by its name ("input:media player"), so renaming an input on the receiver starts a
-      new entry. Idea: key inputs by code (the learned input levels start again once).
 - [ ] HEOS radio is one Volume Memory source ("HEOS Music"); stations differ in loudness. Idea: a key per station.
 - [ ] Receiver setup check: profiles for other families (2018+ X-series, Marantz) from their protocol files; the
       bundled profile is checked against the X2400H manual and the protocol file only. Its per-model overrides are
@@ -173,9 +171,8 @@ Each one needs the real devices, and most change them or play media, so they wai
       (.oga). A raw .aac length counts the encoder's priming frame (about 23 ms at 44.1 kHz); ADTS has no delay field.
 
 **Automations** (from the "Evening Conductor" stress test, 2026-11-29)
-- [ ] Once a day remembers its days only while the app runs; after a restart it can say yes again the same day.
-- [ ] Plugin state reads what a plugin last reported: Hue reads the bridge only after its own changes and on
-      `hue.refresh`, so a light switched in the Hue app shows late. Apple TV and Chromecast report no details yet.
+- [ ] Plugin state: Apple TV and Chromecast report no status details yet (only health), so a check can test only that
+      they are connected.
 - [ ] A phone notification action: needs a decision on the channel first (an iPhone Shortcut, a push service, the
       HomePod).
 - [ ] Plugin parameter checks: Chromecast, Apple TV and HomePod do not implement `IPluginActionChecker` yet, so a

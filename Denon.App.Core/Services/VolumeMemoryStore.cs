@@ -19,6 +19,16 @@ public sealed record ListeningSource(string Key, string Kind, string Label)
     }
 
     /// <summary>
+    /// A receiver input, keyed by its code ("input:mplay") and named as the receiver names it ("Media Player", or the
+    /// name the user gave it): renaming an input on the receiver keeps its learned level.
+    /// </summary>
+    public static ListeningSource Input(string code)
+    {
+        var clean = code.Trim();
+        return new ListeningSource($"input:{clean.ToLowerInvariant()}", "input", DenonCatalog.GetFriendlyInputName(clean));
+    }
+
+    /// <summary>
     /// The source that plays now, from the receiver and the plugins (the same reading as the now-playing hero).
     /// Null while the receiver sleeps or its state is not known. On the TV input with the Smart TV plugin running, the
     /// TV says what plays (a channel or an app); while it does not (a channel change, the TV off or reconnecting) the
@@ -57,7 +67,7 @@ public sealed record ListeningSource(string Key, string Kind, string Label)
             return null;
         }
 
-        return Create("input", DenonCatalog.GetFriendlyInputName(status.InputSource));
+        return Input(status.InputSource);
     }
 
     /// <summary>
@@ -102,7 +112,7 @@ public sealed record ListeningSource(string Key, string Kind, string Label)
     {
         "cast" or "appletv" or "tv_channel" or "tv_app" => Create(kind, WatchTimeReport.AppLabel(kind, data, title)),
         "avr_input" when data.TryGetProperty("input", out var input) && input.ValueKind == JsonValueKind.String &&
-                         input.GetString() is { Length: > 0 } code => Create("input", DenonCatalog.GetFriendlyInputName(code)),
+                         input.GetString() is { Length: > 0 } code => Input(code),
         _ => null,
     };
 }

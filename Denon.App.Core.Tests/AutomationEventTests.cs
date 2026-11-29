@@ -133,6 +133,22 @@ public sealed partial class AutomationEventTests : IDisposable
         /// <summary>Once a day: the day each key last said yes.</summary>
         public Dictionary<string, DateOnly> OnceDays { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>Plugins asked to refresh before a check, in order.</summary>
+
+        public List<string> Refreshed { get; } = [];
+
+
+        public Task RefreshPluginStateAsync(string pluginId, CancellationToken ct)
+
+        {
+
+            lock (Refreshed) Refreshed.Add(pluginId);
+
+            return Task.CompletedTask;
+
+        }
+
+
         public bool TryUseOncePerDay(string key, DateOnly day, bool use)
         {
             if (OnceDays.TryGetValue(key, out var last) && last >= day)
@@ -895,6 +911,48 @@ public sealed partial class AutomationEventTests : IDisposable
         await rig.Engine.EvaluateTickAsync(webhookAt.AddSeconds(60), default); // 22:00:50, still today's slot
         Assert.Empty(await rig.Engine.HandleRoomEventAsync(Hook("home"), webhookAt.AddSeconds(30))); // the webhook's own 120 s
         Assert.Equal(new[] { "scene:movie-night", "scene:movie-night" }, rig.Effects.Calls);
+    }
+
+    [Fact]
+    public void Once_a_day_keeps_its_days_through_a_restart()
+    {
+        var path = Path.Combine(_tempDir, "automation-state.json");
+        var today = new DateOnly(2026, 11, 29);
+
+        var first = new OncePerDayLedger(path);
+        Assert.True(first.TryUse("g/once", today, use: false)); // a dry run asks without using it
+        Assert.True(first.TryUse("g/once", today, use: true));
+        Assert.False(first.TryUse("g/once", today, use: true));
+
+        var afterRestart = new OncePerDayLedger(path);
+        Assert.False(afterRestart.TryUse("g/once", today, use: true)); // the same day, after a restart: no
+        Assert.True(afterRestart.TryUse("g/once", today.AddDays(1), use: true));
+        Assert.True(afterRestart.TryUse("g/other", today, use: true));
+
+        File.WriteAllText(path, "{ not json");
+        Assert.True(new OncePerDayLedger(path).TryUse("g/once", today, use: false)); // a broken file starts empty
+    }
+
+    [Fact]
+    public async Task A_plugin_state_check_refreshes_the_plugins_it_reads_first()
+    {
+        var graph = new AutomationGraph
+        {
+            Id = "p", Name = "p",
+            Nodes =
+            [
+                Node("t", AutomationNodeTypes.TriggerWebhook, ("hook", "p")),
+                Node("hue", AutomationNodeTypes.ConditionPlugin, ("pluginId", "philips-hue")),
+                Node("tv", AutomationNodeTypes.ConditionPlugin, ("pluginId", "smart-tv")),
+                Node("g", AutomationNodeTypes.ConditionGroup, ("mode", "all"), ("checks", "hue, tv")),
+            ],
+            Edges = [Edge("t", "g")],
+        };
+        Assert.Equal(["philips-hue", "smart-tv"], AutomationGraphRunner.PluginIdsChecked(graph, graph.FindNode("g")!));
+
+        var effects = new FakeEffects();
+        await AutomationGraphRunner.RunAsync(graph, graph.FindNode("t")!, null, "Run", effects, dryRun: true, DateTimeOffset.Now, default);
+        Assert.Equal(["philips-hue", "smart-tv"], effects.Refreshed);
     }
 
     [Fact]

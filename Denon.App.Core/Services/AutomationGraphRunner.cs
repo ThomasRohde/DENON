@@ -92,6 +92,12 @@ public interface IAutomationEffects
     bool TryUseOncePerDay(string key, DateOnly day, bool use);
 
     /// <summary>
+    /// Before a plugin-state check: lets the plugin read its device again (at most every 30 s), so the check sees a
+    /// change made outside the app. Does nothing for a plugin that cannot refresh.
+    /// </summary>
+    Task RefreshPluginStateAsync(string pluginId, CancellationToken ct);
+
+    /// <summary>
     /// Moves the receiver volume to <paramref name="target"/> (0–98, capped at the safe volume) step by step over
     /// <paramref name="duration"/> and returns what it did. Stops early when the volume is turned by hand. Throws when
     /// it fails.
@@ -162,6 +168,11 @@ public static class AutomationGraphRunner
 
             if (AutomationNodeTypes.IsCondition(node.Type))
             {
+                foreach (var pluginId in PluginIdsChecked(graph, node))
+                {
+                    await effects.RefreshPluginStateAsync(pluginId, ct);
+                }
+
                 var context = new AutomationCheckContext(graph, dryRun);
                 var (pass, why) = Evaluate(node, eventForConditions, effects, now + elapsed(), context);
                 // A group's checks first, then its answer: "nothing to do" quotes the last answer, the group's.
@@ -473,6 +484,40 @@ public static class AutomationGraphRunner
         }
 
         return DateOnly.FromDateTime(local);
+    }
+
+    /// <summary>The plugins a check reads: a Plugin state check's, and those of the checks a group asks (groups in groups too).</summary>
+    internal static IReadOnlyList<string> PluginIdsChecked(AutomationGraph graph, AutomationNode node)
+    {
+        var ids = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        void Collect(AutomationNode current, int depth)
+        {
+            if (depth > MaxGroupDepth || !seen.Add(current.Id))
+            {
+                return;
+            }
+
+            if (current.Type == AutomationNodeTypes.ConditionPlugin && current.Get("pluginId") is { Length: > 0 } pluginId &&
+                !ids.Contains(pluginId, StringComparer.OrdinalIgnoreCase))
+            {
+                ids.Add(pluginId);
+            }
+            else if (current.Type == AutomationNodeTypes.ConditionGroup)
+            {
+                foreach (var id in GroupCheckIds(current))
+                {
+                    if (graph.FindNode(id) is { } inner)
+                    {
+                        Collect(inner, depth + 1);
+                    }
+                }
+            }
+        }
+
+        Collect(node, 0);
+        return ids;
     }
 
     /// <summary>The node ids a group asks, in order: comma-separated, blanks and repeats left out.</summary>

@@ -117,9 +117,12 @@ the validator refuses to save it. A plugin that is not running is not checked.
 - `condition.plugin` reads what the plugin reported last: its health (`connected`, `idle`, `warning`, `error`,
   `disabled`) and its status details. A TV plugin is `connected` only while the TV is on. Details by plugin: LG TV
   `kind` (`live_tv`, `app`), `channelName`, `programName`, `appId`; Hue `lightsOn`, `lights`, `musicSync`; HomePod
-  `playbackState` (`Playing`, `Paused`), `speaker`, `app`, `title`. Hue reads its bridge after its own changes and on
-  `hue.refresh`, so a light switched in the Hue app shows late (run `hue.refresh` first when that matters).
-- `condition.once_per_day` keeps its days in memory while the app runs (per automation and node). A dry run looks but
+  `playbackState` (`Playing`, `Paused`), `speaker`, `app`, `title`. Before the check (also inside a group) the app runs
+  the plugin's read-only refresh action, if it has one (an action id ending in `refresh`: `hue.refresh`,
+  `ha.refresh`), at most every 30 s and for at most 3 s, so a light switched in the Hue app is seen. A plugin without
+  one is read as it last reported.
+- `condition.once_per_day` keeps its days (per automation and node) in `automation-state.json` next to the settings,
+  so a restart does not let it say yes again the same day. Days older than a week are dropped. A dry run looks but
   does not use the day.
 - `condition.group` names other checks by node id. A check in a group has **no connections**: the group asks it, so a
   yes/no edge of its own would never run (the server refuses one). With `all` the group stops at the first no, with

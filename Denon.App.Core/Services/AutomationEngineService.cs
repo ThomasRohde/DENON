@@ -68,7 +68,16 @@ public sealed class AutomationEngineService : BackgroundService
     /// <summary>The held triggers (volume stays high, nothing plays, long session); only the tick uses it.</summary>
     private readonly AutomationHoldTracker _holds = new();
     /// <summary>Once a day: the last day each node said yes ("graphId/nodeId"), since the app started; under <see cref="_gate"/>.</summary>
-    private readonly Dictionary<string, DateOnly> _oncePerDay = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> _lastPluginRefresh = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The days the "Once a day" checks said yes. The app sets a ledger with a file (automation-state.json), so a
+    /// restart does not reset them; without one (tests) they live in memory.
+    /// </summary>
+    public OncePerDayLedger OncePerDay { get; set; } = new(null);
+
+    /// <summary>A plugin-state check refreshes the plugin's own state at most this often (its read-only refresh action).</summary>
+    public static readonly TimeSpan PluginRefreshEvery = TimeSpan.FromSeconds(30);
     /// <summary>One ticket per event-started run in the loop window; under <see cref="_gate"/> (runs finish on other threads).</summary>
     private readonly List<LoopTicket> _recentEventRuns = [];
     private readonly Channel<RoomEvent> _pendingEvents = Channel.CreateBounded<RoomEvent>(new BoundedChannelOptions(256)
@@ -932,6 +941,9 @@ public sealed class AutomationEngineService : BackgroundService
 
         public bool TryUseOncePerDay(string key, DateOnly day, bool use) => inner.TryUseOncePerDay(key, day, use);
 
+
+        public Task RefreshPluginStateAsync(string pluginId, CancellationToken ct) => inner.RefreshPluginStateAsync(pluginId, ct);
+
         private void Stamp(params string[] domains)
         {
             foreach (var domain in domains)
@@ -971,21 +983,45 @@ public sealed class AutomationEngineService : BackgroundService
                     plugin.Health.ToString().ToLowerInvariant(), plugin.StatusText, plugin.StatusDetails);
         }
 
-        public bool TryUseOncePerDay(string key, DateOnly day, bool use)
+        public bool TryUseOncePerDay(string key, DateOnly day, bool use) => engine.OncePerDay.TryUse(key, day, use);
+
+        /// <summary>
+        /// Before a plugin-state check: runs the plugin's read-only refresh action (an action id ending in "refresh",
+        /// such as hue.refresh or ha.refresh), at most every 30 s and for at most 3 s, so a light switched in the Hue app
+        /// is seen. A plugin without one, or a refresh that fails, leaves the state as the plugin last reported it.
+        /// </summary>
+        public async Task RefreshPluginStateAsync(string pluginId, CancellationToken ct)
         {
+            var plugin = engine._pluginHost.GetPlugins().FirstOrDefault(p => string.Equals(p.Id, pluginId, StringComparison.OrdinalIgnoreCase));
+            var refresh = plugin is { IsEnabled: true, IsStarted: true }
+                ? plugin.Actions.FirstOrDefault(static a => a.IsReadOnly == true &&
+                    (a.ActionId.Equals("refresh", StringComparison.OrdinalIgnoreCase) || a.ActionId.EndsWith(".refresh", StringComparison.OrdinalIgnoreCase)))
+                : null;
+            if (plugin is null || refresh is null)
+            {
+                return;
+            }
+
+            var now = DateTimeOffset.UtcNow;
             lock (engine._gate)
             {
-                if (engine._oncePerDay.TryGetValue(key, out var last) && last >= day)
+                if (engine._lastPluginRefresh.TryGetValue(plugin.Id, out var last) && now - last < PluginRefreshEvery)
                 {
-                    return false;
+                    return;
                 }
 
-                if (use)
-                {
-                    engine._oncePerDay[key] = day;
-                }
+                engine._lastPluginRefresh[plugin.Id] = now;
+            }
 
-                return true;
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(3));
+            try
+            {
+                await engine._pluginHost.ExecuteActionAsync(plugin.Id, refresh.ActionId, null, limit.Token);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                engine._logStore.Info($"[Automation] Could not refresh {plugin.Name} before a check: {ex.Message}");
             }
         }
 
