@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.56] - 2026-11-29
+
 ### Added
 - **Guide tab on the Smart TV page** (Smart TV 2.6.0): 7 days of TV schedules for the TV's own channels, ranked by
   your Live TV watch time. "On now" for the top channels, with a progress bar, what comes next and **Watch** (switches
