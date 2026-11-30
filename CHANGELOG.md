@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Automation checks for the Apple TV and the Chromecast**: with the Apple TV plugin 0.11.0 and the Chromecast plugin
+  0.13.0, an automation's plugin check can test what they do (`playbackState`, `app`, `title`; the Apple TV's
+  `power`; the Chromecast's `idle`), not only that they are connected. `docs/automation-graphs.md` lists the details.
+- **A Home Assistant entity that does not exist shows in a dry run** (Home Assistant 1.3.1): once the entities were
+  read, `ha.trigger_entity` with an unknown entity says "Home Assistant has no entity '…'". All entities count, not
+  only the 300 the dashboard shows.
+
+### Changed
+- **Insights' "Elsewhere" lists speakers only**: a plugin's details need a `speaker` (the HomePod), so the Apple TV and
+  the Chromecast, which play through the TV and the receiver, stay out of it.
+
 ## [2.10.64] - 2026-11-30
 
 ### Fixed

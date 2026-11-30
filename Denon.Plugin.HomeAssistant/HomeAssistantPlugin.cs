@@ -262,6 +262,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
                 new("input_boolean.vacation_mode", "Vacation Mode", "input_boolean", "on"),
             ];
             _viewModel?.ApplyEntities(demo);
+            CompleteKnownRead(BeginKnownRead(), demo.Select(e => e.EntityId));
             _context?.ReportStatus($"Demo HA • {demo.Count} controllable entities", PluginHealthState.Connected);
             return demo;
         }
@@ -269,12 +270,22 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
         EnsureHttp();
         // Take the ticket before the request: live changes after this point win over this read.
         var ticket = _viewModel?.BeginSnapshot();
-        using var req = BuildRequest(HttpMethod.Get, "/api/states");
-        using var resp = await _http!.SendAsync(req, ct);
-        resp.EnsureSuccessStatusCode();
+        var knownRead = BeginKnownRead();
+        string json;
+        try
+        {
+            using var req = BuildRequest(HttpMethod.Get, "/api/states");
+            using var resp = await _http!.SendAsync(req, ct);
+            resp.EnsureSuccessStatusCode();
+            json = await resp.Content.ReadAsStringAsync(ct);
+        }
+        catch
+        {
+            AbandonKnownRead(knownRead);
+            throw;
+        }
 
-        var json = await resp.Content.ReadAsStringAsync(ct);
-        using var doc = JsonDocument.Parse(json);
+        using var doc = ParseStatesOrAbandon(json, knownRead);
         var list = new List<HaEntityItem>();
         if (doc.RootElement.ValueKind == JsonValueKind.Array)
         {
@@ -287,6 +298,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
             }
         }
 
+        CompleteKnownRead(knownRead, list.Select(e => e.EntityId));
         var ordered = OrderForDashboard(list).Take(MaxEntities).ToList();
         if (ticket is { } t)
         {
@@ -295,6 +307,19 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
         var countText = list.Count > MaxEntities ? $"{ordered.Count} of {list.Count}" : $"{ordered.Count}";
         _context?.ReportStatus($"Connected • {countText} entities synced", PluginHealthState.Connected);
         return ordered;
+    }
+
+    private JsonDocument ParseStatesOrAbandon(string json, int knownRead)
+    {
+        try
+        {
+            return JsonDocument.Parse(json);
+        }
+        catch
+        {
+            AbandonKnownRead(knownRead);
+            throw;
+        }
     }
 
     internal async Task TriggerEntityAsync(string entityId, CancellationToken ct = default)
@@ -380,13 +405,126 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
     /// API paths) is refused before a request is made.
     /// </summary>
     /// <summary>Automation dry runs: an entity id this plugin cannot trigger (a sensor, a typo without a domain).</summary>
-    public IReadOnlyList<string> CheckActionParameters(string actionId, IReadOnlyDictionary<string, string> parameters)
+    public IReadOnlyList<string> CheckActionParameters(string actionId, IReadOnlyDictionary<string, string> parameters) =>
+        CheckEntity(actionId, parameters, Volatile.Read(ref _knownEntityIds));
+
+    /// <summary>
+    /// The entity id's form, and that Home Assistant has it once its entities were read (<paramref name="known"/> is
+    /// null before that: then only the form is checked).
+    /// </summary>
+    internal static IReadOnlyList<string> CheckEntity(
+        string actionId, IReadOnlyDictionary<string, string> parameters, IReadOnlySet<string>? known)
     {
-        var entityId = parameters.FirstOrDefault(p => p.Key.Equals("entityId", StringComparison.OrdinalIgnoreCase)).Value;
-        return actionId.Equals("ha.trigger_entity", StringComparison.OrdinalIgnoreCase) &&
-               !string.IsNullOrWhiteSpace(entityId) && !TryParseEntityId(entityId, out _)
-            ? [$"'{entityId.Trim()}' is not a scene, script, switch, light or input_boolean entity id."]
+        var entityId = parameters.FirstOrDefault(p => p.Key.Equals("entityId", StringComparison.OrdinalIgnoreCase)).Value?.Trim();
+        if (!actionId.Equals("ha.trigger_entity", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(entityId))
+        {
+            return [];
+        }
+
+        if (!TryParseEntityId(entityId, out _))
+        {
+            return [$"'{entityId}' is not a scene, script, switch, light or input_boolean entity id."];
+        }
+
+        return known is not null && !known.Contains(entityId)
+            ? [$"Home Assistant has no entity '{entityId}'."]
             : [];
+    }
+
+    /// <summary>
+    /// Every listed entity id Home Assistant has (not only the dashboard's first ones): the last read, kept up to date
+    /// by live additions and removals. Null before the first read.
+    /// </summary>
+    private IReadOnlySet<string>? _knownEntityIds;
+
+    private readonly Lock _knownLock = new();
+
+    /// <summary>
+    /// Each read in flight (by ticket) with the live changes made since it began: a read applies them on top, so it
+    /// cannot undo them. Reads overlap at start (the start-up read and the live socket's); an older read that finishes
+    /// after a newer one is dropped.
+    /// </summary>
+    private readonly Dictionary<int, List<(string EntityId, bool Exists)>> _pendingReads = [];
+
+    private int _readTicket;
+    private int _appliedRead;
+
+    internal void SetKnownEntitiesForTest(IEnumerable<string> ids) => CompleteKnownRead(BeginKnownRead(), ids);
+
+    internal int BeginKnownRead()
+    {
+        lock (_knownLock)
+        {
+            var ticket = ++_readTicket;
+            _pendingReads[ticket] = [];
+            return ticket;
+        }
+    }
+
+    /// <summary>A read that failed: its changes are no longer kept.</summary>
+    internal void AbandonKnownRead(int ticket)
+    {
+        lock (_knownLock)
+        {
+            _pendingReads.Remove(ticket);
+        }
+    }
+
+    internal void CompleteKnownRead(int ticket, IEnumerable<string> entityIds)
+    {
+        lock (_knownLock)
+        {
+            if (!_pendingReads.Remove(ticket, out var edits) || ticket < _appliedRead)
+            {
+                return; // A newer read already gave the known ids.
+            }
+
+            var set = entityIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var (id, exists) in edits)
+            {
+                if (exists)
+                {
+                    set.Add(id);
+                }
+                else
+                {
+                    set.Remove(id);
+                }
+            }
+
+            _appliedRead = ticket;
+            Volatile.Write(ref _knownEntityIds, set);
+        }
+    }
+
+    /// <summary>A live state change: a new listed entity joins the known ids, a removed one leaves them.</summary>
+    internal void NoteLiveEntity(string entityId, HaEntityItem? state)
+    {
+        var exists = state is not null && IsListedDomain(state.Domain);
+        lock (_knownLock)
+        {
+            foreach (var edits in _pendingReads.Values)
+            {
+                edits.Add((entityId, exists));
+            }
+
+            if (_knownEntityIds is not { } current || current.Contains(entityId) == exists)
+            {
+                return;
+            }
+
+            var next = current.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (exists)
+            {
+                next.Add(entityId);
+            }
+            else
+            {
+                next.Remove(entityId);
+            }
+
+            Volatile.Write(ref _knownEntityIds, next);
+        }
     }
 
     public static bool TryParseEntityId(string? entityId, out string domain)
@@ -511,6 +649,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
                 {
                     if (generation == _liveGeneration)
                     {
+                        NoteLiveEntity(entityId, state);
                         _viewModel?.ApplyStateChange(entityId, state);
                     }
                 },

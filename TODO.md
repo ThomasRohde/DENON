@@ -180,11 +180,8 @@ Each one needs the real devices, and most change them or play media, so they wai
       (.oga). A raw .aac length counts the encoder's priming frame (about 23 ms at 44.1 kHz); ADTS has no delay field.
 
 **Automations** (from the "Evening Conductor" stress test, 2026-11-29)
-- [ ] Plugin state: Apple TV and Chromecast report no status details yet (only health), so a check can test only that
-      they are connected.
 - [ ] A phone notification action: needs a decision on the channel first (an iPhone Shortcut, a push service, the
       HomePod).
-- [ ] Plugin parameter checks: Home Assistant checks only the entity id format, not that the entity exists.
 
 **MCP**
 - [ ] Ask instead of refusing: input-required results (`InputRequiredException` with an elicitation) to confirm a

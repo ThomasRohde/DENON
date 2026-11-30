@@ -4,6 +4,14 @@ Released separately from Denon Desktop with tags `appletv-vX.Y.Z`.
 
 ## [Unreleased]
 
+Needs Denon Desktop **2.10.62** or later (Plugin SDK 2.9). An older Denon Desktop does not load it and says why.
+
+### Added
+- **Automations can read what the Apple TV does.** Its status details (for an automation's plugin check) are `device`,
+  `power` (`awake`, `asleep`) and, while an app shows a program, `playbackState` (`Playing`, `Paused`), `app`, `title`
+  and `artist`. With several Apple TVs: the one that plays, or the only one connected. It plays through the TV, so
+  Insights does not list it under "Elsewhere".
+
 ## [0.10.0] - 2026-11-29
 
 Needs Denon Desktop **2.10.49** or later (Plugin SDK 2.6). An older Denon Desktop does not load it and says why.

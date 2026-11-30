@@ -818,6 +818,8 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider, IPluginAc
 
         if (previous.Link != current.Link || previous.Power != current.Power || previous.HasMedia != current.HasMedia ||
             previous.IsPlaying != current.IsPlaying || previous.NowPlaying.Title != current.NowPlaying.Title ||
+            previous.NowPlaying.Artist != current.NowPlaying.Artist ||
+            previous.NowPlaying.AppBundleId != current.NowPlaying.AppBundleId ||
             previous.AppName != current.AppName || previous.NowPlaying.CanPause != current.NowPlaying.CanPause)
         {
             ReportAggregateStatus();
@@ -1185,6 +1187,42 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider, IPluginAc
         return string.Join(" • ", parts);
     }
 
+    /// <summary>
+    /// The status details automations read (condition.plugin): <c>device</c>, <c>power</c> (awake, asleep), and while an
+    /// app shows a program <c>playbackState</c> (Playing, Paused), <c>app</c>, <c>title</c>, <c>artist</c>. No
+    /// <c>speaker</c>: the Apple TV plays through the TV and the receiver, not elsewhere.
+    /// </summary>
+    internal static Dictionary<string, string> StatusDetails(string deviceName, AppleTvDeviceState state)
+    {
+        var details = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["device"] = deviceName,
+            ["power"] = state.IsAwake ? "awake" : "asleep",
+        };
+        if (!state.HasMedia)
+        {
+            return details;
+        }
+
+        details["playbackState"] = state.IsPlaying ? "Playing" : "Paused";
+        if ((state.AppName ?? state.NowPlaying.AppBundleId) is { Length: > 0 } app)
+        {
+            details["app"] = app;
+        }
+
+        if (state.NowPlaying.Title is { Length: > 0 } title)
+        {
+            details["title"] = title;
+        }
+
+        if (state.NowPlaying.Artist is { Length: > 0 } artist)
+        {
+            details["artist"] = artist;
+        }
+
+        return details;
+    }
+
     private void ReportAggregateStatus()
     {
         if (_context is null)
@@ -1196,7 +1234,8 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider, IPluginAc
         var active = views.Where(v => v.Config.Enabled && v.State.HasMedia).OrderByDescending(v => v.State.IsPlaying).FirstOrDefault();
         if (active.Config is not null)
         {
-            _context.ReportStatus(FormatPlayingStatus(active.Config.Name, active.State), PluginHealthState.Connected);
+            _context.ReportStatus(FormatPlayingStatus(active.Config.Name, active.State), PluginHealthState.Connected,
+                StatusDetails(active.Config.Name, active.State));
             return;
         }
 
@@ -1213,7 +1252,8 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider, IPluginAc
         else if (connected.Count == paired)
         {
             var power = connected.Count == 1 ? $" ({(connected[0].State.IsAwake ? "awake" : "asleep")})" : string.Empty;
-            _context.ReportStatus($"{connected.Count} Apple TV connected{power}.", PluginHealthState.Connected);
+            _context.ReportStatus($"{connected.Count} Apple TV connected{power}.", PluginHealthState.Connected,
+                connected.Count == 1 ? StatusDetails(connected[0].Config.Name, connected[0].State) : null);
         }
         else if (connected.Count > 0)
         {

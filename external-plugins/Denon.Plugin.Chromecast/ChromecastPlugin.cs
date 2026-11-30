@@ -904,9 +904,11 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider, IPlugi
             }
         }
 
-        // The status text carries "what plays" for the plugin card and the host's now-playing hero.
+        // The status text carries "what plays" for the plugin card and the host's now-playing hero; the details carry
+        // the raw player state too (Buffering → Playing does not change IsPlaying).
         if (previous.HasActiveApp != current.HasActiveApp || previous.AppName != current.AppName ||
-            previous.Title != current.Title || previous.IsPlaying != current.IsPlaying)
+            previous.Title != current.Title || previous.IsPlaying != current.IsPlaying ||
+            previous.PlayerState != current.PlayerState || previous.IsIdleScreen != current.IsIdleScreen)
         {
             ReportAggregateStatus();
         }
@@ -1272,6 +1274,40 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider, IPlugi
         return string.Join(" • ", parts);
     }
 
+    /// <summary>
+    /// The status details automations read (condition.plugin): <c>device</c>, <c>app</c> (empty when nothing runs),
+    /// <c>idle</c> (true for the idle screen), and with media <c>playbackState</c> (Playing, Paused, Buffering, Idle)
+    /// and <c>title</c>. No <c>speaker</c>: the cast plays through the TV and the receiver, not elsewhere.
+    /// </summary>
+    internal static Dictionary<string, string> StatusDetails(string deviceName, CastDeviceState state)
+    {
+        var details = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["device"] = deviceName,
+            ["app"] = state.AppName ?? string.Empty,
+            ["idle"] = state.IsIdleScreen ? "true" : "false",
+        };
+        var playback = state.PlayerState.ToUpperInvariant() switch
+        {
+            "PLAYING" => "Playing",
+            "PAUSED" => "Paused",
+            "BUFFERING" => "Buffering",
+            "IDLE" => "Idle",
+            _ => null,
+        };
+        if (state.HasActiveApp && playback is not null)
+        {
+            details["playbackState"] = playback;
+        }
+
+        if (state.HasActiveApp && state.Title is { Length: > 0 } title)
+        {
+            details["title"] = title;
+        }
+
+        return details;
+    }
+
     private void ReportAggregateStatus()
     {
         if (_context is null)
@@ -1292,7 +1328,8 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider, IPlugi
             .FirstOrDefault();
         if (active.Config is not null)
         {
-            _context.ReportStatus(FormatCastStatus(active.Config.Name, active.State), PluginHealthState.Connected);
+            _context.ReportStatus(FormatCastStatus(active.Config.Name, active.State), PluginHealthState.Connected,
+                StatusDetails(active.Config.Name, active.State));
             return;
         }
 
@@ -1302,7 +1339,9 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider, IPlugi
         }
         else if (connected == enabled)
         {
-            _context.ReportStatus($"{connected} Cast device(s) connected.", PluginHealthState.Connected);
+            var only = views.Where(v => v.Config.Enabled).ToList();
+            _context.ReportStatus($"{connected} Cast device(s) connected.", PluginHealthState.Connected,
+                only.Count == 1 ? StatusDetails(only[0].Config.Name, only[0].State) : null);
         }
         else if (connected > 0)
         {
