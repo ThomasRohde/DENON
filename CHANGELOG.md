@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **The automation editor no longer selects its own labels**: a double-click or Ctrl+A highlighted the automation's
+  name in the title bar (and the list and palette) like text on a web page. Only text fields and the inspector, run
+  card, recent events and dialogs can be selected now, so their messages can still be copied.
+
 ## [2.10.68] - 2026-11-30
 
 ### Added

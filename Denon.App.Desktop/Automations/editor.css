@@ -65,6 +65,8 @@ html {
   line-height: 1.45;
 }
 
+/* An app, not a page: the title bar, lists, palette and buttons do not select as text (a double-click or Ctrl+A
+   highlighted the automation's name). Text fields, and panels whose text is worth copying, still do. */
 body {
   margin: 0;
   height: 100vh;
@@ -72,6 +74,18 @@ body {
   flex-direction: column;
   overflow: hidden;
   background: var(--page);
+  user-select: none;
+}
+
+input,
+textarea,
+select,
+.inspector,
+.run-card,
+.events-list,
+.dialog-text,
+.toast {
+  user-select: text;
 }
 
 button,
