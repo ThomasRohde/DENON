@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.63] - 2026-11-30
+
 ### Fixed
 - **Live TV stays after a Chromecast wake** (Smart TV 2.8.3): when the wake session closed, the Chromecast's idle screen
   claimed the TV's input again over HDMI-CEC, so the TV went back to HDMI 1 ten seconds after Live TV. The switch now
