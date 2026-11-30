@@ -62,6 +62,23 @@ public sealed class TvActionChecksTests
         Assert.Equal(reclaim, SmartTvPlugin.IsCastInputReclaim(appId, castInput));
 
     [Fact]
+    public void A_cast_the_user_starts_during_the_hold_is_read_as_casting()
+    {
+        const string list = """
+            [{"id":"a1","name":"Stuen 2","app":"YouTube","isIdleScreen":false},
+             {"id":"b2","name":"Bedroom","app":"Backdrop","isIdleScreen":true},
+             {"id":"c3","name":"Kitchen","app":null,"isIdleScreen":false}]
+            """;
+
+        Assert.True(SmartTvPlugin.ReadIsCasting(list, "a1"));
+        Assert.True(SmartTvPlugin.ReadIsCasting(list, "Stuen 2"));
+        Assert.False(SmartTvPlugin.ReadIsCasting(list, "b2"));   // the idle screen is not a cast
+        Assert.False(SmartTvPlugin.ReadIsCasting(list, "c3"));
+        Assert.Null(SmartTvPlugin.ReadIsCasting(list, "zz"));
+        Assert.Null(SmartTvPlugin.ReadIsCasting("not json", "a1"));
+    }
+
+    [Fact]
     public void The_cec_wake_takes_over_a_cast_only_when_the_denon_is_known_to_be_off()
     {
         var off = PluginReceiverSnapshot.Empty with { IsConnected = true, IsPoweredOn = false };

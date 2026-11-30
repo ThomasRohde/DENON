@@ -1605,7 +1605,7 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                     // Live TV for a while in the background.
                     await Task.Delay(CecSettle, ct);
                     await LaunchLiveTvAfterWakeAsync(ct);
-                    _ = HoldLiveTvAsync(castInput);
+                    _ = HoldLiveTvAsync(castInput, castDevice);
 
                     return ReportAction(hasMac
                         ? "The Chromecast woke the TV over HDMI-CEC (Wake-on-LAN did not answer). Switched to Live TV."
@@ -1670,7 +1670,7 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     /// For <see cref="LiveTvHoldWindow"/> after the wake, when the TV goes back to the Chromecast's input, switches to
     /// Live TV again (at most twice).
     /// </summary>
-    private async Task HoldLiveTvAsync(string? castInput)
+    private async Task HoldLiveTvAsync(string? castInput, string castDevice)
     {
         try
         {
@@ -1686,6 +1686,12 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
 
                 if (IsCastInputReclaim(_client.CurrentState.ForegroundAppId, castInput))
                 {
+                    // A cast the user starts now selects the same input on purpose: then the hold ends.
+                    if (await IsCastingAsync(castDevice))
+                    {
+                        return;
+                    }
+
                     corrections++;
                     await LaunchLiveTvAfterWakeAsync(CancellationToken.None);
                     _context?.Logger.Info("The Chromecast took the TV's input back after the wake; switched to Live TV again.");
@@ -1717,6 +1723,63 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     }
 
     /// <summary>Reads the Chromecast plugin's list-devices data. Disabled devices are left out.</summary>
+    /// <summary>
+    /// True when the Chromecast runs an app other than its idle screen (a cast), or when that cannot be read (then the
+    /// input is left alone).
+    /// </summary>
+    private async Task<bool> IsCastingAsync(string castDevice)
+    {
+        if (_context is null)
+        {
+            return true;
+        }
+
+        var list = await _context.RunPluginActionAsync("chromecast", "list-devices", null, CancellationToken.None);
+        return !list.Success || ReadIsCasting(list.DataJson, castDevice) != false;
+    }
+
+    /// <summary>
+    /// From the Chromecast plugin's list-devices data: whether the device (by id or name) runs an app that is not its
+    /// idle screen; null when the device is not in the list or the data cannot be read.
+    /// </summary>
+    internal static bool? ReadIsCasting(string? dataJson, string castDevice)
+    {
+        if (string.IsNullOrWhiteSpace(dataJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(dataJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            foreach (var d in doc.RootElement.EnumerateArray())
+            {
+                var id = d.TryGetProperty("id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
+                var name = d.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                if (!string.Equals(id, castDevice, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(name, castDevice, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var app = d.TryGetProperty("app", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null;
+                var idle = d.TryGetProperty("isIdleScreen", out var s) && s.ValueKind == JsonValueKind.True;
+                return !string.IsNullOrWhiteSpace(app) && !idle;
+            }
+
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     internal static IReadOnlyList<CastDeviceChoice> ReadCastDevices(string? dataJson)
     {
         if (string.IsNullOrWhiteSpace(dataJson))
