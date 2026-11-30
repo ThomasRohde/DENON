@@ -11,6 +11,12 @@ public enum PluginReceiverEventType
 
     /// <summary>The receiver was muted or unmuted (sent at once, not held back like <see cref="VolumeChanged"/>).</summary>
     MuteChanged = 6,
+
+    /// <summary>
+    /// The main zone turned on or off (SDK 2.9), see <see cref="PluginReceiverSnapshot.IsMainZoneOn"/>. Also sent with a
+    /// <see cref="PowerChanged"/> when the whole receiver powers on or off; alone when Zone 2 keeps the receiver on.
+    /// </summary>
+    MainZoneChanged = 7,
 }
 
 public sealed record PluginReceiverSnapshot(

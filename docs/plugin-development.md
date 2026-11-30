@@ -205,14 +205,17 @@ whether the main zone is on: `IsPoweredOn` is the receiver as a whole, so Zone 2
 zone (the TV and the HDMI sources) is off.
 
 `PluginReceiverEvent` has `EventType`, `Snapshot`, `SceneId`, `SceneName` and `Timestamp`. `EventType` is one of
-`PowerChanged`, `InputChanged`, `PlaybackChanged`, `SoundModeChanged`, `SceneActivated`, `VolumeChanged` and
-`MuteChanged` (SDK 2.4).
+`PowerChanged`, `InputChanged`, `PlaybackChanged`, `SoundModeChanged`, `SceneActivated`, `VolumeChanged`,
+`MuteChanged` (SDK 2.4) and `MainZoneChanged` (SDK 2.9).
 
 - The host sends events only to plugins that are enabled and started.
 - Each plugin has its own queue. A plugin gets its events one at a time and in order. A slow plugin does not
   delay the other plugins.
 - A volume change waits 400 ms for the next change. A slider drag is one `VolumeChanged` event.
 - A mute or unmute is one `MuteChanged` event, sent at once. It is not a `VolumeChanged` event.
+- `MainZoneChanged` comes when `IsMainZoneOn` changes: together with `PowerChanged` when the whole receiver powers on
+  or off, and alone when Zone 2 keeps the receiver on while the main zone goes on or off. A plugin that follows what
+  plays in the room (the TV) listens to it; `PowerChanged` stays about the receiver as a whole.
 - The host drops an event that was queued before the plugin stopped.
 
 The HomePod plugin pauses the HomePods when the receiver turns on:

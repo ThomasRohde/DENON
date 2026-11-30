@@ -53,9 +53,9 @@ public sealed class PluginHostLifecycleTests : IDisposable
         return (host, state);
     }
 
-    private static ReceiverStatus Status(bool power, string input, int volume, bool muted = false) =>
+    private static ReceiverStatus Status(bool power, string input, int volume, bool muted = false, bool? mainZone = null) =>
         new(Player, "stop", volume, muted, new NowPlayingMedia("", "", "", "", "", "", "", null, null), DateTimeOffset.Now,
-            IsPoweredOn: power, IsMainZoneOn: power, InputSource: input, SoundMode: "STEREO");
+            IsPoweredOn: power, IsMainZoneOn: mainZone ?? power, InputSource: input, SoundMode: "STEREO");
 
     private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 3000)
     {
@@ -90,10 +90,14 @@ public sealed class PluginHostLifecycleTests : IDisposable
         state.UpdateStatus(Status(power: true, input: "GAME", volume: 30));
         state.UpdateStatus(Status(power: false, input: "GAME", volume: 30));
 
-        await WaitUntilAsync(() => plugin.Events.Count >= 3);
+        // Powering on and off moves the main zone with the receiver: MainZoneChanged follows each PowerChanged.
+        await WaitUntilAsync(() => plugin.Events.Count >= 5);
         Assert.Equal(
-            [PluginReceiverEventType.PowerChanged, PluginReceiverEventType.InputChanged, PluginReceiverEventType.PowerChanged],
-            plugin.Events.Take(3).ToArray());
+            [
+                PluginReceiverEventType.PowerChanged, PluginReceiverEventType.MainZoneChanged, PluginReceiverEventType.InputChanged,
+                PluginReceiverEventType.PowerChanged, PluginReceiverEventType.MainZoneChanged,
+            ],
+            plugin.Events.Take(5).ToArray());
     }
 
     [Fact]
@@ -141,6 +145,28 @@ public sealed class PluginHostLifecycleTests : IDisposable
         Assert.Equal(2, plugin.Events.Count(e => e == PluginReceiverEventType.MuteChanged));
         Assert.DoesNotContain(PluginReceiverEventType.VolumeChanged, plugin.Events);
         Assert.False(plugin.LastSnapshot?.IsMuted);
+    }
+
+    [Fact]
+    public async Task The_main_zone_on_its_own_reaches_plugins_as_main_zone_changed()
+    {
+        var plugin = new FakePlugin("mainzone");
+        var (_, state) = await CreateHostAsync(plugin);
+        state.UpdateStatus(Status(power: true, input: "TV", volume: 30, mainZone: false)); // Zone 2 alone keeps it on
+        await Task.Delay(500);
+        plugin.EventQueue.Clear();
+
+        state.UpdateStatus(Status(power: true, input: "TV", volume: 30, mainZone: true));
+        await WaitUntilAsync(() => plugin.Events.Contains(PluginReceiverEventType.MainZoneChanged));
+
+        Assert.Contains(PluginReceiverEventType.MainZoneChanged, plugin.Events);
+        Assert.DoesNotContain(PluginReceiverEventType.PowerChanged, plugin.Events); // The receiver was on already.
+        Assert.True(plugin.LastSnapshot?.IsMainZoneOn);
+
+        state.UpdateStatus(Status(power: false, input: "TV", volume: 30)); // Standby: both go out.
+        await WaitUntilAsync(() => plugin.Events.Contains(PluginReceiverEventType.PowerChanged));
+        await WaitUntilAsync(() => plugin.Events.Count(e => e == PluginReceiverEventType.MainZoneChanged) == 2);
+        Assert.False(plugin.LastSnapshot?.IsMainZoneOn);
     }
 
     [Fact]

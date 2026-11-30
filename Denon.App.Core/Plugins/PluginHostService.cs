@@ -993,6 +993,12 @@ public sealed class PluginHostService : IAsyncDisposable
             eventsToDispatch.Add(new PluginReceiverEvent(PluginReceiverEventType.PowerChanged, current));
         }
 
+        // The main zone on its own: Zone 2 can keep the receiver on while the main zone (the TV, HDMI) goes on or off.
+        if (previous.IsConnected && previous.IsMainZoneOn != current.IsMainZoneOn)
+        {
+            eventsToDispatch.Add(new PluginReceiverEvent(PluginReceiverEventType.MainZoneChanged, current));
+        }
+
         if (previous.IsConnected &&
             !string.Equals(previous.InputSource, current.InputSource, StringComparison.OrdinalIgnoreCase) &&
             !string.IsNullOrWhiteSpace(current.InputSource))
