@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.66] - 2026-11-30
+
 ### Changed
 - **Power On is faster from deep standby** (Smart TV 2.8.5): a TV whose network sleeps never answers Wake-on-LAN, so
   every wake first waited 15 s before the Chromecast woke it over HDMI-CEC. Power On now remembers that the TV did not
