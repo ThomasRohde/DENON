@@ -1592,20 +1592,20 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                         return ReportAction("The Chromecast woke the TV over HDMI-CEC; it stays on the Chromecast input (the wake session is not known).");
                     }
 
+                    // The Chromecast's input, so a later jump back to it can be told from a choice of another input.
+                    var castInput = IsHdmiInput(_client.CurrentState.ForegroundAppId) ? _client.CurrentState.ForegroundAppId : null;
                     var quit = await _context.RunPluginActionAsync("chromecast", "quit-app", closeWakeSession, ct);
                     if (!ReadClosed(quit))
                     {
                         return ReportAction("The Chromecast woke the TV over HDMI-CEC. A cast started meanwhile, so the TV stays on it.");
                     }
 
-                    try
-                    {
-                        await _client.LaunchAppAsync("com.webos.app.livetv", null, ct);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        _context.Logger.Warning($"Live TV after the HDMI-CEC wake failed: {ex.Message}");
-                    }
+                    // The closed session leaves the Chromecast on its idle screen, which claims the TV's input again
+                    // over HDMI-CEC (seen: back on HDMI 1 ten seconds after Live TV). Let it settle, switch, and hold
+                    // Live TV for a while in the background.
+                    await Task.Delay(CecSettle, ct);
+                    await LaunchLiveTvAfterWakeAsync(ct);
+                    _ = HoldLiveTvAsync(castInput);
 
                     return ReportAction(hasMac
                         ? "The Chromecast woke the TV over HDMI-CEC (Wake-on-LAN did not answer). Switched to Live TV."
@@ -1636,6 +1636,67 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     /// it (music to the speakers with the TV off), so its cast stays.
     /// </summary>
     internal static bool MayTakeOverCast(PluginReceiverSnapshot receiver) => receiver is { IsConnected: true, IsMainZoneOn: false };
+
+    /// <summary>How long the Chromecast gets after its wake session closes, before Live TV.</summary>
+    internal static readonly TimeSpan CecSettle = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long after an HDMI-CEC wake a jump back to the Chromecast's input is undone.</summary>
+    internal static readonly TimeSpan LiveTvHoldWindow = TimeSpan.FromSeconds(20);
+
+    /// <summary>An LG app id for an HDMI input ("com.webos.app.hdmi1").</summary>
+    internal static bool IsHdmiInput(string? appId) =>
+        appId is not null && appId.StartsWith("com.webos.app.hdmi", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether a jump to <paramref name="appId"/> after the wake is the Chromecast taking the input back: its own input
+    /// when known, else any HDMI input. Another input the user picks stays.
+    /// </summary>
+    internal static bool IsCastInputReclaim(string? appId, string? castInput) =>
+        IsHdmiInput(appId) && (castInput is null || string.Equals(appId, castInput, StringComparison.OrdinalIgnoreCase));
+
+    private async Task LaunchLiveTvAfterWakeAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _client.LaunchAppAsync("com.webos.app.livetv", null, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _context?.Logger.Warning($"Live TV after the HDMI-CEC wake failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// For <see cref="LiveTvHoldWindow"/> after the wake, when the TV goes back to the Chromecast's input, switches to
+    /// Live TV again (at most twice).
+    /// </summary>
+    private async Task HoldLiveTvAsync(string? castInput)
+    {
+        try
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var corrections = 0;
+            while (clock.Elapsed < LiveTvHoldWindow && corrections < 2)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1));
+                if (!IsTvOn(_client.CurrentState))
+                {
+                    return;
+                }
+
+                if (IsCastInputReclaim(_client.CurrentState.ForegroundAppId, castInput))
+                {
+                    corrections++;
+                    await LaunchLiveTvAfterWakeAsync(CancellationToken.None);
+                    _context?.Logger.Info("The Chromecast took the TV's input back after the wake; switched to Live TV again.");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _context?.Logger.Warning($"Holding Live TV after the HDMI-CEC wake failed: {ex.Message}");
+        }
+    }
 
     /// <summary>What happened before the HDMI-CEC wake: Wake-on-LAN was tried, or there is no MAC address for it.</summary>
     private static string WolOutcome(bool hasMac) =>
