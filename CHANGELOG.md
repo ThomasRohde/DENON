@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.64] - 2026-11-30
+
 ### Fixed
 - **The TV follows the Denon's main zone** (Smart TV 2.8.4, Plugin SDK 2.9): "Wake TV when Denon powers ON", "Switch
   TV audio to HDMI ARC", "Mute TV speakers" and "Power off TV when Denon enters Standby" listened to the receiver's
