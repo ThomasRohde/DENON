@@ -4,6 +4,12 @@ Released separately from Denon Desktop with tags `chromecast-vX.Y.Z`.
 
 ## [Unreleased]
 
+### Fixed
+- **A cast keeps its title when the app stops sending it.** Prime Video sends the episode for a moment and then plays
+  on without one, so a viewing was logged as a few seconds with the title and the rest as plain "Prime Video". A state
+  of the same app run without a title now keeps the open session and its last title; a different title still starts a
+  new session.
+
 ## [0.13.0] - 2026-11-30
 
 Needs Denon Desktop **2.10.62** or later (Plugin SDK 2.9). An older Denon Desktop does not load it and says why.
