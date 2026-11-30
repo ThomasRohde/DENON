@@ -1592,20 +1592,26 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                         return ReportAction("The Chromecast woke the TV over HDMI-CEC; it stays on the Chromecast input (the wake session is not known).");
                     }
 
+                    // The Chromecast's input, so a later jump back to it can be told from a choice of another input.
+                    var inputNow = _client.CurrentState.ForegroundAppId;
+                    var castInput = IsHdmiInput(inputNow) ? inputNow : null;
                     var quit = await _context.RunPluginActionAsync("chromecast", "quit-app", closeWakeSession, ct);
                     if (!ReadClosed(quit))
                     {
                         return ReportAction("The Chromecast woke the TV over HDMI-CEC. A cast started meanwhile, so the TV stays on it.");
                     }
 
-                    try
+                    // The closed session leaves the Chromecast on its idle screen, which claims the TV's input again
+                    // over HDMI-CEC (seen: back on HDMI 1 ten seconds after Live TV). Let it settle, switch, and hold
+                    // Live TV for a while in the background.
+                    await Task.Delay(CecSettle, ct);
+                    if (await IsCastingAsync(castDevice))
                     {
-                        await _client.LaunchAppAsync("com.webos.app.livetv", null, ct);
+                        return ReportAction("The Chromecast woke the TV over HDMI-CEC. A cast started meanwhile, so the TV stays on it.");
                     }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        _context.Logger.Warning($"Live TV after the HDMI-CEC wake failed: {ex.Message}");
-                    }
+
+                    await LaunchLiveTvAfterWakeAsync(ct);
+                    _ = HoldLiveTvAsync(castInput, castDevice);
 
                     return ReportAction(hasMac
                         ? "The Chromecast woke the TV over HDMI-CEC (Wake-on-LAN did not answer). Switched to Live TV."
@@ -1637,6 +1643,73 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     /// </summary>
     internal static bool MayTakeOverCast(PluginReceiverSnapshot receiver) => receiver is { IsConnected: true, IsMainZoneOn: false };
 
+    /// <summary>How long the Chromecast gets after its wake session closes, before Live TV.</summary>
+    internal static readonly TimeSpan CecSettle = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long after an HDMI-CEC wake a jump back to the Chromecast's input is undone.</summary>
+    internal static readonly TimeSpan LiveTvHoldWindow = TimeSpan.FromSeconds(20);
+
+    /// <summary>An LG app id for an HDMI input ("com.webos.app.hdmi1").</summary>
+    internal static bool IsHdmiInput(string? appId) =>
+        appId is not null && appId.StartsWith("com.webos.app.hdmi", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether a jump to <paramref name="appId"/> after the wake is the Chromecast taking the input back: its own input
+    /// when known, else any HDMI input. Another input the user picks stays.
+    /// </summary>
+    internal static bool IsCastInputReclaim(string? appId, string? castInput) =>
+        IsHdmiInput(appId) && (castInput is null || string.Equals(appId, castInput, StringComparison.OrdinalIgnoreCase));
+
+    private async Task LaunchLiveTvAfterWakeAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _client.LaunchAppAsync("com.webos.app.livetv", null, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _context?.Logger.Warning($"Live TV after the HDMI-CEC wake failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// For <see cref="LiveTvHoldWindow"/> after the wake, when the TV goes back to the Chromecast's input, switches to
+    /// Live TV again (at most twice).
+    /// </summary>
+    private async Task HoldLiveTvAsync(string? castInput, string castDevice)
+    {
+        try
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var corrections = 0;
+            while (clock.Elapsed < LiveTvHoldWindow && corrections < 2)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1));
+                if (!IsTvOn(_client.CurrentState))
+                {
+                    return;
+                }
+
+                if (IsCastInputReclaim(_client.CurrentState.ForegroundAppId, castInput))
+                {
+                    // A cast the user starts now selects the same input on purpose: then the hold ends.
+                    if (await IsCastingAsync(castDevice))
+                    {
+                        return;
+                    }
+
+                    corrections++;
+                    await LaunchLiveTvAfterWakeAsync(CancellationToken.None);
+                    _context?.Logger.Info("The Chromecast took the TV's input back after the wake; switched to Live TV again.");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _context?.Logger.Warning($"Holding Live TV after the HDMI-CEC wake failed: {ex.Message}");
+        }
+    }
+
     /// <summary>What happened before the HDMI-CEC wake: Wake-on-LAN was tried, or there is no MAC address for it.</summary>
     private static string WolOutcome(bool hasMac) =>
         hasMac
@@ -1656,6 +1729,70 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     }
 
     /// <summary>Reads the Chromecast plugin's list-devices data. Disabled devices are left out.</summary>
+    /// <summary>
+    /// True when the Chromecast runs an app other than its idle screen (a cast), or when that cannot be read (then the
+    /// input is left alone).
+    /// </summary>
+    private async Task<bool> IsCastingAsync(string castDevice)
+    {
+        if (_context is null)
+        {
+            return true;
+        }
+
+        var list = await _context.RunPluginActionAsync("chromecast", "list-devices", null, CancellationToken.None);
+        return !list.Success || ReadIsCasting(list.DataJson, castDevice) != false;
+    }
+
+    /// <summary>
+    /// From the Chromecast plugin's list-devices data: whether the device (by id or name) runs an app that is not its
+    /// idle screen; null when the device is not in the list or the data cannot be read.
+    /// </summary>
+    internal static bool? ReadIsCasting(string? dataJson, string castDevice)
+    {
+        if (string.IsNullOrWhiteSpace(dataJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(dataJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            foreach (var d in doc.RootElement.EnumerateArray())
+            {
+                var id = d.TryGetProperty("id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
+                var name = d.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                if (!string.Equals(id, castDevice, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(name, castDevice, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                // A device that is not connected reports no app: that says nothing about a cast.
+                if (d.TryGetProperty("connection", out var c) && c.ValueKind == JsonValueKind.String &&
+                    !string.Equals(c.GetString(), "Connected", StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+
+                var app = d.TryGetProperty("app", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null;
+                var idle = d.TryGetProperty("isIdleScreen", out var s) && s.ValueKind == JsonValueKind.True;
+                return !string.IsNullOrWhiteSpace(app) && !idle;
+            }
+
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     internal static IReadOnlyList<CastDeviceChoice> ReadCastDevices(string? dataJson)
     {
         if (string.IsNullOrWhiteSpace(dataJson))
