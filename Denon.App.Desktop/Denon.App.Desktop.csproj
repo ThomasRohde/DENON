@@ -43,6 +43,8 @@
     <EmbeddedResource Include="Automations\index.html" LogicalName="Automations.index.html" />
     <EmbeddedResource Include="Automations\editor.css" LogicalName="Automations.editor.css" />
     <EmbeddedResource Include="Automations\editor.js" LogicalName="Automations.editor.js" />
+    <EmbeddedResource Include="Automations\layout.js" LogicalName="Automations.layout.js" />
+    <EmbeddedResource Include="Automations\vendor\elk.bundled.js" LogicalName="Automations.vendor.elk.bundled.js" />
   </ItemGroup>
 
   <ItemGroup>

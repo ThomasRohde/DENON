@@ -463,6 +463,8 @@ public sealed class InsightsServer : IAsyncDisposable
                      ("/automations/", "Automations.index.html", "text/html; charset=utf-8"),
                      ("/automations/editor.css", "Automations.editor.css", "text/css; charset=utf-8"),
                      ("/automations/editor.js", "Automations.editor.js", "text/javascript; charset=utf-8"),
+                     ("/automations/layout.js", "Automations.layout.js", "text/javascript; charset=utf-8"),
+                     ("/automations/vendor/elk.bundled.js", "Automations.vendor.elk.bundled.js", "text/javascript; charset=utf-8"),
                  })
         {
             using var stream = assembly.GetManifestResourceStream(name)

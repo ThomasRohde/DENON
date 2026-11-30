@@ -8,6 +8,7 @@
   <link rel="icon" href="/icon.png">
   <link rel="stylesheet" id="theme-css" href="/theme.css">
   <link rel="stylesheet" href="/automations/editor.css">
+  <script src="/automations/layout.js" defer></script>
   <script src="/automations/editor.js" defer></script>
 </head>
 <body>
@@ -64,6 +65,7 @@
         <span class="zoom-level mono" id="zoom-level">100 %</span>
         <button type="button" class="btn icon" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
         <button type="button" class="btn small" id="zoom-fit" title="Fit the graph in view">Fit</button>
+        <button type="button" class="btn small" id="zoom-tidy" title="Arrange the nodes left to right (Save keeps it)" disabled>Tidy up</button>
       </div>
       <button type="button" class="btn small events-toggle" id="events-toggle" aria-expanded="false" aria-controls="events">Recent events</button>
       <aside class="run-card" id="run-card" aria-label="Last run" hidden></aside>

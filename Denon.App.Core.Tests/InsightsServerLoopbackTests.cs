@@ -176,6 +176,29 @@ public sealed class InsightsServerLoopbackTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_editor_serves_its_layout_script_and_the_elk_bundle()
+    {
+        using (var layout = await _http.SendAsync(Request(HttpMethod.Get, "/automations/layout.js")))
+        {
+            Assert.Equal(HttpStatusCode.OK, layout.StatusCode);
+            Assert.Equal("text/javascript", layout.Content.Headers.ContentType?.MediaType);
+            Assert.Contains("window.DenonLayout", await layout.Content.ReadAsStringAsync());
+        }
+
+        using var elk = await _http.SendAsync(Request(HttpMethod.Get, "/automations/vendor/elk.bundled.js"));
+        Assert.Equal(HttpStatusCode.OK, elk.StatusCode);
+        Assert.Equal("text/javascript", elk.Content.Headers.ContentType?.MediaType);
+        var body = await elk.Content.ReadAsStringAsync();
+        Assert.True(body.Length > 1_000_000, "the whole ELK bundle is served");
+        Assert.Contains("g.ELK = f()", body[..2000]); // the bundle sets window.ELK, which the editor waits for
+
+        using var page = await _http.SendAsync(Request(HttpMethod.Get, "/automations/"));
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.Contains("/automations/layout.js", html);
+        Assert.DoesNotContain("elk.bundled.js", html); // ELK loads on the first Tidy up, not with the page
+    }
+
+    [Fact]
     public async Task The_key_in_the_address_becomes_a_strict_cookie()
     {
         using var response = await _http.GetAsync($"/?key={_key}");
