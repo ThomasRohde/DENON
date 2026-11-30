@@ -13,6 +13,7 @@
    */
   function elkGraph(nodes, edges, links) {
     const key = new Map(nodes.map((n, i) => [n.id, `n${i}`]));
+    const byId = new Map(nodes.map((n) => [n.id, n]));
     const children = nodes.map((n) => {
       const k = key.get(n.id);
       const ports = [];
@@ -26,14 +27,14 @@
 
     const elkEdges = [];
     for (const e of edges) {
-      const from = nodes.find((n) => n.id === e.from);
-      const to = nodes.find((n) => n.id === e.to);
+      const from = byId.get(e.from);
+      const to = byId.get(e.to);
       const j = from?.outPorts.findIndex((p) => p.port === e.port) ?? -1;
       if (!from || !to?.inPort || j < 0) continue;
       elkEdges.push({ id: `e${elkEdges.length}`, sources: [`${key.get(from.id)}.o${j}`], targets: [`${key.get(to.id)}.in`] });
     }
     for (const l of links) {
-      const to = nodes.find((n) => n.id === l.to);
+      const to = byId.get(l.to);
       if (!key.has(l.from) || !to?.inPort || l.from === l.to) continue;
       elkEdges.push({ id: `e${elkEdges.length}`, sources: [`${key.get(l.from)}.link`], targets: [`${key.get(to.id)}.in`] });
     }
