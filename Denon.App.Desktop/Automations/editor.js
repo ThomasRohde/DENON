@@ -974,6 +974,7 @@ async function tidyUp() {
     if (state.draft !== g) return; // another automation was opened meanwhile
     const before = stable(normalize(g));
     await moveNodes(g, positions);
+    if (state.draft !== g) return; // another automation was opened during the move
     changed();
     fit();
     toast(stable(normalize(g)) === before ? "Already tidy." : "Tidied up. Save to keep the new layout.", "ok");
@@ -985,12 +986,15 @@ async function tidyUp() {
   }
 }
 
-// Moves the nodes to their new places, gliding for a quarter second unless the system asks for less motion.
+// Moves the nodes to their new places, gliding for a quarter second unless the system asks for less motion. When another
+// automation opens meanwhile the move stops at once and touches nothing: node ids can repeat between automations (a
+// duplicate keeps them), so the canvas's elements may belong to the new one.
 function moveNodes(g, positions) {
   const moves = g.nodes
     .filter((n) => positions.has(n.id))
     .map((n) => ({ n, x0: n.x, y0: n.y, x1: snap(positions.get(n.id).x), y1: snap(positions.get(n.id).y) }));
   const place = (t) => {
+    if (state.draft !== g) return;
     for (const m of moves) {
       m.n.x = t >= 1 ? m.x1 : m.x0 + (m.x1 - m.x0) * t;
       m.n.y = t >= 1 ? m.y1 : m.y0 + (m.y1 - m.y0) * t;
@@ -1009,13 +1013,14 @@ function moveNodes(g, positions) {
   return new Promise((resolve) => {
     const start = performance.now();
     const frame = (now) => {
+      if (state.draft !== g) {
+        resolve();
+        return;
+      }
       const t = Math.min(1, (now - start) / 250);
       place(t >= 1 ? 1 : 1 - (1 - t) ** 3);
-      if (t < 1 && state.draft === g) requestAnimationFrame(frame);
-      else {
-        place(1);
-        resolve();
-      }
+      if (t < 1) requestAnimationFrame(frame);
+      else resolve();
     };
     requestAnimationFrame(frame);
   });
