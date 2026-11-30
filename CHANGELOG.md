@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.62] - 2026-11-30
+
 ### Fixed
 - **The deep-standby wake and "Wake Denon … when the TV turns ON" look at the main zone** (Smart TV 2.8.2, Plugin SDK
   2.9): with Zone 2 on (the tuner in another room overnight) the receiver counts as on, so the HDMI-CEC wake left the
