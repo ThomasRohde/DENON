@@ -49,6 +49,8 @@ public sealed class PlaceSearchTests
     [InlineData("denmark", "Denmark")]
     [InlineData("DK", "Denmark")]
     [InlineData("New York", "United States")]
+    [InlineData("York", "United States")] // a whole word of the region
+    [InlineData("Capital", "Denmark")]
     [InlineData("USA", null)] // matches neither: both stay, so a misspelled country does not hide the city
     public void The_country_or_region_narrows_the_places(string within, string? onlyCountry)
     {

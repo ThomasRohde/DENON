@@ -76,7 +76,8 @@ public sealed class PlaceSearchService
     /// <summary>
     /// Reads the service's answer: places with valid degrees, in the service's order (largest first). With
     /// <paramref name="within"/> ("Illinois, US"), each comma-separated part is matched on its own against a place's
-    /// country, country code and region, and the places that match the most parts stay; when none matches any part,
+    /// country code and, as whole words, its country and region ("US" is not in "Australia"), and the places that
+    /// match the most parts stay; when none matches any part,
     /// all of them (a misspelled country should not hide the city). At most five.
     /// </summary>
     public static IReadOnlyList<PlaceMatch> ParseResults(string json, string? within)
@@ -124,9 +125,36 @@ public sealed class PlaceSearchService
 
         return places.Take(5).Select(static p => p.Place).ToList();
 
-        static bool Contains(string? value, string part) =>
-            value is not null && CultureInfo.InvariantCulture.CompareInfo.IndexOf(value, part,
-                CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+        // Whole words only, ignoring case and accents: "york" is in "New York", "us" is not in "Australia".
+        static bool Contains(string? value, string part)
+        {
+            if (value is null || part.Length == 0)
+            {
+                return false;
+            }
+
+            var compare = CultureInfo.InvariantCulture.CompareInfo;
+            var start = 0;
+            while (start < value.Length)
+            {
+                var index = compare.IndexOf(value.AsSpan(start), part, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace, out var length);
+                if (index < 0)
+                {
+                    return false;
+                }
+
+                index += start;
+                var end = index + length;
+                if ((index == 0 || !char.IsLetterOrDigit(value[index - 1])) && (end >= value.Length || !char.IsLetterOrDigit(value[end])))
+                {
+                    return true;
+                }
+
+                start = index + 1;
+            }
+
+            return false;
+        }
 
         static string? Text(JsonElement e, string name) =>
             e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString())
