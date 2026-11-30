@@ -1,6 +1,7 @@
 // Denon Desktop automation editor: a node graph per automation (docs/automation-graphs.md), drawn as DOM nodes with
-// SVG edges, saved through the app's local API. No libraries, no network beyond this PC, no HTML from data: every
-// text from the API goes in with textContent.
+// SVG edges, saved through the app's local API. One library, loaded only on the first Tidy up: ELK (vendor/
+// elk.bundled.js, through layout.js). No network beyond this PC, no HTML from data: every text from the API goes in
+// with textContent.
 "use strict";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -923,6 +924,103 @@ function groupLinks() {
   return links;
 }
 
+// ---------------------------------------------------------------- tidy up
+// ELK (1.6 MB) loads on the first Tidy up, not with the page. The script sets window.ELK.
+function loadElk() {
+  state.elkLoad ??= new Promise((resolve, reject) => {
+    const tag = document.createElement("script");
+    tag.src = "/automations/vendor/elk.bundled.js";
+    tag.onload = () => (typeof ELK === "function" ? resolve(new ELK()) : reject(new Error("The layout engine did not start.")));
+    tag.onerror = () => reject(new Error("The layout engine did not load."));
+    document.head.append(tag);
+  }).catch((err) => {
+    state.elkLoad = null; // the next Tidy up tries again
+    throw err;
+  });
+  return state.elkLoad;
+}
+
+// Lays the open automation out left to right (triggers, checks, actions), keeping the top-to-bottom order where it
+// can. Only the draft changes: Save keeps the new layout, and leaving without saving drops it like any other edit.
+async function tidyUp() {
+  const g = state.draft;
+  if (!g?.nodes.length || state.tidying) return;
+  state.tidying = true;
+  updateToolbar();
+  try {
+    const elk = await loadElk();
+    const order = [...g.nodes].sort((a, b) => a.y - b.y || a.x - b.x);
+    const nodes = order.map((n) => {
+      const el = state.nodeEls.get(n.id);
+      const inP = hasInput(n.type) ? inPoint(n.id) : null;
+      return {
+        id: n.id,
+        w: el?.offsetWidth ?? 212,
+        h: el?.offsetHeight ?? 80,
+        inPort: inP ? { x: inP.x - n.x, y: inP.y - n.y } : null,
+        outPorts: portsOf(n.type)
+          .map((port) => {
+            const p = outPoint(n.id, port);
+            return p ? { port, x: p.x - n.x, y: p.y - n.y } : null;
+          })
+          .filter(Boolean),
+      };
+    });
+    const links = g.nodes
+      .filter((n) => n.type === "condition.group")
+      .flatMap((group) => checkIds(group).map((id) => ({ from: id, to: group.id })));
+    const origin = { x: snap(Math.min(...g.nodes.map((n) => n.x))), y: snap(Math.min(...g.nodes.map((n) => n.y))) };
+    const positions = await DenonLayout.tidyLayout(elk, nodes, g.edges, links, origin);
+    if (state.draft !== g) return; // another automation was opened meanwhile
+    const before = stable(normalize(g));
+    await moveNodes(g, positions);
+    changed();
+    fit();
+    toast(stable(normalize(g)) === before ? "Already tidy." : "Tidied up. Save to keep the new layout.", "ok");
+  } catch (err) {
+    toast(err.message || "Tidy up failed.", "error");
+  } finally {
+    state.tidying = false;
+    updateToolbar();
+  }
+}
+
+// Moves the nodes to their new places, gliding for a quarter second unless the system asks for less motion.
+function moveNodes(g, positions) {
+  const moves = g.nodes
+    .filter((n) => positions.has(n.id))
+    .map((n) => ({ n, x0: n.x, y0: n.y, x1: snap(positions.get(n.id).x), y1: snap(positions.get(n.id).y) }));
+  const place = (t) => {
+    for (const m of moves) {
+      m.n.x = t >= 1 ? m.x1 : m.x0 + (m.x1 - m.x0) * t;
+      m.n.y = t >= 1 ? m.y1 : m.y0 + (m.y1 - m.y0) * t;
+      const el = state.nodeEls.get(m.n.id);
+      if (el) {
+        el.style.left = `${m.n.x}px`;
+        el.style.top = `${m.n.y}px`;
+      }
+    }
+    renderEdges();
+  };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    place(1);
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const start = performance.now();
+    const frame = (now) => {
+      const t = Math.min(1, (now - start) / 250);
+      place(t >= 1 ? 1 : 1 - (1 - t) ** 3);
+      if (t < 1 && state.draft === g) requestAnimationFrame(frame);
+      else {
+        place(1);
+        resolve();
+      }
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
 // ---------------------------------------------------------------- selection
 function select(selection) {
   state.selection = selection;
@@ -948,6 +1046,7 @@ function changed() {
 
 function updateToolbar() {
   const has = !!state.draft;
+  $("zoom-tidy").disabled = !state.draft?.nodes.length || !!state.tidying;
   const dirty = isDirty();
   const triggers = state.draft?.nodes.some(isTrigger);
   $("btn-save").disabled = !has || !dirty || state.locked || state.busy;
@@ -2497,6 +2596,7 @@ async function start() {
   $("zoom-in").addEventListener("click", () => zoomAt(1.2));
   $("zoom-out").addEventListener("click", () => zoomAt(1 / 1.2));
   $("zoom-fit").addEventListener("click", fit);
+  $("zoom-tidy").addEventListener("click", tidyUp);
   $("events-toggle").addEventListener("click", () => toggleEvents(true));
   $("events-close").addEventListener("click", () => toggleEvents(false));
   $("events-refresh").addEventListener("click", loadEvents);

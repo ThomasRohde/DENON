@@ -28,7 +28,8 @@ editor, a page that the app serves on `127.0.0.1` (the Insights server) and show
 ```
 
 - `id`: graph ids and node ids are short strings (letters, digits, `-`, `_`). Node ids are unique in a graph.
-- `x`, `y`: the node's top-left position on the canvas, in canvas units. Only the editor uses them.
+- `x`, `y`: the node's top-left position on the canvas, in canvas units. Only the editor uses them. Tidy up (next to
+  Fit) sets them from a left-to-right layered layout by ELK (elkjs, loaded on first use); Save keeps it.
 - `config`: a flat map of strings. Plugin action parameters use keys `p:<name>`, e.g. `p:roomId`.
 - `edges`: `port` is the output port of `from`. Every node except a trigger has one input.
 - `filter` (on triggers and conditions): `key=value` terms, comma-separated, all of which must match;
