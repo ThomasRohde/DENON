@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **The phone remote's TV guide stays current**: the open TV tab reloads the guide each minute, as soon as a program
+  shown as on now ends, and when the app comes back to the front. A pull down at the top of the TV tab reloads it at
+  once, and the guide shows when it was last updated.
+
 ## [2.10.69] - 2026-11-30
 
 ### Fixed

@@ -107,6 +107,12 @@ public sealed class PhoneRemotePwaTests : IAsyncLifetime
         // A guide answer is filed under the day it was asked for.
         Assert.Contains("const day = guideDay;", html);
         Assert.Contains("if (!j || day !== guideDay) return;", html);
+        // The open guide reloads by itself (each minute, when an on-now program ends, back from the background) and on a
+        // pull down at the top of the TV tab.
+        Assert.Contains("(age > 10000 && onNowEnded())", html);
+        Assert.Contains("document.addEventListener('visibilitychange', guideBack);", html);
+        Assert.Contains("<div id=\"ptr\" class=\"ptr\" aria-hidden=\"true\">", html);
+        Assert.Contains("window.addEventListener('touchmove', e => {", html);
         // A channel's day fills only the sheet it was asked for.
         Assert.Contains("const gen = sheetGen;", html);
         Assert.Contains("if (!j || gen !== sheetGen) return;", html);
