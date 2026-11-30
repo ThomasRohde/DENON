@@ -170,6 +170,15 @@
   .slot.now time { color: var(--accent); }
   .guide-src { font-size: .72rem; color: var(--muted); line-height: 1.4; margin-top: .2rem; }
 
+  /* Pull to refresh (TV guide) */
+  #tab-tv { position: relative; }
+  .ptr { position: absolute; left: 50%; top: -2.85rem; width: 2.4rem; height: 2.4rem; margin-left: -1.2rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--muted); opacity: 0; transform: scale(.6); pointer-events: none; }
+  .ptr svg { width: 1.25rem; height: 1.25rem; }
+  .ptr.ready, .ptr.busy { color: var(--accent); }
+  .ptr.busy svg { animation: spin .8s linear infinite; }
+  .ptr.settle, .panel.settle { transition: transform .22s ease, opacity .22s ease; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
   /* Sheet */
   .sheet-back { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
   .sheet-back.open { opacity: 1; pointer-events: auto; }
@@ -335,6 +344,7 @@
 
   <!-- TV -->
   <section id="tab-tv" class="panel owner-only" role="tabpanel" aria-labelledby="tabBtn-tv">
+    <div id="ptr" class="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div>
     <div id="tvDays" class="days" role="group" aria-label="Day"></div>
     <div id="tvBody"><div class="card"><div class="empty">Loading the TV guide…</div></div></div>
   </section>
@@ -1035,7 +1045,7 @@ function renderGuide() {
       ${t.programs.map(p => `<div class="slot ${airingNow(p) ? 'now' : ''}"><time>${hm(p.start)}</time><span>${esc(p.title)}${episode(p)}</span></div>`).join('')}`).join('')}</div>`);
   }
   if (!parts.length) parts.push(`<div class="card"><div class="empty">${esc(g.message || 'Nothing in the guide for this day.')}</div></div>`);
-  parts.push(`<div class="guide-src">${esc(d.source || '')}</div>`);
+  parts.push(`<div class="guide-src">${esc(d.source ? d.source + ' · ' : '')}Updated ${timeFmt.format(new Date(guideAt))}</div>`);
   patch($('tvBody'), 'tv', parts.join(''));
 }
 
@@ -1063,7 +1073,79 @@ async function watch(channel, name) {
   await post('/api/plugins/action', { pluginId: guide.pluginId, actionId: 'tv.watch_channel', parameters: { channel } });
 }
 
-setInterval(() => { if (currentTab === 'tv' && !document.hidden) { if (Date.now() - guideAt > 60000) loadGuide(); else renderGuide(); } }, 30000);
+// Keep the open guide current: reload it each minute, and as soon as a program shown as on now has ended, so the next
+// one takes its place. In between, redraw the time left and the progress bars.
+function onNowEnded() {
+  const n = guide && guide.guide && guide.guide.onNow;
+  return !!n && n.some(c => c.program && new Date(c.program.end).getTime() <= Date.now());
+}
+setInterval(() => {
+  if (currentTab !== 'tv' || document.hidden) return;
+  const age = Date.now() - guideAt;
+  if (age > 60000 || (age > 10000 && onNowEnded())) loadGuide(true); else renderGuide();
+}, 15000);
+// Back from the background (or the phone woke): the guide on screen may be hours old.
+function guideBack() { if (currentTab === 'tv' && !document.hidden && Date.now() - guideAt > 10000) loadGuide(true); }
+document.addEventListener('visibilitychange', guideBack);
+window.addEventListener('pageshow', e => { if (e.persisted) guideBack(); });
+
+// ---------- Pull to refresh (TV guide) ----------
+// A home-screen app has no pull to refresh of its own (and the page turns off the browser's overscroll), so a pull down
+// at the top of the TV tab reloads the guide. A sideways swipe (the day chips) or a scroll up is left alone.
+(function () {
+  const ind = $('ptr'), icon = ind.querySelector('svg'), panel = $('tab-tv');
+  // The tab slides down as it is pulled; the indicator sits just above it, in the gap that opens under the header.
+  const TRIGGER = 72, MAX = 110;
+  let y0 = null, x0 = 0, dist = 0, pulling = false, busy = false;
+  function place(d, settle) {
+    ind.classList.toggle('settle', settle); panel.classList.toggle('settle', settle);
+    const p = Math.min(1, d / TRIGGER);
+    ind.style.opacity = busy ? '1' : d > 0 ? String(p) : '';
+    ind.style.transform = busy ? 'none' : d > 0 ? `scale(${.6 + .4 * p})` : '';
+    ind.classList.toggle('ready', d >= TRIGGER);
+    icon.style.transform = busy ? '' : `rotate(${p * 270}deg)`;
+    panel.style.transform = busy ? `translateY(${TRIGGER * .7}px)` : d > 0 ? `translateY(${d * .7}px)` : '';
+  }
+  async function refresh() {
+    busy = true; ind.classList.add('busy'); place(0, true);
+    const started = Date.now();
+    try {
+      await loadGuide(true);
+      while (guideLoading && Date.now() - started < 15000) await new Promise(r => setTimeout(r, 100));
+      await new Promise(r => setTimeout(r, Math.max(0, 500 - (Date.now() - started))));
+    } finally {
+      busy = false; ind.classList.remove('busy', 'ready'); place(0, true);
+    }
+  }
+  window.addEventListener('touchstart', e => {
+    // A second finger mid-pull cancels the pull: put the tab and the indicator back.
+    if (pulling) { pulling = false; place(0, true); }
+    y0 = null;
+    if (currentTab !== 'tv' || busy || e.touches.length !== 1 || window.scrollY > 0 || $('sheet').classList.contains('open')) return;
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dist = 0; pulling = false;
+  }, { passive: true });
+  window.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    const dy = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0;
+    if (!pulling) {
+      if (dy < -6 || Math.abs(dx) > Math.max(8, dy)) { y0 = null; return; }
+      if (dy < 8) return;
+      pulling = true;
+    }
+    e.preventDefault();
+    dist = Math.max(0, Math.min(MAX, (dy - 8) * .55));
+    place(dist, false);
+  }, { passive: false });
+  function end(go) {
+    if (y0 === null) return;
+    y0 = null;
+    if (!pulling) return;
+    pulling = false;
+    if (go && dist >= TRIGGER) { haptic(); refresh(); } else place(0, true);
+  }
+  window.addEventListener('touchend', () => end(true));
+  window.addEventListener('touchcancel', () => end(false));
+})();
 
 // ---------- Jukebox ----------
 let ytTracks = [];
