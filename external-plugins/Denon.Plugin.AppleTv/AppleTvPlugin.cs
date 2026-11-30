@@ -819,6 +819,7 @@ public sealed class AppleTvPlugin : IDenonPlugin, IPluginViewProvider, IPluginAc
         if (previous.Link != current.Link || previous.Power != current.Power || previous.HasMedia != current.HasMedia ||
             previous.IsPlaying != current.IsPlaying || previous.NowPlaying.Title != current.NowPlaying.Title ||
             previous.NowPlaying.Artist != current.NowPlaying.Artist ||
+            previous.NowPlaying.AppBundleId != current.NowPlaying.AppBundleId ||
             previous.AppName != current.AppName || previous.NowPlaying.CanPause != current.NowPlaying.CanPause)
         {
             ReportAggregateStatus();
