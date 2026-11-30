@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.68] - 2026-11-30
+
 ### Added
 - **Tidy up in the automation editor**: a button next to Fit lays the open automation out left to right (triggers,
   then checks, then actions), keeps branches and a group's checks apart without crossings, and fits the view. It uses
