@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.67] - 2026-11-30
+
 ### Added
 - **Find your town for the sun trigger**: the location panel has a Find box. Type "Copenhagen, Denmark", pick the
   right match, and its latitude and longitude are saved (with the place's name, shown in the panel). Only the typed
