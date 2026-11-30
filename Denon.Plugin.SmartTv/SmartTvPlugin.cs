@@ -490,14 +490,16 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
 
         try
         {
-            if (receiverEvent.EventType == PluginReceiverEventType.PowerChanged)
+            // The TV follows the Denon's main zone, the zone that plays it: with Zone 2 on (the tuner in another
+            // room) the receiver stays on while the main zone goes on and off.
+            if (receiverEvent.EventType == PluginReceiverEventType.MainZoneChanged)
             {
-                if (receiverEvent.Snapshot.IsPoweredOn)
+                if (receiverEvent.Snapshot.IsMainZoneOn)
                 {
                     // No MAC is needed: without one, PowerOnAsync wakes the TV through HDMI-CEC (a Cast device).
                     if (_config.WakeWithDenonPowerOn)
                     {
-                        await RunForDenonAsync("tv.power_on", "Wake TV when Denon powers ON", cancellationToken);
+                        await RunForDenonAsync("tv.power_on", "Wake TV when Denon's main zone turns ON", cancellationToken);
                     }
 
                     if (_client.IsConnected)
@@ -513,9 +515,9 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                         }
                     }
                 }
-                else if (!receiverEvent.Snapshot.IsPoweredOn && _config.TurnOffWithDenonStandby && IsTvOn(_client.CurrentState))
+                else if (_config.TurnOffWithDenonStandby && IsTvOn(_client.CurrentState))
                 {
-                    await RunForDenonAsync("tv.power_off", "Power off TV when Denon enters Standby", cancellationToken);
+                    await RunForDenonAsync("tv.power_off", "Power off TV when Denon's main zone turns OFF", cancellationToken);
                 }
             }
             else if (receiverEvent.EventType == PluginReceiverEventType.SceneActivated && _client.IsConnected)
