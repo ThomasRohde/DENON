@@ -1631,10 +1631,11 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
 
     /// <summary>
     /// The HDMI-CEC wake may replace an app running on the Chromecast only when nothing can show or play it: the TV did
-    /// not answer (the caller's state) and the Denon is known to be in standby. A Denon that is on, or not connected,
-    /// may play the cast (music to the speakers with the TV off), so its cast stays.
+    /// not answer (the caller's state) and the Denon's main zone is known to be off. Zone 2 alone (seen: the tuner in
+    /// another room overnight) cannot play the cast. A main zone that is on, or a Denon that is not connected, may play
+    /// it (music to the speakers with the TV off), so its cast stays.
     /// </summary>
-    internal static bool MayTakeOverCast(PluginReceiverSnapshot receiver) => receiver is { IsConnected: true, IsPoweredOn: false };
+    internal static bool MayTakeOverCast(PluginReceiverSnapshot receiver) => receiver is { IsConnected: true, IsMainZoneOn: false };
 
     /// <summary>What happened before the HDMI-CEC wake: Wake-on-LAN was tried, or there is no MAC address for it.</summary>
     private static string WolOutcome(bool hasMac) =>
@@ -1885,8 +1886,8 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     /// to HDMI ARC unless it is there already.
     /// </summary>
     internal static (bool PowerOn, bool SelectTv, bool Arc) PlanDenonWake(PluginReceiverSnapshot receiver, string? tvSoundOutput) =>
-        (!receiver.IsPoweredOn,
-         !receiver.IsPoweredOn && !string.Equals(receiver.InputSource, DenonTvInput, StringComparison.OrdinalIgnoreCase),
+        (!receiver.IsMainZoneOn, // Zone 2 alone leaves the main zone (the TV's sound) off: power on turns it on.
+         !receiver.IsMainZoneOn && !string.Equals(receiver.InputSource, DenonTvInput, StringComparison.OrdinalIgnoreCase),
          !string.Equals(tvSoundOutput, "external_arc", StringComparison.OrdinalIgnoreCase));
 
     private async Task WakeDenonForTvAsync()
