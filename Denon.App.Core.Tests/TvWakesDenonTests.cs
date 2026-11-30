@@ -11,13 +11,21 @@ namespace Denon.App.Core.Tests;
 public sealed class TvWakesDenonTests
 {
     private static PluginReceiverSnapshot Receiver(bool on, string input) =>
-        PluginReceiverSnapshot.Empty with { IsConnected = true, IsPoweredOn = on, InputSource = input };
+        PluginReceiverSnapshot.Empty with { IsConnected = true, IsPoweredOn = on, IsMainZoneOn = on, InputSource = input };
 
     [Fact]
     public void A_denon_in_standby_comes_on_with_tv_and_the_tv_goes_to_arc()
     {
         Assert.Equal((true, true, true), SmartTvPlugin.PlanDenonWake(Receiver(false, "NET"), "tv_speaker"));
         Assert.Equal((true, false, false), SmartTvPlugin.PlanDenonWake(Receiver(false, "TV"), "external_arc"));
+    }
+
+    [Fact]
+    public void Zone_2_alone_counts_as_off_for_the_tv()
+    {
+        // Seen: the tuner in Zone 2 overnight. The receiver is on, its main zone (the TV's sound) is not.
+        var zone2Only = Receiver(false, "TUNER") with { IsPoweredOn = true };
+        Assert.Equal((true, true, true), SmartTvPlugin.PlanDenonWake(zone2Only, "tv_speaker"));
     }
 
     [Fact]

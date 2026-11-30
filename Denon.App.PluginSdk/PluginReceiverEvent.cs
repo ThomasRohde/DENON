@@ -24,6 +24,12 @@ public sealed record PluginReceiverSnapshot(
     string NowPlayingTitle,
     string ModelName)
 {
+    /// <summary>
+    /// The main zone is on (SDK 2.9). <see cref="IsPoweredOn"/> is the receiver as a whole: Zone 2 alone keeps it true
+    /// while the main zone (the TV and HDMI sources) is off.
+    /// </summary>
+    public bool IsMainZoneOn { get; init; }
+
     public static PluginReceiverSnapshot Empty { get; } = new(
         IsConnected: false,
         IsPoweredOn: false,

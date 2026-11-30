@@ -200,7 +200,9 @@ internal sealed class MyDeviceConfig
 ### Receiver snapshot and events
 
 `PluginReceiverSnapshot` has `IsConnected`, `IsPoweredOn`, `Volume`, `IsMuted`, `InputSource`, `SoundMode`,
-`PlayState`, `NowPlayingTitle` and `ModelName`. `Volume` is the receiver's 0–98 number.
+`PlayState`, `NowPlayingTitle` and `ModelName`. `Volume` is the receiver's 0–98 number. `IsMainZoneOn` (SDK 2.9) says
+whether the main zone is on: `IsPoweredOn` is the receiver as a whole, so Zone 2 alone keeps it true while the main
+zone (the TV and the HDMI sources) is off.
 
 `PluginReceiverEvent` has `EventType`, `Snapshot`, `SceneId`, `SceneName` and `Timestamp`. `EventType` is one of
 `PowerChanged`, `InputChanged`, `PlaybackChanged`, `SoundModeChanged`, `SceneActivated`, `VolumeChanged` and

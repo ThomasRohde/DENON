@@ -1190,7 +1190,10 @@ public sealed class PluginHostService : IAsyncDisposable
             SoundMode: status.SoundMode,
             PlayState: status.PlayState,
             NowPlayingTitle: status.NowPlaying?.Song ?? string.Empty,
-            ModelName: status.Player?.Model ?? string.Empty);
+            ModelName: status.Player?.Model ?? string.Empty)
+        {
+            IsMainZoneOn = status.IsPoweredOn && status.IsMainZoneOn,
+        };
     }
 
     private sealed class ManagedPluginEntry

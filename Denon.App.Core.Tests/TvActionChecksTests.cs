@@ -56,10 +56,12 @@ public sealed class TvActionChecksTests
     public void The_cec_wake_takes_over_a_cast_only_when_the_denon_is_known_to_be_off()
     {
         var off = PluginReceiverSnapshot.Empty with { IsConnected = true, IsPoweredOn = false };
-        var on = off with { IsPoweredOn = true };
+        var on = off with { IsPoweredOn = true, IsMainZoneOn = true };
+        var zone2Only = off with { IsPoweredOn = true }; // the tuner in another room cannot play the cast
         var unknown = PluginReceiverSnapshot.Empty; // not connected: it may be playing the cast
 
         Assert.True(SmartTvPlugin.MayTakeOverCast(off));
+        Assert.True(SmartTvPlugin.MayTakeOverCast(zone2Only));
         Assert.False(SmartTvPlugin.MayTakeOverCast(on));
         Assert.False(SmartTvPlugin.MayTakeOverCast(unknown));
     }

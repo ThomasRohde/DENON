@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **The deep-standby wake and "Wake Denon … when the TV turns ON" look at the main zone** (Smart TV 2.8.2, Plugin SDK
+  2.9): with Zone 2 on (the tuner in another room overnight) the receiver counts as on, so the HDMI-CEC wake left the
+  stale YouSee Play cast alone and Power On failed again, and a TV power-on would not have turned the main zone on.
+  Plugins now get `IsMainZoneOn` in the receiver snapshot; the cast is taken over when the main zone is off, and the
+  Denon wake turns the main zone on (power on sends PWON and ZMON).
+
 ## [2.10.61] - 2026-11-30
 
 ### Added
