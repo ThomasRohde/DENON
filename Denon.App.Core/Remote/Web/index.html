@@ -1118,6 +1118,8 @@ window.addEventListener('pageshow', e => { if (e.persisted) guideBack(); });
     }
   }
   window.addEventListener('touchstart', e => {
+    // A second finger mid-pull cancels the pull: put the tab and the indicator back.
+    if (pulling) { pulling = false; place(0, true); }
     y0 = null;
     if (currentTab !== 'tv' || busy || e.touches.length !== 1 || window.scrollY > 0 || $('sheet').classList.contains('open')) return;
     y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dist = 0; pulling = false;
