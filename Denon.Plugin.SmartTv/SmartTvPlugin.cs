@@ -1593,7 +1593,8 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                     }
 
                     // The Chromecast's input, so a later jump back to it can be told from a choice of another input.
-                    var castInput = IsHdmiInput(_client.CurrentState.ForegroundAppId) ? _client.CurrentState.ForegroundAppId : null;
+                    var inputNow = _client.CurrentState.ForegroundAppId;
+                    var castInput = IsHdmiInput(inputNow) ? inputNow : null;
                     var quit = await _context.RunPluginActionAsync("chromecast", "quit-app", closeWakeSession, ct);
                     if (!ReadClosed(quit))
                     {
