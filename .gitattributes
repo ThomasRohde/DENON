@@ -1,0 +1,2 @@
+# Vendored files stay byte for byte as published (no line-ending conversion).
+Denon.App.Desktop/Automations/vendor/** -text
