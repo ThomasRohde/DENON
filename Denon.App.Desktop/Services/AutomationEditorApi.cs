@@ -376,7 +376,7 @@ public sealed class AutomationEditorApi
             var places = await _places.SearchAsync(query!, ct);
             return (200, new { places = places.Select(static p => new { label = p.Label, latitude = p.Latitude, longitude = p.Longitude }) });
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when ((ex is System.Net.Http.HttpRequestException || ex is TaskCanceledException) && !ct.IsCancellationRequested)
         {
             return (502, new { error = $"The place search did not answer ({ex.Message}). Check the internet connection, or type the numbers." });
         }
