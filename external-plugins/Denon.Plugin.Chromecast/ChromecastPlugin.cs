@@ -904,9 +904,11 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider, IPlugi
             }
         }
 
-        // The status text carries "what plays" for the plugin card and the host's now-playing hero.
+        // The status text carries "what plays" for the plugin card and the host's now-playing hero; the details carry
+        // the raw player state too (Buffering → Playing does not change IsPlaying).
         if (previous.HasActiveApp != current.HasActiveApp || previous.AppName != current.AppName ||
-            previous.Title != current.Title || previous.IsPlaying != current.IsPlaying)
+            previous.Title != current.Title || previous.IsPlaying != current.IsPlaying ||
+            previous.PlayerState != current.PlayerState || previous.IsIdleScreen != current.IsIdleScreen)
         {
             ReportAggregateStatus();
         }

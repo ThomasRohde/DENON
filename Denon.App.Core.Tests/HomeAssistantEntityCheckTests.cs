@@ -19,6 +19,22 @@ public sealed class HomeAssistantEntityCheckTests
     }
 
     [Fact]
+    public void Live_additions_and_removals_keep_the_check_current()
+    {
+        var plugin = new HomeAssistantPlugin();
+        IReadOnlyList<string> Live(string id) => plugin.CheckActionParameters("ha.trigger_entity", new Dictionary<string, string> { ["entityId"] = id });
+
+        plugin.NoteLiveEntity("scene.new", new HaEntityItem("scene.new", "New", "scene", "scening"));
+        Assert.Empty(Live("scene.other")); // nothing read yet: only the form is checked
+
+        plugin.SetKnownEntitiesForTest(["scene.movie_time"]);
+        plugin.NoteLiveEntity("scene.new", new HaEntityItem("scene.new", "New", "scene", "scening"));
+        Assert.Empty(Live("scene.new"));
+        plugin.NoteLiveEntity("scene.movie_time", null);
+        Assert.Single(Live("scene.movie_time"));
+    }
+
+    [Fact]
     public void Before_the_entities_are_read_only_the_form_is_checked()
     {
         Assert.Empty(Check("scene.anything", null));

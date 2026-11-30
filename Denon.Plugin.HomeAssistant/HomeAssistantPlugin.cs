@@ -262,7 +262,8 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
                 new("input_boolean.vacation_mode", "Vacation Mode", "input_boolean", "on"),
             ];
             _viewModel?.ApplyEntities(demo);
-            Volatile.Write(ref _knownEntityIds, demo.Select(e => e.EntityId).ToHashSet(StringComparer.OrdinalIgnoreCase));
+            BeginKnownRead();
+            CompleteKnownRead(demo.Select(e => e.EntityId));
             _context?.ReportStatus($"Demo HA • {demo.Count} controllable entities", PluginHealthState.Connected);
             return demo;
         }
@@ -270,6 +271,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
         EnsureHttp();
         // Take the ticket before the request: live changes after this point win over this read.
         var ticket = _viewModel?.BeginSnapshot();
+        BeginKnownRead();
         using var req = BuildRequest(HttpMethod.Get, "/api/states");
         using var resp = await _http!.SendAsync(req, ct);
         resp.EnsureSuccessStatusCode();
@@ -288,7 +290,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
             }
         }
 
-        Volatile.Write(ref _knownEntityIds, list.Select(e => e.EntityId).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        CompleteKnownRead(list.Select(e => e.EntityId));
         var ordered = OrderForDashboard(list).Take(MaxEntities).ToList();
         if (ticket is { } t)
         {
@@ -408,8 +410,78 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
             : [];
     }
 
-    /// <summary>Every listed entity id Home Assistant reported at the last read (not only the dashboard's first ones).</summary>
+    /// <summary>
+    /// Every listed entity id Home Assistant has (not only the dashboard's first ones): the last read, kept up to date
+    /// by live additions and removals. Null before the first read.
+    /// </summary>
     private IReadOnlySet<string>? _knownEntityIds;
+
+    private readonly Lock _knownLock = new();
+
+    /// <summary>Live changes since the current read began; the read applies them on top, so it cannot undo them.</summary>
+    private List<(string EntityId, bool Exists)>? _liveEditsSinceRead;
+
+    internal void SetKnownEntitiesForTest(IEnumerable<string> ids)
+    {
+        BeginKnownRead();
+        CompleteKnownRead(ids);
+    }
+
+    private void BeginKnownRead()
+    {
+        lock (_knownLock)
+        {
+            _liveEditsSinceRead = [];
+        }
+    }
+
+    private void CompleteKnownRead(IEnumerable<string> entityIds)
+    {
+        lock (_knownLock)
+        {
+            var set = entityIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var (id, exists) in _liveEditsSinceRead ?? [])
+            {
+                if (exists)
+                {
+                    set.Add(id);
+                }
+                else
+                {
+                    set.Remove(id);
+                }
+            }
+
+            _liveEditsSinceRead = null;
+            Volatile.Write(ref _knownEntityIds, set);
+        }
+    }
+
+    /// <summary>A live state change: a new listed entity joins the known ids, a removed one leaves them.</summary>
+    internal void NoteLiveEntity(string entityId, HaEntityItem? state)
+    {
+        var exists = state is not null && IsListedDomain(state.Domain);
+        lock (_knownLock)
+        {
+            _liveEditsSinceRead?.Add((entityId, exists));
+            if (_knownEntityIds is not { } current || current.Contains(entityId) == exists)
+            {
+                return;
+            }
+
+            var next = current.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (exists)
+            {
+                next.Add(entityId);
+            }
+            else
+            {
+                next.Remove(entityId);
+            }
+
+            Volatile.Write(ref _knownEntityIds, next);
+        }
+    }
 
     public static bool TryParseEntityId(string? entityId, out string domain)
     {
@@ -533,6 +605,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
                 {
                     if (generation == _liveGeneration)
                     {
+                        NoteLiveEntity(entityId, state);
                         _viewModel?.ApplyStateChange(entityId, state);
                     }
                 },
