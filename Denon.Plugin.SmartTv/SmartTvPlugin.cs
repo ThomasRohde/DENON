@@ -1477,6 +1477,19 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     /// <summary>How long Wake-on-LAN packets go out before the HDMI-CEC fallback.</summary>
     internal static readonly TimeSpan WakeOnLanWindow = TimeSpan.FromSeconds(15);
 
+    /// <summary>
+    /// How long Wake-on-LAN gets when the TV did not answer it the last time (its network sleeps in deep standby):
+    /// a few packets in case it does now, then the Chromecast.
+    /// </summary>
+    internal static readonly TimeSpan ShortWakeOnLanWindow = TimeSpan.FromSeconds(4);
+
+    /// <summary>
+    /// How long Wake-on-LAN packets go out: the short window when the last wake showed the TV does not answer them,
+    /// unless the TV answers on the network now (it is starting up, so Wake-on-LAN works and gets its full time).
+    /// </summary>
+    internal static TimeSpan WakeOnLanWait(bool? wakeOnLanAnswers, bool tvAnswered) =>
+        wakeOnLanAnswers == false && !tvAnswered ? ShortWakeOnLanWindow : WakeOnLanWindow;
+
     /// <summary>How long the TV gets to answer after the Chromecast woke it over HDMI-CEC.</summary>
     internal static readonly TimeSpan CecWakeWindow = TimeSpan.FromSeconds(20);
 
@@ -1486,7 +1499,9 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     /// Turns the TV on. Wake-on-LAN over Wi-Fi often misses one packet (the TV's radio sleeps between beacons), so
     /// packets go out every second for up to 15 s, to the broadcast address and straight to the TV, until the TV
     /// answers. If it does not, the Chromecast wakes it over HDMI-CEC; then the TV goes to Live TV (CEC selected the
-    /// Chromecast's input) and the Chromecast app closes. One wake at a time: more taps while it runs do nothing.
+    /// Chromecast's input) and the Chromecast app closes. A TV that did not answer Wake-on-LAN last time gets only
+    /// <see cref="ShortWakeOnLanWindow"/> before the Chromecast (see <see cref="WakeOnLanWait"/>). One wake at a time:
+    /// more taps while it runs do nothing.
     /// </summary>
     private async Task<PluginActionResult> PowerOnAsync(CancellationToken ct)
     {
@@ -1522,9 +1537,10 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             }
 
             var clock = System.Diagnostics.Stopwatch.StartNew();
+            var tvAnswered = false;
             if (hasMac)
             {
-                while (clock.Elapsed < WakeOnLanWindow)
+                while (clock.Elapsed < WakeOnLanWait(_config.WakeOnLanAnswers, tvAnswered))
                 {
                     await _client.SendWakeOnLanAsync(_config.MacAddress, _config.TvIp, ct);
                     if (!canConnect)
@@ -1534,12 +1550,16 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
 
                     if (await IsAwakeAsync(ct))
                     {
+                        await NoteWakeOnLanAsync(true);
                         return ReportAction($"The TV woke on Wake-on-LAN after {clock.Elapsed.TotalSeconds:0} s.");
                     }
 
+                    tvAnswered |= _client.IsConnected;
                     await Task.Delay(TimeSpan.FromSeconds(1), ct);
                 }
             }
+
+            var wolWait = clock.Elapsed;
 
             if (!canConnect || _context is null)
             {
@@ -1553,7 +1573,7 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                 string.IsNullOrWhiteSpace(_config.CecWakeCastDevice) ? await GetCastDevicesAsync(ct) : null);
             if (castDevice is null)
             {
-                return PluginActionResult.Fail($"{WolOutcome(hasMac)}, and no Chromecast can wake it: {noDevice}");
+                return PluginActionResult.Fail($"{WolOutcome(hasMac, wolWait)}, and no Chromecast can wake it: {noDevice}");
             }
 
             var wakeParameters = new Dictionary<string, string> { ["device"] = castDevice };
@@ -1567,10 +1587,10 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             var wake = await _context.RunPluginActionAsync("chromecast", "wake-tv", wakeParameters, ct);
             if (!wake.Success)
             {
-                return PluginActionResult.Fail($"{WolOutcome(hasMac)}, and the Chromecast could not wake it: {wake.Message}");
+                return PluginActionResult.Fail($"{WolOutcome(hasMac, wolWait)}, and the Chromecast could not wake it: {wake.Message}");
             }
 
-            _context.Logger.Info($"{WolOutcome(hasMac)}. {wake.Message}");
+            _context.Logger.Info($"{WolOutcome(hasMac, wolWait)}. {wake.Message}");
             // Only the session the wake started is ours to close. A cast the user already runs stays, and so does
             // its input: no Live TV then.
             var (launched, wakeSession) = ReadWakeResult(wake.DataJson);
@@ -1582,6 +1602,12 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             {
                 if (await IsAwakeAsync(ct))
                 {
+                    if (hasMac && !tvAnswered)
+                    {
+                        // Wake-on-LAN got no answer at all and the Chromecast woke the TV: next time it goes first.
+                        await NoteWakeOnLanAsync(false);
+                    }
+
                     if (!launched)
                     {
                         return ReportAction("The TV is on (the Chromecast already casts).");
@@ -1649,7 +1675,13 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     internal static readonly TimeSpan CecSettle = TimeSpan.FromSeconds(3);
 
     /// <summary>How long after an HDMI-CEC wake a jump back to the Chromecast's input is undone.</summary>
-    internal static readonly TimeSpan LiveTvHoldWindow = TimeSpan.FromSeconds(20);
+    internal static readonly TimeSpan LiveTvHoldWindow = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How often the hold switches back to Live TV. The idle Chromecast claims the input more than once while the TV
+    /// and the Denon start (seen: twice in 16 s); the cap keeps the two from switching back and forth for long.
+    /// </summary>
+    internal const int MaxLiveTvCorrections = 4;
 
     /// <summary>An LG app id for an HDMI input ("com.webos.app.hdmi1").</summary>
     internal static bool IsHdmiInput(string? appId) =>
@@ -1676,7 +1708,7 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
 
     /// <summary>
     /// For <see cref="LiveTvHoldWindow"/> after the wake, when the TV goes back to the Chromecast's input, switches to
-    /// Live TV again (at most twice).
+    /// Live TV again (at most <see cref="MaxLiveTvCorrections"/> times).
     /// </summary>
     private async Task HoldLiveTvAsync(string? castInput, string castDevice)
     {
@@ -1684,7 +1716,7 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             var corrections = 0;
-            while (clock.Elapsed < LiveTvHoldWindow && corrections < 2)
+            while (clock.Elapsed < LiveTvHoldWindow && corrections < MaxLiveTvCorrections)
             {
                 await Task.Delay(TimeSpan.FromSeconds(1));
                 if (!IsTvOn(_client.CurrentState))
@@ -1713,10 +1745,32 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
     }
 
     /// <summary>What happened before the HDMI-CEC wake: Wake-on-LAN was tried, or there is no MAC address for it.</summary>
-    private static string WolOutcome(bool hasMac) =>
+    private static string WolOutcome(bool hasMac, TimeSpan waited) =>
         hasMac
-            ? $"The TV did not answer Wake-on-LAN in {WakeOnLanWindow.TotalSeconds:0} s"
+            ? $"The TV did not answer Wake-on-LAN in {waited.TotalSeconds:0} s"
             : "No MAC address for Wake-on-LAN";
+
+    /// <summary>Keeps whether the TV answered Wake-on-LAN, so the next wake knows how long to try it.</summary>
+    private async Task NoteWakeOnLanAsync(bool answers)
+    {
+        if (_config.WakeOnLanAnswers == answers || _context is null)
+        {
+            return;
+        }
+
+        _config.WakeOnLanAnswers = answers;
+        _context.Logger.Info(answers
+            ? "The TV answers Wake-on-LAN: the next wake gives it the full 15 s."
+            : $"The TV does not answer Wake-on-LAN: the next wake asks the Chromecast after {ShortWakeOnLanWindow.TotalSeconds:0} s.");
+        try
+        {
+            await _context.Storage.SaveConfigAsync(_config);
+        }
+        catch (Exception ex)
+        {
+            _context.Logger.Warning($"Could not keep the Wake-on-LAN result: {ex.Message}");
+        }
+    }
 
     /// <summary>The Cast devices the Chromecast plugin knows (enabled ones only), or null when it does not run.</summary>
     internal async Task<IReadOnlyList<CastDeviceChoice>?> GetCastDevicesAsync(CancellationToken ct = default)

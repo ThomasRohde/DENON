@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Power On is faster from deep standby** (Smart TV 2.8.5): a TV whose network sleeps never answers Wake-on-LAN, so
+  every wake first waited 15 s before the Chromecast woke it over HDMI-CEC. Power On now remembers that the TV did not
+  answer: the next wake asks the Chromecast after 4 s, unless the TV answers on the network meanwhile (then
+  Wake-on-LAN gets its full 15 s, and a wake it answers is remembered too). A new MAC address forgets it.
+- **Live TV holds longer after a Chromecast wake**: the idle Chromecast takes the TV's input back more than once while
+  the TV and the Denon start (seen: twice in 16 s). Live TV is now held for 30 s with up to 4 switches back (was 20 s
+  and 2), so a third grab no longer leaves the TV on the Chromecast's screen.
+
 ## [2.10.65] - 2026-11-30
 
 ### Added

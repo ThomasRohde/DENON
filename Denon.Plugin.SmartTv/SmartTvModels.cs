@@ -92,6 +92,13 @@ public sealed class SmartTvConfig
     public string CecWakeCastDevice { get; set; } = string.Empty;
 
     /// <summary>
+    /// Learned by Power On: whether the TV answered Wake-on-LAN the last time it was off. False (its network sleeps in
+    /// deep standby, and the Chromecast had to wake it) makes the next wake ask the Chromecast after a few seconds.
+    /// Null until a wake shows it; a new MAC address clears it.
+    /// </summary>
+    public bool? WakeOnLanAnswers { get; set; }
+
+    /// <summary>
     /// Pins a logo per channel name: an https address or a local image file. The value "none" shows no logo.
     /// </summary>
     public Dictionary<string, string> ChannelLogoOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
