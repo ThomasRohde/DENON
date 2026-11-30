@@ -25,15 +25,18 @@ public sealed class AutomationEditorApi
     private readonly PluginHostService _pluginHost;
     private readonly LocalAudioRelayServer _relay;
     private readonly ReceiverStateStore _stateStore;
+    private readonly PlaceSearchService? _places;
 
     public AutomationEditorApi(
         AppSettingsStore settingsStore,
         AutomationEngineService engine,
         PluginHostService pluginHost,
         LocalAudioRelayServer relay,
-        ReceiverStateStore stateStore)
+        ReceiverStateStore stateStore,
+        PlaceSearchService? places = null)
     {
         _settingsStore = settingsStore;
+        _places = places;
         _stateStore = stateStore;
         _engine = engine;
         _pluginHost = pluginHost;
@@ -94,6 +97,9 @@ public sealed class AutomationEditorApi
 
             case ("PUT", "location"):
                 return await SetLocationAsync(await ReadBodyAsync(request, ct), ct);
+
+            case ("GET", "location/search"):
+                return await SearchPlacesAsync(request.QueryString["q"], ct);
 
             case ("GET", "events"):
             {
@@ -292,7 +298,7 @@ public sealed class AutomationEditorApi
     {
         if (!location.IsSet)
         {
-            return new { latitude = (double?)null, longitude = (double?)null, sunrise = (string?)null, sunset = (string?)null };
+            return new { latitude = (double?)null, longitude = (double?)null, name = (string?)null, sunrise = (string?)null, sunset = (string?)null };
         }
 
         var (rise, set) = SunTimes.For(DateOnly.FromDateTime(DateTime.Now), location.Latitude!.Value, location.Longitude!.Value);
@@ -300,23 +306,27 @@ public sealed class AutomationEditorApi
         {
             latitude = location.Latitude,
             longitude = location.Longitude,
+            name = location.Name,
             sunrise = rise?.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
             sunset = set?.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
         };
     }
 
     /// <summary>
-    /// PUT /api/automations/location { latitude, longitude }: both numbers in range, or both null to clear it.
-    /// Answers with the location and today's sun times.
+    /// PUT /api/automations/location { latitude, longitude, name? }: both numbers in range, or both null to clear it.
+    /// The optional name is the place they came from (kept with them, at most 100 characters). Answers with the
+    /// location and today's sun times.
     /// </summary>
     private async Task<(int, object)> SetLocationAsync(string body, CancellationToken ct)
     {
         double? latitude, longitude;
+        string? name;
         try
         {
             using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
             latitude = ReadNumber(doc.RootElement, "latitude");
             longitude = ReadNumber(doc.RootElement, "longitude");
+            name = doc.RootElement.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString()?.Trim() : null;
         }
         catch (Exception ex) when (ex is JsonException or FormatException)
         {
@@ -328,7 +338,13 @@ public sealed class AutomationEditorApi
             return (400, new { error = "Give both: latitude from -90 to 90 and longitude from -180 to 180 (or neither, to clear it)." });
         }
 
-        await _settingsStore.UpdateAsync(s => s.Location = new LocationSettings { Latitude = latitude, Longitude = longitude }, ct);
+        if (name is { Length: > PlaceSearchService.MaxQueryLength })
+        {
+            name = name[..PlaceSearchService.MaxQueryLength];
+        }
+
+        var place = latitude is null || string.IsNullOrEmpty(name) ? null : name;
+        await _settingsStore.UpdateAsync(s => s.Location = new LocationSettings { Latitude = latitude, Longitude = longitude, Name = place }, ct);
         return (200, new { location = DescribeLocation(_settingsStore.Current.Location) });
 
         static double? ReadNumber(JsonElement root, string name) =>
@@ -337,6 +353,33 @@ public sealed class AutomationEditorApi
                 : value.ValueKind == JsonValueKind.Number
                     ? value.GetDouble()
                     : throw new FormatException($"{name} must be a number.");
+    }
+
+    /// <summary>
+    /// GET /api/automations/location/search?q=Copenhagen, Denmark: up to five places with their degrees, from the
+    /// Open-Meteo place search (only the typed name leaves this PC). Answers { places: [{ label, latitude, longitude }] }.
+    /// </summary>
+    private async Task<(int, object)> SearchPlacesAsync(string? query, CancellationToken ct)
+    {
+        if (PlaceSearchService.SplitQuery(query).Name.Length == 0)
+        {
+            return (400, new { error = "Type a town or city, like Copenhagen, Denmark." });
+        }
+
+        if (_places is null)
+        {
+            return (503, new { error = "The place search is not available." });
+        }
+
+        try
+        {
+            var places = await _places.SearchAsync(query!, ct);
+            return (200, new { places = places.Select(static p => new { label = p.Label, latitude = p.Latitude, longitude = p.Longitude }) });
+        }
+        catch (Exception ex) when ((ex is System.Net.Http.HttpRequestException || ex is TaskCanceledException) && !ct.IsCancellationRequested)
+        {
+            return (502, new { error = $"The place search did not answer ({ex.Message}). Check the internet connection, or type the numbers." });
+        }
     }
 
     private static async Task<string> ReadBodyAsync(HttpListenerRequest request, CancellationToken ct)

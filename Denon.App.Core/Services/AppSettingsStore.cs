@@ -635,6 +635,11 @@ public sealed class AppSettingsStore
             // Half a place is no place: the sun trigger needs both numbers, in range.
             normalized.Location = new LocationSettings();
         }
+        else
+        {
+            var name = normalized.Location.Name?.Trim();
+            normalized.Location.Name = string.IsNullOrEmpty(name) ? null : name[..Math.Min(name.Length, PlaceSearchService.MaxQueryLength)];
+        }
 
         return normalized;
     }

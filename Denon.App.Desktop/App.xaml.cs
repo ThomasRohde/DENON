@@ -180,6 +180,7 @@ public partial class App : System.Windows.Application
             builder.Services.AddSingleton<DenonMcpServer>();
             builder.Services.AddSingleton<LyricsService>();
             builder.Services.AddSingleton<UpdateService>();
+            builder.Services.AddSingleton<PlaceSearchService>();
             builder.Services.AddSingleton<AutomationEditorApi>();
             builder.Services.AddSingleton<InsightsServer>();
             builder.Services.AddSingleton<AcousticSyncCalibrationService>();

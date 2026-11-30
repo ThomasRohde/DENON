@@ -681,7 +681,7 @@ function zoomAt(factor, clientX, clientY) {
 
 function nodeBox(node) {
   const el = state.nodeEls.get(node.id);
-  return { x: node.x, y: node.y, w: el?.offsetWidth ?? 212, h: el?.offsetHeight ?? 80 };
+  return { x: node.x, y: node.y, w: el?.offsetWidth ?? 300, h: el?.offsetHeight ?? 80 };
 }
 
 function fit() {
@@ -990,7 +990,7 @@ function freeSpot() {
   const overlaps = (px, py) =>
     state.draft.nodes.some((n) => {
       const b = nodeBox(n);
-      return px < b.x + b.w + 20 && px + 212 + 20 > b.x && py < b.y + b.h + 20 && py + 80 + 20 > b.y;
+      return px < b.x + b.w + 20 && px + 300 + 20 > b.x && py < b.y + b.h + 20 && py + 80 + 20 > b.y;
     });
   for (let i = 0; i < 40 && overlaps(x, y); i++) y += 40;
   return { x, y };
@@ -1875,36 +1875,104 @@ function checksField(node, id, f, set, opts) {
   return fieldWrap(id, f.label, list, opts);
 }
 
-// Where the home is: the sun trigger needs it. Saved for the whole app at once (not with the automation).
+// Where the home is: the sun trigger needs it. Saved for the whole app at once (not with the automation). Find looks the
+// numbers up from a town's name; they can also be typed.
 function locationSection() {
   const loc = state.catalog.location ?? {};
+  const place = h("input", { id: "loc-place", class: "input", type: "search", maxlength: "100", autocomplete: "off", placeholder: "Copenhagen, Denmark", "aria-describedby": "loc-place-help" });
+  const findBtn = h("button", { type: "button", class: "btn small", text: "Find", disabled: state.locked });
+  const matches = h("div", { class: "place-matches", "aria-live": "polite" });
   const lat = h("input", { id: "loc-lat", class: "input mono", type: "number", min: "-90", max: "90", step: "any", value: loc.latitude ?? "", placeholder: "55.68" });
   const lon = h("input", { id: "loc-lon", class: "input mono", type: "number", min: "-180", max: "180", step: "any", value: loc.longitude ?? "", placeholder: "12.57" });
   const saveBtn = h("button", { type: "button", class: "btn small", text: "Save location", disabled: state.locked });
-  saveBtn.addEventListener("click", async () => {
-    const both = lat.value !== "" && lon.value !== "";
-    if (!both && (lat.value !== "" || lon.value !== "")) {
-      toast("Fill in both numbers, or neither to clear the location.", "error");
-      return;
-    }
+
+  const save = async (body) => {
     try {
-      const res = await api("PUT", "/api/automations/location", both ? { latitude: Number(lat.value), longitude: Number(lon.value) } : { latitude: null, longitude: null });
+      const res = await api("PUT", "/api/automations/location", body);
       state.catalog.location = res.location;
-      toast(res.location.latitude == null ? "Location cleared." : `Location saved. Sunset today ${res.location.sunset ?? "—"}.`, "ok");
+      const where = res.location.name ? `: ${res.location.name}` : "";
+      toast(res.location.latitude == null ? "Location cleared." : `Location saved${where}. Sunset today ${res.location.sunset ?? "—"}.`, "ok");
       for (const n of state.draft?.nodes ?? []) if (n.type === "trigger.sun") rerenderNode(n);
       renderInspector({ keepFocus: true });
     } catch (err) {
       toast(err.message || "The location was not saved.", "error");
     }
+  };
+
+  const round = (x) => Math.round(x * 10000) / 10000;
+  const note = (text) => matches.replaceChildren(h("span", { class: "field-help", text }));
+  const find = async () => {
+    const q = place.value.trim();
+    if (!q) {
+      note("Type a town or city, like Copenhagen, Denmark.");
+      return;
+    }
+    findBtn.disabled = true;
+    note("Searching…");
+    try {
+      const res = await api("GET", `/api/automations/location/search?q=${encodeURIComponent(q)}`);
+      if (!res.places.length) {
+        note(`No place called "${q}" was found. Try the town's name in English, or type the numbers below.`);
+        return;
+      }
+      matches.replaceChildren(
+        h("span", { class: "field-help", text: "Pick yours to save it:" }),
+        ...res.places.map((p) =>
+          h("button", {
+            type: "button",
+            class: "btn small place-match",
+            disabled: state.locked,
+            text: `${p.label} (${p.latitude.toFixed(2)}, ${p.longitude.toFixed(2)})`,
+            onclick: () => save({ latitude: round(p.latitude), longitude: round(p.longitude), name: p.label }),
+          }),
+        ),
+      );
+    } catch (err) {
+      note(err.message || "The place search failed. Type the numbers below instead.");
+    } finally {
+      findBtn.disabled = state.locked;
+    }
+  };
+  findBtn.addEventListener("click", find);
+  place.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      find();
+    }
   });
-  const today = loc.latitude == null ? "Not set yet: a sunset or sunrise trigger can't be saved without it." : `Today: sunrise ${loc.sunrise ?? "none"}, sunset ${loc.sunset ?? "none"}.`;
+
+  saveBtn.addEventListener("click", () => {
+    const both = lat.value !== "" && lon.value !== "";
+    if (!both && (lat.value !== "" || lon.value !== "")) {
+      toast("Fill in both numbers, or neither to clear the location.", "error");
+      return;
+    }
+    if (!both) {
+      save({ latitude: null, longitude: null });
+      return;
+    }
+    const latitude = Number(lat.value);
+    const longitude = Number(lon.value);
+    // The place's name stays only while its numbers do.
+    const name = latitude === loc.latitude && longitude === loc.longitude ? loc.name ?? null : null;
+    save({ latitude, longitude, name });
+  });
+
+  const today = loc.latitude == null
+    ? "Not set yet: a sunset or sunrise trigger can't be saved without it."
+    : `${loc.name ? `${loc.name}. ` : ""}Today: sunrise ${loc.sunrise ?? "none"}, sunset ${loc.sunset ?? "none"}.`;
   return h(
     "section",
     { class: "section" },
     h("h3", { class: "label", text: "Your location" }),
+    h("p", { class: "field-help", text: today }),
+    fieldWrap("loc-place", "Find your town", h("div", { class: "place-row" }, place, findBtn), {
+      help: "Find sends only the name you type to the Open-Meteo place search.",
+      extra: matches,
+    }),
     fieldWrap("loc-lat", "Latitude", lat, { help: "Degrees north (south is negative)." }),
     fieldWrap("loc-lon", "Longitude", lon, { help: "Degrees east (west is negative)." }),
-    h("p", { class: "field-help", text: `${today} The app computes the times itself; nothing is sent anywhere.` }),
+    h("p", { class: "field-help", text: "The app computes the sun times itself from these numbers." }),
     saveBtn,
   );
 }

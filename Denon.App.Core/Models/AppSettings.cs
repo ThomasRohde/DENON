@@ -54,11 +54,14 @@ public sealed class LocationSettings
 
     public double? Longitude { get; set; }
 
+    /// <summary>The place the numbers came from ("Copenhagen, Capital Region, Denmark"), when found by name.</summary>
+    public string? Name { get; set; }
+
     /// <summary>True when both numbers are set and in range.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsSet => Services.SunTimes.IsValidLocation(Latitude, Longitude);
 
-    public LocationSettings Clone() => new() { Latitude = Latitude, Longitude = Longitude };
+    public LocationSettings Clone() => new() { Latitude = Latitude, Longitude = Longitude, Name = Name };
 }
 
 /// <summary>
