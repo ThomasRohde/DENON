@@ -75,8 +75,9 @@ public sealed class PlaceSearchService
 
     /// <summary>
     /// Reads the service's answer: places with valid degrees, in the service's order (largest first). With
-    /// <paramref name="within"/>, only places whose country, country code or region contains it; when none does, all
-    /// of them (a misspelled country should not hide the city). At most five.
+    /// <paramref name="within"/> ("Illinois, US"), each comma-separated part is matched on its own against a place's
+    /// country, country code and region, and the places that match the most parts stay; when none matches any part,
+    /// all of them (a misspelled country should not hide the city). At most five.
     /// </summary>
     public static IReadOnlyList<PlaceMatch> ParseResults(string json, string? within)
     {
@@ -108,13 +109,16 @@ public sealed class PlaceSearchService
             return [];
         }
 
-        if (!string.IsNullOrWhiteSpace(within))
+        var parts = (within ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length > 0)
         {
-            var matching = places.Where(p => Contains(p.Place.Country, within) || Contains(p.Place.Region, within) ||
-                                             string.Equals(p.Code, within, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (matching.Count > 0)
+            var scored = places.Select(p => (p.Place, Score: parts.Count(part =>
+                Contains(p.Place.Country, part) || Contains(p.Place.Region, part) ||
+                string.Equals(p.Code, part, StringComparison.OrdinalIgnoreCase)))).ToList();
+            var best = scored.Max(static s => (int?)s.Score) ?? 0;
+            if (best > 0)
             {
-                places = matching;
+                return scored.Where(s => s.Score == best).Take(5).Select(static s => s.Place).ToList();
             }
         }
 

@@ -74,6 +74,34 @@ public sealed class PlaceSearchTests
         Assert.Empty(PlaceSearchService.ParseResults(json, null));
     }
 
+    [Theory]
+    [InlineData("Illinois, US", "Illinois")]
+    [InlineData("Illinois, USA", "Illinois")] // the misspelled part matches nothing; Illinois still decides
+    [InlineData("Missouri, US", "Missouri")]
+    [InlineData("US", null)] // both are in the US: both stay
+    public void Each_qualifier_is_matched_on_its_own(string within, string? onlyRegion)
+    {
+        const string springfields = """
+            {"results":[
+              {"name":"Springfield","latitude":37.21533,"longitude":-93.29824,"country_code":"US","country":"United States","admin1":"Missouri"},
+              {"name":"Springfield","latitude":39.80172,"longitude":-89.64371,"country_code":"US","country":"United States","admin1":"Illinois"},
+              {"name":"Springfield","latitude":-27.65,"longitude":152.92,"country_code":"AU","country":"Australia","admin1":"Queensland"}
+            ]}
+            """;
+
+        var places = PlaceSearchService.ParseResults(springfields, within);
+
+        if (onlyRegion is null)
+        {
+            Assert.Equal(2, places.Count);
+            Assert.All(places, p => Assert.Equal("United States", p.Country));
+        }
+        else
+        {
+            Assert.Equal(onlyRegion, Assert.Single(places).Region);
+        }
+    }
+
     [Fact]
     public void At_most_five_places_come_back()
     {
