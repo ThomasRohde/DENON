@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.65] - 2026-11-30
+
 ### Added
 - **Automation checks for the Apple TV and the Chromecast**: with the Apple TV plugin 0.11.0 and the Chromecast plugin
   0.13.0, an automation's plugin check can test what they do (`playbackState`, `app`, `title`; the Apple TV's
