@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Four more LG TV actions for automations** (Smart TV 2.8.1): `tv.launch_app` (an installed app by id or name, with an
+  optional content id), `tv.button` (one remote button: HOME, BACK, ENTER, the arrows, digits, CHANNELUP/DOWN, the
+  colour keys and more), `tv.type_text` (into the focused field, Enter unless `enter` is false) and `tv.open_url` (the
+  TV's browser). They worked before but were not listed, so only the `tv_computer` MCP tool could use them. A dry run
+  names an unknown button, an app the TV does not have (once its app list is read) and an address that is not a web
+  address.
+
+### Changed
+- **The receiver profile check has its own JSON Schema evaluator** (`MiniJsonSchema`) in place of JsonSchema.Net, so no
+  maintenance-fee agreement comes with the app. It evaluates the keywords the profile schema uses and refuses a schema
+  with any other, so a later schema change cannot go unchecked. JsonSchema.Net and Humanizer.Core are gone from the
+  app and from THIRD-PARTY-NOTICES.
+
+### Fixed
+- **Power On after a night in deep standby** (Smart TV 2.8.1): Wake-on-LAN got no answer, and the Chromecast backup did
+  nothing because a cast from the evening (YouSee Play) still ran and an app that runs sends no HDMI-CEC wake. When the
+  TV does not answer and the Denon is in standby, the wake now asks the Chromecast to take over that app (it reaches
+  nobody), which wakes the TV over HDMI-CEC; then Live TV as usual. With the Denon on, a running cast stays. Needs the
+  Chromecast plugin 0.12.0.
+
 ## [2.10.60] - 2026-11-29
 
 ### Added

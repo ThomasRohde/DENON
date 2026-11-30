@@ -1,0 +1,66 @@
+using Denon.App.PluginSdk;
+using Denon.Plugin.SmartTv;
+using Xunit;
+
+namespace Denon.App.Core.Tests;
+
+/// <summary>
+/// The LG TV actions listed for automations (button, launch app, type text, open a web page) and their dry-run checks;
+/// and when the HDMI-CEC wake may replace a cast that still runs on the Chromecast.
+/// </summary>
+public sealed class TvActionChecksTests
+{
+    private static IReadOnlyList<string> Check(string action, string name, string value, bool? installed = null) =>
+        SmartTvPlugin.CheckTvParameters(action, new Dictionary<string, string> { [name] = value }, _ => installed);
+
+    [Fact]
+    public void The_four_actions_are_listed_with_their_parameters()
+    {
+        var actions = new SmartTvPlugin().GetActions().ToDictionary(a => a.ActionId);
+
+        Assert.True(actions["tv.button"].Parameters.Single(p => p.Name == "button").Required);
+        Assert.True(actions["tv.launch_app"].Parameters.Single(p => p.Name == "appId").Required);
+        Assert.True(actions["tv.type_text"].Parameters.Single(p => p.Name == "text").Required);
+        Assert.True(actions["tv.open_url"].Parameters.Single(p => p.Name == "url").Required);
+        Assert.All(new[] { "tv.button", "tv.launch_app", "tv.type_text", "tv.open_url" }, id => Assert.Equal(false, actions[id].IsDestructive));
+    }
+
+    [Fact]
+    public void A_button_the_remote_does_not_have_is_named()
+    {
+        Assert.Empty(Check("tv.button", "button", "home"));
+        Assert.Empty(Check("tv.button", "button", "CHANNELUP"));
+        var problem = Assert.Single(Check("tv.button", "button", "HOMEE"));
+        Assert.StartsWith("No TV remote button 'HOMEE'. Known:", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_app_is_checked_only_once_the_tvs_app_list_is_known()
+    {
+        Assert.Empty(Check("tv.launch_app", "appId", "netflix", installed: true));
+        Assert.Empty(Check("tv.launch_app", "appId", "netflix", installed: null)); // not read yet: nothing to say
+        Assert.Equal(["No app 'Nettflix' is installed on the TV."], Check("tv.launch_app", "appId", "Nettflix", installed: false));
+    }
+
+    [Theory]
+    [InlineData("https://www.dr.dk", true)]
+    [InlineData("www.dr.dk", true)]
+    [InlineData("http://localhost:8080/x", true)]
+    [InlineData("dr", false)]
+    [InlineData("ftp://files.example.com", false)]
+    [InlineData("javascript:alert(1)", false)]
+    public void A_web_address_must_be_one(string url, bool ok) =>
+        Assert.Equal(ok, Check("tv.open_url", "url", url).Count == 0);
+
+    [Fact]
+    public void The_cec_wake_takes_over_a_cast_only_when_the_denon_is_known_to_be_off()
+    {
+        var off = PluginReceiverSnapshot.Empty with { IsConnected = true, IsPoweredOn = false };
+        var on = off with { IsPoweredOn = true };
+        var unknown = PluginReceiverSnapshot.Empty; // not connected: it may be playing the cast
+
+        Assert.True(SmartTvPlugin.MayTakeOverCast(off));
+        Assert.False(SmartTvPlugin.MayTakeOverCast(on));
+        Assert.False(SmartTvPlugin.MayTakeOverCast(unknown));
+    }
+}

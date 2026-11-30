@@ -2383,6 +2383,22 @@ public sealed partial class LgWebOsClient : IAsyncDisposable
         UpdateState(s => s with { IsPointerConnected = true });
     }
 
+    /// <summary>
+    /// Whether an app id or name resolves to an app installed on the TV; null before the TV's app list was read (then
+    /// nothing can be said).
+    /// </summary>
+    internal bool? FindsInstalledApp(string appIdOrName)
+    {
+        var apps = CurrentState.Apps;
+        if (_demoMode || apps.Count == 0)
+        {
+            return null;
+        }
+
+        var resolved = ResolveInstalledAppId(appIdOrName);
+        return apps.Any(a => a.Id.Equals(resolved, StringComparison.OrdinalIgnoreCase));
+    }
+
     private string ResolveInstalledAppId(string appIdOrAlias)
     {
         var token = (appIdOrAlias ?? string.Empty).Trim();

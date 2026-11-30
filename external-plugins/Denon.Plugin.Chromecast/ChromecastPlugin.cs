@@ -247,8 +247,15 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider, IPlugi
             Parameters = [DeviceParam, new("sessionId", "string", "Optional: close only this session (for example the one wake-tv started).")],
             IsDestructive = true,
         },
-        new("wake-tv", "Wake the TV (HDMI-CEC)", "Starts the Cast default receiver, so HDMI-CEC turns on the TV and selects this device's input. Does nothing when an app already runs. Data: launched, sessionId; close it with quit-app and that sessionId.", "Cast")
-            { Parameters = DeviceOnly, IsDestructive = false },
+        new("wake-tv", "Wake the TV (HDMI-CEC)", "Starts the Cast default receiver, so HDMI-CEC turns on the TV and selects this device's input. Does nothing when an app already runs, unless takeOver is true (the caller knows nothing can show or play it, for example the TV and the receiver are off): then the default receiver replaces that app. Data: launched, sessionId, tookOver; close it with quit-app and that sessionId.", "Cast")
+        {
+            Parameters =
+            [
+                DeviceParam,
+                new("takeOver", "boolean", "Replace an app that already runs (it plays to nobody: the TV and the receiver are off). Default false."),
+            ],
+            IsDestructive = false,
+        },
         new("pause-all", "Pause all Cast devices", "Pauses every Cast device that plays.", "Playback") { Parameters = [], IsDestructive = false },
         new("set-volume", "Set Cast volume", "Sets the Cast device volume.", "Volume")
         {
@@ -317,14 +324,20 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider, IPlugi
                         closed ? $"Closed the app on {device.Name}." : $"{device.Name}: that session no longer runs, so nothing closed.",
                         JsonSerializer.Serialize(new { closed }, JsonOptions));
                 case "wake-tv":
-                    if (client.State.HasActiveApp)
+                    var takeOver = string.Equals(Param(parameters, "takeOver"), "true", StringComparison.OrdinalIgnoreCase);
+                    var runningApp = client.State.HasActiveApp ? client.State.AppName ?? "an app" : null;
+                    if (runningApp is not null && !takeOver)
                     {
                         // A cast already runs: the device is the active source, so the TV is on or waking. It is
                         // the user's session: launched=false tells the caller not to close it.
                         return PluginActionResult.OkWithData(
-                            $"{device.Name} already runs {client.State.AppName ?? "an app"}.",
+                            $"{device.Name} already runs {runningApp}.",
                             JsonSerializer.Serialize(new { launched = false }, JsonOptions));
                     }
+
+                    // With takeOver the caller knows the TV and the receiver are off, so the running app (seen: YouSee
+                    // Play still "playing" hours after the TV went off) reaches nobody; an app that already runs sends
+                    // no HDMI-CEC wake, so the default receiver replaces it.
 
                     // The status push of the new session can come before the launch answer: mark the wake first.
                     _wakePendingUntil[device.Id] = DateTimeOffset.UtcNow + WakePendingWindow;
@@ -336,8 +349,10 @@ public sealed class ChromecastPlugin : IDenonPlugin, IPluginViewProvider, IPlugi
                     }
 
                     return PluginActionResult.OkWithData(
-                        $"Started the default receiver on {device.Name}, so HDMI-CEC wakes the TV.",
-                        JsonSerializer.Serialize(new { launched = true, sessionId = wakeSession }, JsonOptions));
+                        runningApp is null
+                            ? $"Started the default receiver on {device.Name}, so HDMI-CEC wakes the TV."
+                            : $"Replaced {runningApp} on {device.Name} (it played to nobody) with the default receiver, so HDMI-CEC wakes the TV.",
+                        JsonSerializer.Serialize(new { launched = true, sessionId = wakeSession, tookOver = runningApp is not null }, JsonOptions));
                 case "set-volume":
                     var levelText = Param(parameters, "level") ?? throw new ArgumentException("Parameter 'level' (0-100) is required.");
                     if (!double.TryParse(levelText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var level))
