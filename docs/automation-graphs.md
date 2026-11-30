@@ -76,7 +76,8 @@ The 3-second tick checks these, as it checks schedules. Their run's event data i
 
 - `trigger.sun` fires once a day, in the minute of the sun time plus the offset (data: `event`, `sun` as local
   `HH:mm`). The app computes sunrise and sunset itself from the **location** (`location: { latitude, longitude }` in
-  settings, degrees, north and east positive; the editor sets it in the trigger's panel). Nothing is sent anywhere. A
+  settings, degrees, north and east positive; the editor sets it in the trigger's panel, typed or found by a town's
+  name). The sun times are computed locally; only a name typed into Find is sent, to the Open-Meteo place search. A
   graph with a sun trigger cannot be saved while no location is set. Where the sun does not rise or set that day
   (polar night, midnight sun), the trigger does not fire.
 - `trigger.volume_above`, `trigger.idle` and `trigger.long_session` fire once when their state has held long enough,
@@ -219,11 +220,16 @@ A body over 512 KB gets `413`. All answers are JSON.
   "maxSafeVolume": 65,
   "plugins": [{ "id": "philips-hue", "name": "Philips Hue Lighting", "running": true, "health": "connected",
                 "status": "… • 3/8 lights on", "details": { "lightsOn": "3", "lights": "8", "musicSync": "off" } }],
-  "location": { "latitude": 55.68, "longitude": 12.57, "sunrise": "08:31", "sunset": "15:41" }
+  "location": { "latitude": 55.68, "longitude": 12.57, "name": "Copenhagen, Capital Region, Denmark",
+                "sunrise": "08:31", "sunset": "15:41" }
 }
 ```
 
-`location` holds nulls when none is set; `sunrise` and `sunset` are today's, local `HH:mm` (null on a day without).
+`location` holds nulls when none is set; `sunrise` and `sunset` are today's, local `HH:mm` (null on a day without);
+`name` is the place the numbers were found from (null when typed). `PUT /api/automations/location` takes
+`{ latitude, longitude, name? }`. `GET /api/automations/location/search?q=Copenhagen, Denmark` answers up to five
+`places: [{ label, latitude, longitude }]` from the Open-Meteo place search; the text after a comma narrows them by
+country or region.
 
 Field `kind` values: `text`, `number`, `time`, `days`, `select` (with `options: [{ value, label }]`), `event`
 (free text with `eventNames` as suggestions), `filter`, `hook`, `scene`, `pluginAction` (picks `pluginId` +

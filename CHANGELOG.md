@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Find your town for the sun trigger**: the location panel has a Find box. Type "Copenhagen, Denmark", pick the
+  right match, and its latitude and longitude are saved (with the place's name, shown in the panel). Only the typed
+  name is sent, to the free Open-Meteo place search; the sun times are still computed in the app, and the numbers can
+  still be typed by hand.
+
+### Changed
+- **Automation nodes fit their text**: a node grows from 212 to at most 300 px wide, and its summary shows up to four
+  lines (was two at a fixed width). The line after the last one no longer peeks out under a clipped summary.
+
 ## [2.10.66] - 2026-11-30
 
 ### Changed

@@ -763,9 +763,12 @@ textarea {
   stroke-opacity: 1;
 }
 
+/* A node grows with its text, within reason: 212 to 300 px wide, the summary up to four lines. */
 .node {
   position: absolute;
-  width: 212px;
+  width: max-content;
+  min-width: 212px;
+  max-width: 300px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-chip);
   background: var(--raised);
@@ -826,16 +829,16 @@ textarea {
   text-overflow: ellipsis;
 }
 
+/* Margins, not padding: a clamped box shows the next line in its bottom padding. */
 .node-summary {
-  padding: 0 14px 10px 12px;
-  margin-top: -2px;
+  margin: -2px 14px 10px 12px;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 11.5px;
   line-height: 1.4;
   color: var(--t-secondary);
   overflow-wrap: anywhere;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -1395,6 +1398,29 @@ textarea {
   font-size: 11.5px;
   line-height: 1.4;
   color: var(--t-faint);
+}
+
+.place-row {
+  display: flex;
+  gap: 6px;
+}
+
+.place-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.place-matches {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.place-match {
+  text-align: left;
+  white-space: normal;
 }
 
 .field-help.warn {

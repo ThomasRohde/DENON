@@ -466,10 +466,16 @@ public sealed partial class AutomationEventTests
         settings.Location = new LocationSettings { Latitude = 95, Longitude = 12 };
         Assert.Null(AppSettingsStore.Normalize(settings).Location.Latitude);
 
-        settings.Location = new LocationSettings { Latitude = 55.68, Longitude = 12.57 };
+        settings.Location = new LocationSettings { Latitude = 55.68, Longitude = 12.57, Name = "  Copenhagen, Denmark " };
         var normalized = AppSettingsStore.Normalize(settings);
         Assert.True(normalized.Location.IsSet);
         Assert.Equal(12.57, normalized.Clone().Location.Longitude);
+        Assert.Equal("Copenhagen, Denmark", normalized.Clone().Location.Name);
+
+        settings.Location = new LocationSettings { Latitude = 55.68, Longitude = 12.57, Name = new string('x', 300) };
+        Assert.Equal(PlaceSearchService.MaxQueryLength, AppSettingsStore.Normalize(settings).Location.Name!.Length);
+        settings.Location = new LocationSettings { Longitude = 12.57, Name = "Copenhagen" };
+        Assert.Null(AppSettingsStore.Normalize(settings).Location.Name); // no place without its numbers
         Assert.True(AutomationValidationContext.For(normalized).HasLocation);
     }
 }

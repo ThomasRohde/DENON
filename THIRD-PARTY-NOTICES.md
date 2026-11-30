@@ -283,6 +283,13 @@ trademarks of their owners; the collection offers them under Creative Commons Sh
 CC BY-NC-SA). No logo is part of this repository or the installer. Turn the download off with "Show channel logos" in
 the plugin.
 
+## Place search (online, not bundled)
+
+The automation editor's "Find your town" asks the Open-Meteo geocoding API (https://open-meteo.com/en/docs/geocoding-api)
+for a place's latitude and longitude, only when the user searches, sending only the typed name. Open-Meteo's data is
+offered under the Creative Commons Attribution 4.0 license (CC BY 4.0); its place data comes from GeoNames
+(https://www.geonames.org/), also CC BY 4.0. Place search by Open-Meteo.com; place data by GeoNames.
+
 ## Share Tech Mono (font)
 
 Used for numbers in the Hi-Fi skin (`Denon.App.Desktop/Themes/Fonts/ShareTechMono-Regular.ttf`, embedded in the

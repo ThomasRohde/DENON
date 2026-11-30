@@ -141,6 +141,41 @@ public sealed class InsightsServerLoopbackTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_location_keeps_the_place_name_only_with_its_numbers()
+    {
+        using (var found = await _http.SendAsync(Request(HttpMethod.Put, "/api/automations/location",
+                   """{ "latitude": 55.6759, "longitude": 12.5655, "name": " Copenhagen, Capital Region, Denmark " }""")))
+        {
+            Assert.Equal(HttpStatusCode.OK, found.StatusCode);
+            Assert.Equal("Copenhagen, Capital Region, Denmark", _settings.Current.Location.Name);
+        }
+
+        using (var typed = await _http.SendAsync(Request(HttpMethod.Put, "/api/automations/location", """{ "latitude": 55.7, "longitude": 12.6 }""")))
+        {
+            Assert.Equal(HttpStatusCode.OK, typed.StatusCode);
+            Assert.Null(_settings.Current.Location.Name);
+            Assert.Equal(55.7, _settings.Current.Location.Latitude);
+        }
+
+        using var cleared = await _http.SendAsync(Request(HttpMethod.Put, "/api/automations/location",
+            """{ "latitude": null, "longitude": null, "name": "Copenhagen" }"""));
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        Assert.False(_settings.Current.Location.IsSet);
+        Assert.Null(_settings.Current.Location.Name);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("q=")]
+    [InlineData("q=%20%2C%20Denmark")]
+    public async Task A_place_search_without_a_name_is_refused(string query)
+    {
+        using var response = await _http.SendAsync(Request(HttpMethod.Get, $"/api/automations/location/search?{query}"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Copenhagen, Denmark", await ErrorOf(response));
+    }
+
+    [Fact]
     public async Task The_key_in_the_address_becomes_a_strict_cookie()
     {
         using var response = await _http.GetAsync($"/?key={_key}");
