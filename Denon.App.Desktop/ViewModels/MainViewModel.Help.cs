@@ -757,7 +757,7 @@ public sealed partial class MainViewModel
                 new("05", "Watch", "When the badge shows LIVE, the Watch tab has Power On / Off, Screen Off and Wake Screen, the TV AUDIO OUTPUT (HDMI ARC / eARC, TV Speakers, Optical Out, Bluetooth), the volume, and the HDMI & EXTERNAL INPUTS. A green dot shows an input with a signal."),
                 new("06", "Use the remote", "The Remote tab has the D-pad and the TV buttons, a keyboard that types on the TV, the TV SCREEN preview and a trackpad."),
                 new("07", "Start an app or a YouTube link", "The Apps tab lists the INSTALLED TV APPS. Paste a YouTube link or video ID in CAST YOUTUBE URL / VIDEO ID TO TV and press Enter."),
-                new("08", "Link the TV to the receiver", "In Settings → DENON AVR COORDINATION, tick the actions you want, for example 'Wake TV (WoL) when Denon powers ON', or the other way round, 'Wake Denon and use HDMI ARC when the TV turns ON' (also from the TV's own remote). Changes save automatically."),
+                new("08", "Link the TV to the receiver", "In Settings → DENON AVR COORDINATION, tick the actions you want, for example 'Wake TV (WoL) when Denon's main zone turns ON', or the other way round, 'Wake Denon and use HDMI ARC when the TV turns ON' (also from the TV's own remote). Changes save automatically."),
                 new("09", "See the program and channel logo", "On Live TV, the now-playing hero shows the program from the TV's guide as the title, the channel and the program times below it, and the channel logo. Insights counts Live TV per channel and per program."),
             ],
             proTips:

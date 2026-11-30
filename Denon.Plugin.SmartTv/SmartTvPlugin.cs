@@ -499,7 +499,7 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                     // No MAC is needed: without one, PowerOnAsync wakes the TV through HDMI-CEC (a Cast device).
                     if (_config.WakeWithDenonPowerOn)
                     {
-                        await RunForDenonAsync("tv.power_on", "Wake TV when Denon powers ON", cancellationToken);
+                        await RunForDenonAsync("tv.power_on", "Wake TV when Denon's main zone turns ON", cancellationToken);
                     }
 
                     if (_client.IsConnected)
@@ -517,7 +517,7 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                 }
                 else if (_config.TurnOffWithDenonStandby && IsTvOn(_client.CurrentState))
                 {
-                    await RunForDenonAsync("tv.power_off", "Power off TV when Denon enters Standby", cancellationToken);
+                    await RunForDenonAsync("tv.power_off", "Power off TV when Denon's main zone turns OFF", cancellationToken);
                 }
             }
             else if (receiverEvent.EventType == PluginReceiverEventType.SceneActivated && _client.IsConnected)

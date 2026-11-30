@@ -10,9 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The TV follows the Denon's main zone** (Smart TV 2.8.4, Plugin SDK 2.9): "Wake TV when Denon powers ON", "Switch
   TV audio to HDMI ARC", "Mute TV speakers" and "Power off TV when Denon enters Standby" listened to the receiver's
   power. With Zone 2 on (the tuner in another room) the receiver stays on, so turning the main zone on did not wake
-  the TV, and turning it off left the TV on. Plugins get a `MainZoneChanged` event now (with `PowerChanged` when the
-  whole receiver powers on or off, alone when Zone 2 keeps it on); the TV links listen to it. Home Assistant's webhook
-  gets it as `MainZoneChanged`.
+  the TV, and turning it off left the TV on. Plugins get a `MainZoneChanged` event whenever the main zone goes on or
+  off (alongside `PowerChanged` when a power change switches the main zone too); the TV links listen to it, and two
+  labels say "main zone" now. Home Assistant's webhook gets it as `MainZoneChanged`.
 
 ## [2.10.63] - 2026-11-30
 
