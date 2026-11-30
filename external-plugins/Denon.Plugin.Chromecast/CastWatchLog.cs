@@ -8,7 +8,8 @@ namespace Denon.Plugin.Chromecast;
 /// Cast watch sessions on the <c>media</c> stream, with the shared rules of <see cref="WatchSessionLog"/>
 /// (<c>kind: "cast"</c>, <c>castDevice</c>, <c>castDeviceModel</c>, the subtitle as <c>artist</c>). One
 /// <c>cast.app_ended</c> summary per app run (app + Cast session). End reasons: "switched", "app_closed",
-/// "disconnected", "paused" and the plugin's own (stop, removed, disabled).
+/// "disconnected", "paused" and the plugin's own (stop, removed, disabled). Some apps (Prime Video) send the title only
+/// for a moment: a state of the same app run without a title keeps the open session and its last title.
 /// </summary>
 internal sealed class CastWatchLog(Action<string, Dictionary<string, object?>> record)
 {
@@ -17,7 +18,7 @@ internal sealed class CastWatchLog(Action<string, Dictionary<string, object?>> r
     /// <summary>A session that stays paused this long ends (<c>reason: "paused"</c>); playing again starts a new one.</summary>
     public static readonly TimeSpan PauseTimeout = WatchSessionLog.PauseTimeout;
 
-    private static readonly WatchSessionKind Kind = new("cast", "castDevice", "castDeviceModel", "cast.app_ended");
+    private static readonly WatchSessionKind Kind = new("cast", "castDevice", "castDeviceModel", "cast.app_ended", KeepSessionWhenTitleGoes: true);
 
     private readonly WatchSessionLog _log = new(record, Kind);
 

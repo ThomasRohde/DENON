@@ -128,6 +128,38 @@ public sealed class CastWatchLogTests
     }
 
     [Fact]
+    public void A_title_that_drops_out_keeps_the_session_and_its_title()
+    {
+        // Prime Video sends the episode for a moment, then states without one while the same episode plays on.
+        Update(Playing(title: null), 0);
+        TickUntil(15);
+        Update(Playing(title: "Season 1, ep. 2") with { Subtitle = "Blade Runner 2099" }, 20);
+        Update(Playing(title: null), 28);
+        TickUntil(600, fromSecond: 30);
+        Update(Playing(title: null) with { AppId = null, AppName = null, SessionId = null, PlayerState = "" }, 605);
+
+        Assert.Equal(["session.started", "session.ended", "cast.app_ended"], Names);
+        var ended = _events[1].Data;
+        Assert.Equal("Season 1, ep. 2", ended["title"]);
+        Assert.Equal("Blade Runner 2099", ended["artist"]);
+        Assert.Equal("app_closed", ended["reason"]);
+        Assert.Equal(605, ended["watchedSec"]);
+    }
+
+    [Fact]
+    public void A_new_title_after_a_dropout_still_switches()
+    {
+        Update(Playing(), 0);
+        TickUntil(15);
+        Update(Playing(title: null), 20);
+        Update(Playing(title: "Blue Planet"), 30);
+
+        var ended = Assert.Single(_events, e => e.Name == "session.ended").Data;
+        Assert.Equal("Planet Earth", ended["title"]);
+        Assert.Equal("switched", ended["reason"]);
+    }
+
+    [Fact]
     public void EndAll_for_one_device_matches_its_id_without_case()
     {
         Update(Playing(), 0);
