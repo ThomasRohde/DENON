@@ -262,8 +262,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
                 new("input_boolean.vacation_mode", "Vacation Mode", "input_boolean", "on"),
             ];
             _viewModel?.ApplyEntities(demo);
-            BeginKnownRead();
-            CompleteKnownRead(demo.Select(e => e.EntityId));
+            CompleteKnownRead(BeginKnownRead(), demo.Select(e => e.EntityId));
             _context?.ReportStatus($"Demo HA • {demo.Count} controllable entities", PluginHealthState.Connected);
             return demo;
         }
@@ -271,13 +270,22 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
         EnsureHttp();
         // Take the ticket before the request: live changes after this point win over this read.
         var ticket = _viewModel?.BeginSnapshot();
-        BeginKnownRead();
-        using var req = BuildRequest(HttpMethod.Get, "/api/states");
-        using var resp = await _http!.SendAsync(req, ct);
-        resp.EnsureSuccessStatusCode();
+        var knownRead = BeginKnownRead();
+        string json;
+        try
+        {
+            using var req = BuildRequest(HttpMethod.Get, "/api/states");
+            using var resp = await _http!.SendAsync(req, ct);
+            resp.EnsureSuccessStatusCode();
+            json = await resp.Content.ReadAsStringAsync(ct);
+        }
+        catch
+        {
+            AbandonKnownRead(knownRead);
+            throw;
+        }
 
-        var json = await resp.Content.ReadAsStringAsync(ct);
-        using var doc = JsonDocument.Parse(json);
+        using var doc = ParseStatesOrAbandon(json, knownRead);
         var list = new List<HaEntityItem>();
         if (doc.RootElement.ValueKind == JsonValueKind.Array)
         {
@@ -290,7 +298,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
             }
         }
 
-        CompleteKnownRead(list.Select(e => e.EntityId));
+        CompleteKnownRead(knownRead, list.Select(e => e.EntityId));
         var ordered = OrderForDashboard(list).Take(MaxEntities).ToList();
         if (ticket is { } t)
         {
@@ -299,6 +307,19 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
         var countText = list.Count > MaxEntities ? $"{ordered.Count} of {list.Count}" : $"{ordered.Count}";
         _context?.ReportStatus($"Connected • {countText} entities synced", PluginHealthState.Connected);
         return ordered;
+    }
+
+    private JsonDocument ParseStatesOrAbandon(string json, int knownRead)
+    {
+        try
+        {
+            return JsonDocument.Parse(json);
+        }
+        catch
+        {
+            AbandonKnownRead(knownRead);
+            throw;
+        }
     }
 
     internal async Task TriggerEntityAsync(string entityId, CancellationToken ct = default)
@@ -405,7 +426,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
             return [$"'{entityId}' is not a scene, script, switch, light or input_boolean entity id."];
         }
 
-        return known is { Count: > 0 } && !known.Contains(entityId)
+        return known is not null && !known.Contains(entityId)
             ? [$"Home Assistant has no entity '{entityId}'."]
             : [];
     }
@@ -418,29 +439,48 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
 
     private readonly Lock _knownLock = new();
 
-    /// <summary>Live changes since the current read began; the read applies them on top, so it cannot undo them.</summary>
-    private List<(string EntityId, bool Exists)>? _liveEditsSinceRead;
+    /// <summary>
+    /// Each read in flight (by ticket) with the live changes made since it began: a read applies them on top, so it
+    /// cannot undo them. Reads overlap at start (the start-up read and the live socket's); an older read that finishes
+    /// after a newer one is dropped.
+    /// </summary>
+    private readonly Dictionary<int, List<(string EntityId, bool Exists)>> _pendingReads = [];
 
-    internal void SetKnownEntitiesForTest(IEnumerable<string> ids)
-    {
-        BeginKnownRead();
-        CompleteKnownRead(ids);
-    }
+    private int _readTicket;
+    private int _appliedRead;
 
-    private void BeginKnownRead()
+    internal void SetKnownEntitiesForTest(IEnumerable<string> ids) => CompleteKnownRead(BeginKnownRead(), ids);
+
+    internal int BeginKnownRead()
     {
         lock (_knownLock)
         {
-            _liveEditsSinceRead = [];
+            var ticket = ++_readTicket;
+            _pendingReads[ticket] = [];
+            return ticket;
         }
     }
 
-    private void CompleteKnownRead(IEnumerable<string> entityIds)
+    /// <summary>A read that failed: its changes are no longer kept.</summary>
+    internal void AbandonKnownRead(int ticket)
     {
         lock (_knownLock)
         {
+            _pendingReads.Remove(ticket);
+        }
+    }
+
+    internal void CompleteKnownRead(int ticket, IEnumerable<string> entityIds)
+    {
+        lock (_knownLock)
+        {
+            if (!_pendingReads.Remove(ticket, out var edits) || ticket < _appliedRead)
+            {
+                return; // A newer read already gave the known ids.
+            }
+
             var set = entityIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var (id, exists) in _liveEditsSinceRead ?? [])
+            foreach (var (id, exists) in edits)
             {
                 if (exists)
                 {
@@ -452,7 +492,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
                 }
             }
 
-            _liveEditsSinceRead = null;
+            _appliedRead = ticket;
             Volatile.Write(ref _knownEntityIds, set);
         }
     }
@@ -463,7 +503,11 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
         var exists = state is not null && IsListedDomain(state.Domain);
         lock (_knownLock)
         {
-            _liveEditsSinceRead?.Add((entityId, exists));
+            foreach (var edits in _pendingReads.Values)
+            {
+                edits.Add((entityId, exists));
+            }
+
             if (_knownEntityIds is not { } current || current.Contains(entityId) == exists)
             {
                 return;

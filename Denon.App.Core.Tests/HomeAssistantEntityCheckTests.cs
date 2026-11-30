@@ -35,6 +35,32 @@ public sealed class HomeAssistantEntityCheckTests
     }
 
     [Fact]
+    public void An_older_read_finishing_late_does_not_undo_a_newer_one_or_live_changes()
+    {
+        var plugin = new HomeAssistantPlugin();
+        IReadOnlyList<string> Live(string id) => plugin.CheckActionParameters("ha.trigger_entity", new Dictionary<string, string> { ["entityId"] = id });
+
+        var startup = plugin.BeginKnownRead();
+        var socket = plugin.BeginKnownRead();
+        plugin.CompleteKnownRead(socket, ["scene.a"]);
+        plugin.NoteLiveEntity("scene.b", new HaEntityItem("scene.b", "B", "scene", "scening"));
+        plugin.CompleteKnownRead(startup, ["scene.a"]); // older, without scene.b: dropped
+
+        Assert.Empty(Live("scene.b"));
+
+        var next = plugin.BeginKnownRead();
+        plugin.NoteLiveEntity("scene.c", new HaEntityItem("scene.c", "C", "scene", "scening"));
+        plugin.CompleteKnownRead(next, ["scene.a", "scene.b"]); // began before scene.c: keeps it
+        Assert.Empty(Live("scene.c"));
+    }
+
+    [Fact]
+    public void An_empty_read_is_an_answer()
+    {
+        Assert.Single(Check("scene.anything", new HashSet<string>()));
+    }
+
+    [Fact]
     public void Before_the_entities_are_read_only_the_form_is_checked()
     {
         Assert.Empty(Check("scene.anything", null));
