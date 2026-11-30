@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.61] - 2026-11-30
+
 ### Added
 - **Four more LG TV actions for automations** (Smart TV 2.8.1): `tv.launch_app` (an installed app by id or name, with an
   optional content id), `tv.button` (one remote button: HOME, BACK, ENTER, the arrows, digits, CHANNELUP/DOWN, the
