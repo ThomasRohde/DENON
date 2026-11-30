@@ -117,7 +117,10 @@ the validator refuses to save it. A plugin that is not running is not checked.
 - `condition.plugin` reads what the plugin reported last: its health (`connected`, `idle`, `warning`, `error`,
   `disabled`) and its status details. A TV plugin is `connected` only while the TV is on. Details by plugin: LG TV
   `kind` (`live_tv`, `app`), `channelName`, `programName`, `appId`; Hue `lightsOn`, `lights`, `musicSync`; HomePod
-  `playbackState` (`Playing`, `Paused`), `speaker`, `app`, `title`. Before the check (also inside a group) the app runs
+  `playbackState` (`Playing`, `Paused`), `speaker`, `app`, `title`; Apple TV `device`, `power` (`awake`, `asleep`)
+  and while a program shows `playbackState`, `app`, `title`, `artist`; Chromecast `device`, `app`, `idle` (`true` on
+  the idle screen) and while an app casts `playbackState` (`Playing`, `Paused`, `Buffering`, `Idle`), `title`. With
+  several Apple TVs or Cast devices the details are the one that plays (none while nothing plays). Before the check (also inside a group) the app runs
   the plugin's read-only refresh action, if it has one (an action id ending in `refresh`: `hue.refresh`,
   `ha.refresh`), at most every 30 s and for at most 3 s, so a light switched in the Hue app is seen. A plugin without
   one is read as it last reported.

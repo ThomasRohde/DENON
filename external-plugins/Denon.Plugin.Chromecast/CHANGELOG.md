@@ -4,6 +4,14 @@ Released separately from Denon Desktop with tags `chromecast-vX.Y.Z`.
 
 ## [Unreleased]
 
+Needs Denon Desktop **2.10.62** or later (Plugin SDK 2.9). An older Denon Desktop does not load it and says why.
+
+### Added
+- **Automations can read what the Chromecast does.** Its status details (for an automation's plugin check) are `device`,
+  `app` (empty when nothing runs), `idle` (`true` on the idle screen) and, while an app casts, `playbackState`
+  (`Playing`, `Paused`, `Buffering`, `Idle`) and `title`. With several Cast devices: the one that plays, or the only
+  one. It plays through the TV, so Insights does not list it under "Elsewhere".
+
 ## [0.12.0] - 2026-11-30
 
 Needs Denon Desktop **2.10.49** or later (Plugin SDK 2.6). An older Denon Desktop does not load it and says why. Denon Desktop asks for `takeOver` from 2.10.61.

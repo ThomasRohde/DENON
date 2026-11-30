@@ -914,7 +914,10 @@ public sealed class RoomIntelligenceService
     internal static List<object> PlayingElsewhere(IEnumerable<PluginRecordSnapshot> plugins) =>
     [
         .. plugins
+            // A speaker the plugin drives itself (a HomePod): the Apple TV and Chromecast also report what plays, but
+            // through the TV and the receiver, so they name a device, not a speaker.
             .Where(static p => p.IsEnabled && p.IsStarted &&
+                               p.StatusDetails.TryGetValue("speaker", out var speaker) && speaker.Length > 0 &&
                                p.StatusDetails.TryGetValue("playbackState", out _) &&
                                p.StatusDetails.TryGetValue("title", out var title) && title.Length > 0)
             .Select(static p => (object)new

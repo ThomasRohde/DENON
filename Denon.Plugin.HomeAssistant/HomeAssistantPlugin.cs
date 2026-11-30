@@ -262,6 +262,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
                 new("input_boolean.vacation_mode", "Vacation Mode", "input_boolean", "on"),
             ];
             _viewModel?.ApplyEntities(demo);
+            Volatile.Write(ref _knownEntityIds, demo.Select(e => e.EntityId).ToHashSet(StringComparer.OrdinalIgnoreCase));
             _context?.ReportStatus($"Demo HA • {demo.Count} controllable entities", PluginHealthState.Connected);
             return demo;
         }
@@ -287,6 +288,7 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
             }
         }
 
+        Volatile.Write(ref _knownEntityIds, list.Select(e => e.EntityId).ToHashSet(StringComparer.OrdinalIgnoreCase));
         var ordered = OrderForDashboard(list).Take(MaxEntities).ToList();
         if (ticket is { } t)
         {
@@ -380,14 +382,34 @@ public sealed class HomeAssistantPlugin : IDenonPlugin, IPluginViewProvider, IPl
     /// API paths) is refused before a request is made.
     /// </summary>
     /// <summary>Automation dry runs: an entity id this plugin cannot trigger (a sensor, a typo without a domain).</summary>
-    public IReadOnlyList<string> CheckActionParameters(string actionId, IReadOnlyDictionary<string, string> parameters)
+    public IReadOnlyList<string> CheckActionParameters(string actionId, IReadOnlyDictionary<string, string> parameters) =>
+        CheckEntity(actionId, parameters, Volatile.Read(ref _knownEntityIds));
+
+    /// <summary>
+    /// The entity id's form, and that Home Assistant has it once its entities were read (<paramref name="known"/> is
+    /// null before that: then only the form is checked).
+    /// </summary>
+    internal static IReadOnlyList<string> CheckEntity(
+        string actionId, IReadOnlyDictionary<string, string> parameters, IReadOnlySet<string>? known)
     {
-        var entityId = parameters.FirstOrDefault(p => p.Key.Equals("entityId", StringComparison.OrdinalIgnoreCase)).Value;
-        return actionId.Equals("ha.trigger_entity", StringComparison.OrdinalIgnoreCase) &&
-               !string.IsNullOrWhiteSpace(entityId) && !TryParseEntityId(entityId, out _)
-            ? [$"'{entityId.Trim()}' is not a scene, script, switch, light or input_boolean entity id."]
+        var entityId = parameters.FirstOrDefault(p => p.Key.Equals("entityId", StringComparison.OrdinalIgnoreCase)).Value?.Trim();
+        if (!actionId.Equals("ha.trigger_entity", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(entityId))
+        {
+            return [];
+        }
+
+        if (!TryParseEntityId(entityId, out _))
+        {
+            return [$"'{entityId}' is not a scene, script, switch, light or input_boolean entity id."];
+        }
+
+        return known is { Count: > 0 } && !known.Contains(entityId)
+            ? [$"Home Assistant has no entity '{entityId}'."]
             : [];
     }
+
+    /// <summary>Every listed entity id Home Assistant reported at the last read (not only the dashboard's first ones).</summary>
+    private IReadOnlySet<string>? _knownEntityIds;
 
     public static bool TryParseEntityId(string? entityId, out string domain)
     {

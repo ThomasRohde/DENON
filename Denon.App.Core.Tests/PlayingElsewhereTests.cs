@@ -48,7 +48,8 @@ public sealed class PlayingElsewhereTests : IDisposable
         [
             Plugin("homepod", new() { ["kind"] = "homepod", ["speaker"] = "Køkken", ["app"] = "Music", ["playbackState"] = "Playing", ["title"] = "So What", ["artist"] = "Miles Davis", ["artworkPath"] = "x.jpg" }),
             Plugin("smart-tv", new() { ["kind"] = "live_tv", ["channelName"] = "DR1" }),                     // no playbackState: not a speaker
-            Plugin("paused", new() { ["playbackState"] = "Paused", ["title"] = "Podcast" }),
+            Plugin("paused", new() { ["speaker"] = "Bedroom", ["playbackState"] = "Paused", ["title"] = "Podcast" }),
+            Plugin("apple-tv", new() { ["device"] = "Stuen", ["playbackState"] = "Playing", ["title"] = "Film" }), // through the TV: not elsewhere
             Plugin("stopped", new() { ["playbackState"] = "Playing", ["title"] = "x" }, started: false),   // not running
         ]);
 
