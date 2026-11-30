@@ -81,6 +81,32 @@ public sealed class TvActionChecksTests
     }
 
     [Fact]
+    public void A_tv_that_did_not_answer_wake_on_lan_gets_the_chromecast_sooner()
+    {
+        Assert.Equal(SmartTvPlugin.WakeOnLanWindow, SmartTvPlugin.WakeOnLanWait(null, tvAnswered: false));   // not known yet
+        Assert.Equal(SmartTvPlugin.WakeOnLanWindow, SmartTvPlugin.WakeOnLanWait(true, tvAnswered: false));
+        Assert.Equal(SmartTvPlugin.ShortWakeOnLanWindow, SmartTvPlugin.WakeOnLanWait(false, tvAnswered: false));
+        // The TV answers on the network now (starting up): Wake-on-LAN works this time and gets its full window.
+        Assert.Equal(SmartTvPlugin.WakeOnLanWindow, SmartTvPlugin.WakeOnLanWait(false, tvAnswered: true));
+        Assert.True(SmartTvPlugin.ShortWakeOnLanWindow < SmartTvPlugin.WakeOnLanWindow);
+    }
+
+    [Theory]
+    [InlineData("F4:CA:E7:35:9E:A8", "f4-ca-e7-35-9e-a8", true)]
+    [InlineData("F4:CA:E7:35:9E:A8", "F4:CA:E7:35:9E:A9", false)]
+    [InlineData("", "", true)]
+    public void A_new_mac_address_forgets_the_wake_on_lan_result(string a, string b, bool same) =>
+        Assert.Equal(same, SmartTvDashboardViewModel.SameMac(a, b));
+
+    [Fact]
+    public void The_live_tv_hold_outlasts_the_chromecasts_reclaims()
+    {
+        // Seen: the idle Chromecast took the input back 1 s and 16 s after Live TV.
+        Assert.True(SmartTvPlugin.LiveTvHoldWindow >= TimeSpan.FromSeconds(30));
+        Assert.True(SmartTvPlugin.MaxLiveTvCorrections >= 3);
+    }
+
+    [Fact]
     public void The_cec_wake_takes_over_a_cast_only_when_the_denon_is_known_to_be_off()
     {
         var off = PluginReceiverSnapshot.Empty with { IsConnected = true, IsPoweredOn = false };

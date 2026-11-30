@@ -839,6 +839,11 @@ public sealed partial class SmartTvDashboardViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Two MAC addresses are the same when their hex digits match ("F4:CA:…" and "f4-ca-…").</summary>
+    internal static bool SameMac(string a, string b) =>
+        string.Equals(new string(a.Where(Uri.IsHexDigit).ToArray()), new string(b.Where(Uri.IsHexDigit).ToArray()),
+            StringComparison.OrdinalIgnoreCase);
+
     private async Task SaveAsync(bool quiet = false)
     {
         await _plugin.SaveConfigAsync(new SmartTvConfig
@@ -865,6 +870,7 @@ public sealed partial class SmartTvDashboardViewModel : INotifyPropertyChanged
             LastModelName = _plugin.Config.LastModelName,
             LastWebOsVersion = _plugin.Config.LastWebOsVersion,
             CecWakeCastDevice = _cecWakeCastDevice,
+            WakeOnLanAnswers = SameMac(MacAddress, _plugin.Config.MacAddress) ? _plugin.Config.WakeOnLanAnswers : null,
             DashboardTab = _plugin.Config.DashboardTab,
             RemotePanel = _plugin.Config.RemotePanel,
         });
