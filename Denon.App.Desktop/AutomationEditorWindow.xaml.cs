@@ -224,6 +224,7 @@ public partial class AutomationEditorWindow : Window
                 core.NavigationStarting += OnNavigationStarting;
                 core.NewWindowRequested += OnNewWindowRequested;
                 core.WebMessageReceived += OnWebMessageReceived;
+                core.ContextMenuRequested += OnContextMenuRequested;
                 _ready = true;
             }
 
@@ -235,6 +236,71 @@ public partial class AutomationEditorWindow : Window
             FailurePanel.Visibility = Visibility.Visible;
             EditorWebView.Visibility = Visibility.Collapsed;
         }
+    }
+
+    /// <summary>
+    /// No browser menu (Back, Reload, Save as, Print, …) in an app window. In a text field or on selected text the
+    /// editing items stay (cut, copy, paste, select all, undo, redo); anywhere else a right-click shows nothing.
+    /// </summary>
+    private static void OnContextMenuRequested(object? sender, CoreWebView2ContextMenuRequestedEventArgs e)
+    {
+        var items = e.MenuItems;
+        var keep = EditingMenuItems(items.Select(static i => (i.Name, i.Kind == CoreWebView2ContextMenuItemKind.Separator)).ToList());
+        if (keep.Count == 0)
+        {
+            e.Handled = true; // no menu at all
+            return;
+        }
+
+        for (var i = items.Count - 1; i >= 0; i--)
+        {
+            if (!keep.Contains(i))
+            {
+                items.RemoveAt(i);
+            }
+        }
+    }
+
+    private static readonly HashSet<string> EditingItems = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "selectAll",
+    };
+
+    /// <summary>
+    /// The indexes of the context menu items to keep: the editing items, with a separator only between two kept
+    /// groups (never first, last or doubled). Empty when nothing is left.
+    /// </summary>
+    internal static IReadOnlySet<int> EditingMenuItems(IReadOnlyList<(string Name, bool Separator)> items)
+    {
+        var keep = new List<int>();
+        int? separator = null;
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i].Separator)
+            {
+                if (keep.Count > 0)
+                {
+                    separator ??= i;
+                }
+
+                continue;
+            }
+
+            if (!EditingItems.Contains(items[i].Name))
+            {
+                continue;
+            }
+
+            if (separator is { } s)
+            {
+                keep.Add(s);
+                separator = null;
+            }
+
+            keep.Add(i);
+        }
+
+        return keep.ToHashSet();
     }
 
     private bool IsOwnPage(string uri) =>
