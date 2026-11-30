@@ -43,7 +43,7 @@ Each one needs the real devices, and most change them or play media, so they wai
       got no answer and a YouSee Play cast left "playing" blocked HDMI-CEC; since v2.10.61 with Chromecast 0.12.0 the
       wake takes that cast over when the Denon is in standby. Try again after a night.
 - [ ] A cast from the iPhone while the TV is off: the cast stays (no switch to Live TV).
-- [ ] "Wake TV (WoL) when Denon powers ON" without a MAC: the Denon coming on wakes the TV through the Chromecast
+- [ ] "Wake TV (WoL) when Denon's main zone turns ON" without a MAC: the Denon coming on wakes the TV through the Chromecast
       (HDMI-CEC). Power On without a MAC did (2026-11-29); the wake the Denon asked for did nothing and logged nothing.
       Since v2.10.55 a failure is a warning naming the setting: try again and read it.
 - [ ] Chromecast: add one by IP with Auto-Discover on, run Discover, and check the card stays connected and

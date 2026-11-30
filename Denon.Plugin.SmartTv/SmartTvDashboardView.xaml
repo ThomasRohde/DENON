@@ -1050,8 +1050,8 @@
                 <Border Grid.Column="2" Style="{StaticResource SurfaceCard}" VerticalAlignment="Top">
                     <StackPanel>
                         <TextBlock Text="DENON AVR COORDINATION" FontSize="{DynamicResource FontSize03}" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" Margin="{skin:Space 0,0,0,10}" />
-                        <CheckBox Content="Wake TV (WoL) when Denon powers ON" IsChecked="{Binding WakeWithDenon}" Foreground="{DynamicResource TextStrongBrush}" Margin="{skin:Space 0,0,0,8}" />
-                        <CheckBox Content="Power off TV when Denon enters Standby" IsChecked="{Binding OffWithStandby}" Foreground="{DynamicResource TextStrongBrush}" Margin="{skin:Space 0,0,0,8}" />
+                        <CheckBox Content="Wake TV (WoL) when Denon's main zone turns ON" IsChecked="{Binding WakeWithDenon}" Foreground="{DynamicResource TextStrongBrush}" Margin="{skin:Space 0,0,0,8}" />
+                        <CheckBox Content="Power off TV when Denon's main zone turns OFF" IsChecked="{Binding OffWithStandby}" Foreground="{DynamicResource TextStrongBrush}" Margin="{skin:Space 0,0,0,8}" />
                         <CheckBox Content="Wake Denon and use HDMI ARC when the TV turns ON" IsChecked="{Binding WakeDenonWithTv}" Foreground="{DynamicResource TextStrongBrush}" Margin="{skin:Space 0,0,0,8}"
                                   ToolTip="Also when the TV is turned on with its own remote. A Denon in standby comes on with the TV input; one already on keeps its input. The TV's sound goes to HDMI ARC." />
                         <CheckBox Content="Switch TV audio to HDMI ARC/eARC on Denon ON" IsChecked="{Binding SwitchToArcOnDenon}" Foreground="{DynamicResource TextStrongBrush}" Margin="{skin:Space 0,0,0,8}" />
