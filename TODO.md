@@ -41,16 +41,15 @@ Each one needs the real devices, and most change them or play media, so they wai
       channel (ask first). Try an XMLTV feed (for example epgshare01's DK1) for Rai 1, HISTORY2 and CNBC.
 - [ ] A wake from deep standby (TV off for hours) with "Chromecast on this TV" on Automatic.
 - [ ] A cast from the iPhone while the TV is off: the cast stays (no switch to Live TV).
-- [ ] The TV page's screen preview and trackpad still work, and "Wake TV with the receiver" without a MAC wakes the
-      TV.
+- [ ] "Wake TV (WoL) when Denon powers ON" without a MAC: the Denon coming on wakes the TV through the Chromecast
+      (HDMI-CEC). Power On without a MAC did (2026-11-29); the wake the Denon asked for did nothing and logged nothing.
+      Since v2.10.55 a failure is a warning naming the setting: try again and read it.
 - [ ] Chromecast: add one by IP with Auto-Discover on, run Discover, and check the card stays connected and
       play/pause works; stop an app to Backdrop and check a media command says no app takes it; artwork shows
       (YouTube, and a LAN server such as Plex if there is one).
 - [ ] Chromecast speaker groups (#79): a group from the Google Home app shows as "Speaker group"; cast to it and check
       its card, play/pause and volume, and that Insights counts the listening once (not once per speaker).
 - [ ] Netflix on the Chromecast: check if play/pause commands work (it shares only "Netflix" as the title).
-- [ ] Channel logos: after the update, the Smart TV log says "88 of 92 channels matched"; Rai 1, Viaplay Sport 1,
-      HISTORY2 and CNBC show their logos in the hero.
 
 **Apple TV and HomePod**
 - [ ] Pair the Apple TV again (a wrong PIN must refresh the page); now playing and artwork after wake and sleep; a
