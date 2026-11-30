@@ -1605,6 +1605,11 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                     // over HDMI-CEC (seen: back on HDMI 1 ten seconds after Live TV). Let it settle, switch, and hold
                     // Live TV for a while in the background.
                     await Task.Delay(CecSettle, ct);
+                    if (await IsCastingAsync(castDevice))
+                    {
+                        return ReportAction("The Chromecast woke the TV over HDMI-CEC. A cast started meanwhile, so the TV stays on it.");
+                    }
+
                     await LaunchLiveTvAfterWakeAsync(ct);
                     _ = HoldLiveTvAsync(castInput, castDevice);
 
@@ -1766,6 +1771,13 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                     !string.Equals(name, castDevice, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
+                }
+
+                // A device that is not connected reports no app: that says nothing about a cast.
+                if (d.TryGetProperty("connection", out var c) && c.ValueKind == JsonValueKind.String &&
+                    !string.Equals(c.GetString(), "Connected", StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
                 }
 
                 var app = d.TryGetProperty("app", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null;

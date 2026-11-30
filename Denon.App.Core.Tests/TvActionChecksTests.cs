@@ -67,13 +67,15 @@ public sealed class TvActionChecksTests
         const string list = """
             [{"id":"a1","name":"Stuen 2","app":"YouTube","isIdleScreen":false},
              {"id":"b2","name":"Bedroom","app":"Backdrop","isIdleScreen":true},
-             {"id":"c3","name":"Kitchen","app":null,"isIdleScreen":false}]
+             {"id":"c3","name":"Kitchen","app":null,"isIdleScreen":false},
+             {"id":"d4","name":"Office","app":null,"isIdleScreen":false,"connection":"Disconnected"}]
             """;
 
         Assert.True(SmartTvPlugin.ReadIsCasting(list, "a1"));
         Assert.True(SmartTvPlugin.ReadIsCasting(list, "Stuen 2"));
         Assert.False(SmartTvPlugin.ReadIsCasting(list, "b2"));   // the idle screen is not a cast
         Assert.False(SmartTvPlugin.ReadIsCasting(list, "c3"));
+        Assert.Null(SmartTvPlugin.ReadIsCasting(list, "d4"));   // not connected: unknown, not "no cast"
         Assert.Null(SmartTvPlugin.ReadIsCasting(list, "zz"));
         Assert.Null(SmartTvPlugin.ReadIsCasting("not json", "a1"));
     }
