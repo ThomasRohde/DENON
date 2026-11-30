@@ -4,6 +4,15 @@ Released separately from Denon Desktop with tags `chromecast-vX.Y.Z`.
 
 ## [Unreleased]
 
+Needs Denon Desktop **2.10.49** or later (Plugin SDK 2.6). An older Denon Desktop does not load it and says why. Denon Desktop asks for `takeOver` from 2.10.61.
+
+### Fixed
+- **The HDMI-CEC wake works when a cast was left running.** After a night with the TV off, the Chromecast still ran YouSee
+  Play and called it playing, so `wake-tv` did nothing (an app that runs sends no HDMI-CEC wake) and Power On failed when
+  Wake-on-LAN got no answer. `wake-tv` takes `takeOver`: when the caller knows nothing can show or play the app (Denon
+  Desktop's Smart TV plugin sets it when the TV does not answer and the receiver is in standby), the default receiver
+  replaces the app. Its data says `tookOver`. Without `takeOver` a running app stays, as before.
+
 ## [0.11.0] - 2026-11-29
 
 Needs Denon Desktop **2.10.49** or later (Plugin SDK 2.6). An older Denon Desktop does not load it and says why.

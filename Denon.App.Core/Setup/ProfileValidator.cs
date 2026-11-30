@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Json.Schema;
 
 namespace Denon.App.Core.Setup;
 
@@ -13,7 +12,8 @@ public sealed record ProfileValidationResult(ReceiverProfile? Profile, IReadOnly
 }
 
 /// <summary>
-/// Reads a profile from JSON: first against the bundled JSON Schema, then against the rules a schema cannot say
+/// Reads a profile from JSON: first against the bundled JSON Schema (<see cref="MiniJsonSchema"/>, no schema library),
+/// then against the rules a schema cannot say
 /// (ids that exist, recommended values that are allowed values, every command the profile can build passes the gate).
 /// A profile that fails is not used at all.
 /// </summary>
@@ -21,7 +21,7 @@ public static class ProfileValidator
 {
     private const string SchemaResourceName = "Denon.App.Core.Setup.receiver-profile.schema.json";
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(100);
-    private static readonly Lazy<JsonSchema> Schema = new(LoadSchema);
+    private static readonly Lazy<MiniJsonSchema> Schema = new(LoadSchema);
 
     private static readonly JsonDocumentOptions DocumentOptions = new()
     {
@@ -38,7 +38,7 @@ public static class ProfileValidator
         return reader.ReadToEnd();
     }
 
-    private static JsonSchema LoadSchema() => JsonSchema.FromText(ReadSchemaText());
+    private static MiniJsonSchema LoadSchema() => MiniJsonSchema.Parse(ReadSchemaText());
 
     /// <param name="json">The profile text.</param>
     /// <param name="origin">"bundled" or the file path, kept on the profile and shown with its problems.</param>
@@ -84,35 +84,7 @@ public static class ProfileValidator
     }
 
     /// <summary>Schema errors as "path: message" lines. Empty when the JSON fits the schema.</summary>
-    public static IReadOnlyList<string> ValidateAgainstSchema(JsonElement node)
-    {
-        var results = Schema.Value.Evaluate(node, new EvaluationOptions { OutputFormat = OutputFormat.List });
-        if (results.IsValid)
-        {
-            return [];
-        }
-
-        var errors = new List<string>();
-        foreach (var detail in (results.Details ?? []).Prepend(results))
-        {
-            if (detail.IsValid || detail.Errors is null)
-            {
-                continue;
-            }
-
-            foreach (var (_, message) in detail.Errors)
-            {
-                errors.Add($"{detail.InstanceLocation}: {message}");
-            }
-        }
-
-        if (errors.Count == 0)
-        {
-            errors.Add("The profile does not match the schema.");
-        }
-
-        return errors.Distinct().Take(20).ToList();
-    }
+    public static IReadOnlyList<string> ValidateAgainstSchema(JsonElement node) => Schema.Value.Validate(node);
 
     /// <summary>The rules beyond the schema. Also used for a resolved profile in tests.</summary>
     public static List<string> CheckRules(ReceiverProfile profile)

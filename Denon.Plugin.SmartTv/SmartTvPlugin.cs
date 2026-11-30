@@ -171,9 +171,38 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
         new("tv.plex", "TV → Launch Plex", "Open Plex app on the Smart TV.", "Apps") { Parameters = [], IsDestructive = false },
         new("tv.spotify", "TV → Launch Spotify", "Open Spotify app on the Smart TV.", "Apps") { Parameters = [], IsDestructive = false },
         new("tv.disney", "TV → Launch Disney+", "Open Disney+ app on the Smart TV.", "Apps") { Parameters = [], IsDestructive = false },
+        new("tv.launch_app", "TV → Launch App", "Opens an app installed on the TV by its id or its name as the TV lists it (for example netflix, youtube or 'DR TV'), optionally with a content id the app understands. Does not turn the TV on.", "Apps")
+        {
+            Parameters =
+            [
+                new("appId", "string", "The app's id or its name as the TV lists it.", Required: true),
+                new("contentId", "string", "Optional content id or deep link for the app (a YouTube video URL or id for YouTube)."),
+            ],
+            IsDestructive = false,
+        },
+        new("tv.open_url", "TV → Open Web Page", "Opens a web address in the TV's browser (https:// is added when it is missing).", "Apps")
+        {
+            Parameters = [new("url", "string", "The web address, for example https://www.dr.dk.", Required: true)],
+            IsDestructive = false,
+        },
         new("tv.close_app", "TV Close Current App", "Close the currently active foreground app on the TV.", "Apps") { Parameters = [] },
         new("tv.play", "TV Media Play", "Send Play transport command to the TV.", "Remote") { Parameters = [], IsDestructive = false },
         new("tv.pause", "TV Media Pause", "Send Pause transport command to the TV.", "Remote") { Parameters = [], IsDestructive = false },
+        new("tv.button", "TV Remote Button", "Presses one button of the TV's remote: HOME, BACK, ENTER, UP, DOWN, LEFT, RIGHT, a digit, CHANNELUP, CHANNELDOWN, INFO, GUIDE, a colour key and more.", "Remote")
+        {
+            Parameters = [new("button", "string", "The button's name, for example HOME, ENTER or CHANNELUP.", Required: true)],
+            IsDestructive = false,
+        },
+        new("tv.type_text", "TV Type Text", "Types text into the field that has focus on the TV (a search box), then presses Enter unless 'enter' is false.", "Remote")
+        {
+            Parameters =
+            [
+                new("text", "string", "The text to type.", Required: true),
+                new("enter", "boolean", "Press Enter after the text. Default true."),
+                new("replace", "boolean", "Replace what the field holds instead of adding to it. Default false."),
+            ],
+            IsDestructive = false,
+        },
         new("tv.toast", "TV Test Toast Alert", "Display a Denon Desktop notification banner on the TV screen.", "OSD")
         {
             Parameters = [new("message", "string", "Text for the banner. Default: a Denon Desktop test message.")],
@@ -1525,8 +1554,15 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
                 return PluginActionResult.Fail($"{WolOutcome(hasMac)}, and no Chromecast can wake it: {noDevice}");
             }
 
-            var wake = await _context.RunPluginActionAsync(
-                "chromecast", "wake-tv", new Dictionary<string, string> { ["device"] = castDevice }, ct);
+            var wakeParameters = new Dictionary<string, string> { ["device"] = castDevice };
+            if (MayTakeOverCast(_context.Receiver.CurrentSnapshot))
+            {
+                // The TV does not answer and the Denon is in standby: an app still running on the Chromecast (seen:
+                // a cast left "playing" overnight) reaches nobody, and an app that runs sends no HDMI-CEC wake.
+                wakeParameters["takeOver"] = "true";
+            }
+
+            var wake = await _context.RunPluginActionAsync("chromecast", "wake-tv", wakeParameters, ct);
             if (!wake.Success)
             {
                 return PluginActionResult.Fail($"{WolOutcome(hasMac)}, and the Chromecast could not wake it: {wake.Message}");
@@ -1592,6 +1628,13 @@ public sealed partial class SmartTvPlugin : IDenonPlugin, IPluginViewProvider
             _powerOnGate.Release();
         }
     }
+
+    /// <summary>
+    /// The HDMI-CEC wake may replace an app running on the Chromecast only when nothing can show or play it: the TV did
+    /// not answer (the caller's state) and the Denon is known to be in standby. A Denon that is on, or not connected,
+    /// may play the cast (music to the speakers with the TV off), so its cast stays.
+    /// </summary>
+    internal static bool MayTakeOverCast(PluginReceiverSnapshot receiver) => receiver is { IsConnected: true, IsPoweredOn: false };
 
     /// <summary>What happened before the HDMI-CEC wake: Wake-on-LAN was tried, or there is no MAC address for it.</summary>
     private static string WolOutcome(bool hasMac) =>

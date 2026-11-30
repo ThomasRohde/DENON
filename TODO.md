@@ -39,7 +39,9 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] Guide tab with the real TV: the log says "TV guide: tvtid.tv2.dk gave 7 days …" and "N of the TV's 125 channels
       have a schedule"; the deck shows the right film on TV 2 during a film; one Watch on a show on now switches the
       channel (ask first). Try an XMLTV feed (for example epgshare01's DK1) for Rai 1, HISTORY2 and CNBC.
-- [ ] A wake from deep standby (TV off for hours) with "Chromecast on this TV" on Automatic.
+- [ ] A wake from deep standby (TV off for hours) with "Chromecast on this TV" on Automatic. On 2026-11-30 Wake-on-LAN
+      got no answer and a YouSee Play cast left "playing" blocked HDMI-CEC; since v2.10.61 with Chromecast 0.12.0 the
+      wake takes that cast over when the Denon is in standby. Try again after a night.
 - [ ] A cast from the iPhone while the TV is off: the cast stays (no switch to Live TV).
 - [ ] "Wake TV (WoL) when Denon powers ON" without a MAC: the Denon coming on wakes the TV through the Chromecast
       (HDMI-CEC). Power On without a MAC did (2026-11-29); the wake the Denon asked for did nothing and logged nothing.
@@ -197,12 +199,6 @@ Each one needs the real devices, and most change them or play media, so they wai
 - [ ] HomePod: "Interrupted" (MRP state 3) shows as paused; check what Siri, a timer or a disconnecting AirPlay
       sender report.
 - [ ] Apple TV: test more apps (Netflix, TV 2 Play, YouTube) for titles and series/episode fields.
-
-**Decided 2026-11-29, to build**
-- [ ] List the LG TV actions `tv.button`, `tv.launch_app`, `tv.type_text` and `tv.open_url` in `GetActions` (with
-      parameters and device checks), so automations and the Plugins page can use them.
-- [ ] Replace JsonSchema.Net in the receiver profile check with a small validator of our own (the schema is simple),
-      so no maintenance-fee agreement is in the app; update THIRD-PARTY-NOTICES.
 
 **UI**
 - [ ] A UI to pin a channel logo (today only `ChannelLogoOverrides` in the Smart TV plugin's config.json). Infokanalen,
