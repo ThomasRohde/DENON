@@ -42,6 +42,10 @@ public partial class App : System.Windows.Application
     private System.Windows.Interop.HwndSource? _sessionWatcher;
     private volatile bool _closedByInstaller;
 
+    // Windows that went black while the screen was off are drawn again; a UI thread that stops answering is logged.
+    private DisplayWakeRedraw? _displayWakeRedraw;
+    private UiStallWatchdog? _uiStallWatchdog;
+
     /// <summary>True once the app exits (tray Exit, sign-out or shutdown): windows then close without asking.</summary>
     internal static bool IsExiting => (Current as App)?._isExiting == true;
 
@@ -270,6 +274,7 @@ public partial class App : System.Windows.Application
             }
 
             WatchForInstallerClose();
+            WatchDisplayAndUiThread();
 
             var window = _host.Services.GetRequiredService<MainWindow>();
             MainWindow = window;
@@ -817,6 +822,25 @@ public partial class App : System.Windows.Application
         }
     }
 
+    private void WatchDisplayAndUiThread()
+    {
+        if (_host?.Services.GetService<AppLogStore>() is not { } log)
+        {
+            return;
+        }
+
+        try
+        {
+            _displayWakeRedraw = new DisplayWakeRedraw(log, Dispatcher);
+        }
+        catch (Exception ex)
+        {
+            log.Warning($"Could not watch the display for wakes: {ex.Message}");
+        }
+
+        _uiStallWatchdog = new UiStallWatchdog(log, Dispatcher);
+    }
+
     private IntPtr SessionWatcherHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         const int wmQueryEndSession = 0x0011;
@@ -865,6 +889,8 @@ public partial class App : System.Windows.Application
         _activationSignal?.Dispose();
         _trayIconController?.Dispose();
         _sessionWatcher?.Dispose();
+        _uiStallWatchdog?.Dispose();
+        _displayWakeRedraw?.Dispose();
 
         // Reached without ExitApplicationAsync when Windows ends the app (logoff, shutdown,
         // Restart Manager during an upgrade). Stop plugins and hosted services first, so open

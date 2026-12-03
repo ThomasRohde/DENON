@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **The window no longer stays black after the screen was off.** On a laptop with two GPUs the graphics driver can drop
+  a window's drawing surface while the display sleeps, and the window then stayed black (it still worked, but drew
+  nothing) until the app was restarted. When the screen comes back on, the PC resumes or the session is unlocked, every
+  open window now draws one frame in software and goes back to the GPU, which builds a new surface. The log says
+  `[Display] Screen on: redrew N window(s).` each time.
+
+### Added
+- **The log notes when the window stops answering.** A watchdog asks the UI thread to answer every 2 s: a delay of 5 s
+  or more is logged as `[UI] The window did not answer for … s`, and one of 30 s is logged at once (and again when it
+  answers), so a hang leaves a trace even if the app is closed while stuck. A PC that sleeps is not counted.
+
 ## [2.10.70] - 2026-11-30
 
 ### Added
