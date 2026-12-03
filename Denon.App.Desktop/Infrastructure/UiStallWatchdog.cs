@@ -21,19 +21,23 @@ internal sealed class UiStallWatchdog : IDisposable
     private readonly AppLogStore _log;
     private readonly Dispatcher _dispatcher;
     private readonly CancellationTokenSource _cts = new();
+
+    // Taken before the thread starts: an exit right after the start may dispose the source before the thread runs.
+    private readonly CancellationToken _token;
     private readonly Thread _thread;
 
     public UiStallWatchdog(AppLogStore log, Dispatcher dispatcher)
     {
         _log = log;
         _dispatcher = dispatcher;
+        _token = _cts.Token;
         _thread = new Thread(Run) { IsBackground = true, Name = "UI stall watchdog" };
         _thread.Start();
     }
 
     private void Run()
     {
-        var token = _cts.Token;
+        var token = _token;
         var tracker = new StallTracker();
         try
         {
