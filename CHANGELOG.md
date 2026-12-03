@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.10.71] - 2026-12-03
+
 ### Fixed
 - **The window no longer stays black after the screen was off.** On a laptop with two GPUs the graphics driver can drop
   a window's drawing surface while the display sleeps, and the window then stayed black (it still worked, but drew
