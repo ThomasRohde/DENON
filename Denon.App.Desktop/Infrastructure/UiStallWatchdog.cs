@@ -76,9 +76,9 @@ internal sealed class UiStallWatchdog : IDisposable
                 token.WaitHandle.WaitOne(Interval);
             }
         }
-        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or AggregateException)
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or AggregateException or InvalidOperationException)
         {
-            // Shutting down.
+            // Shutting down (the dispatcher refuses new work once its shutdown has started).
         }
     }
 

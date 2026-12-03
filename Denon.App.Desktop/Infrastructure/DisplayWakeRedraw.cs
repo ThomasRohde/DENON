@@ -45,6 +45,10 @@ internal sealed class DisplayWakeRedraw : IDisposable
         _source.AddHook(Hook);
         var guid = ConsoleDisplayState;
         _notification = RegisterPowerSettingNotification(_source.Handle, ref guid, DeviceNotifyWindowHandle);
+        if (_notification == IntPtr.Zero)
+        {
+            log.Warning($"[Display] Could not watch the screen turning on (Win32 error {Marshal.GetLastPInvokeError()}); a resume or an unlock still redraws.");
+        }
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
     }
